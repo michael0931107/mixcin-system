@@ -513,7 +513,7 @@
       border-bottom: 3px solid var(--mx-line);
     }
     .mx-hero::after { content: none; }
-    .hero-mixy { position: absolute; right: max(2%, calc(50% - 640px)); bottom: 60px; width: 118px; height: auto; pointer-events: none; z-index: 0; filter: drop-shadow(4px 4px 0 rgba(27, 20, 22, .35)); }
+    .hero-mixy { position: absolute; right: max(2%, calc(50% - 640px)); bottom: 60px; width: 132px; pointer-events: none; z-index: 0; filter: drop-shadow(4px 4px 0 rgba(27, 20, 22, .35)); }
     .mx-hero .container-xl { position: relative; z-index: 1; }
     .hero-badge { background: var(--mx-yellow); color: var(--mx-ink); border: 2.5px solid var(--mx-line); border-radius: 10px; box-shadow: 3px 3px 0 var(--mx-line); transform: rotate(-2deg); font-weight: 900; letter-spacing: .12em; font-size: calc(12px * var(--fs)); }
     .hero-title { text-shadow: 3px 3px 0 var(--mx-line); }
@@ -596,9 +596,12 @@
     .staff-pane > .mx-card:first-child { margin-top: 0 !important; }
     /* 星星公仔 */
     @keyframes starBounce { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
-    .hero-star { position: absolute; right: calc(max(2%, calc(50% - 640px)) + 112px); bottom: 58px; width: 92px; height: auto; pointer-events: none; z-index: 0;
+    .hero-star { position: absolute; right: calc(max(2%, calc(50% - 640px)) + 124px); bottom: 58px; width: 92px; height: auto; pointer-events: none; z-index: 0;
       filter: drop-shadow(4px 4px 0 rgba(27, 20, 22, .35)); animation: starBounce 2.6s ease-in-out infinite; }
     .gate-star { position: absolute; left: 6%; bottom: 0; width: 170px; height: auto; pointer-events: none; animation: starBounce 2.8s ease-in-out infinite; }
+    /* 米克星 Mixy：待機律動（12 格 sprite，每 2 拍一循環） */
+    .mixy-groove { aspect-ratio: 340 / 563; background: url(https://michael0931107.github.io/mixcin-system/mixy_groove.png) 0 0 / 1200% 100% no-repeat; animation: mixyGroove 1s steps(12, jump-none) infinite; }
+    @keyframes mixyGroove { to { background-position: 100% 0; } }
     /* 處理中：星星公仔跑步 */
     .busy-runner { position: relative; width: 170px; height: 118px; }
     .busy-run { position: absolute; left: 50%; bottom: 10px; width: 84px; height: 96px; margin-left: -42px;
@@ -617,10 +620,10 @@
     @keyframes dust { 0% { opacity: .9; transform: translateY(0) scale(.5); } 100% { opacity: 0; transform: translateY(-10px) scale(1.3); } }
     @media (min-width: 769px) { .player-card { margin-right: 280px; } }
     @media (max-width: 768px) {
-      .hero-star { width: 62px; bottom: auto; top: 30px; right: 104px; }
+      .hero-star { width: 62px; bottom: auto; top: 30px; right: 112px; }
       .gate-star { width: 96px; left: 2%; }
     }
-    @media (prefers-reduced-motion: reduce) { .hero-star, .gate-star, .busy-run, .busy-runner i, .busy-shadow { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .mixy-groove, .hero-star, .gate-star, .busy-run, .busy-runner i, .busy-shadow { animation: none; } }
     #busyOverlay { position: fixed; inset: 0; z-index: 3000; background: rgba(27, 20, 22, .35); display: none; align-items: center; justify-content: center; }
     #busyOverlay.on { display: flex; }
     #busyOverlay .busy-card { background: #fff; border: 3px solid var(--mx-line); border-radius: 20px; box-shadow: 5px 5px 0 var(--mx-line); padding: 22px 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 220px; }
@@ -635,7 +638,7 @@
     @media (min-width: 768px) {
       .mx-tabs { flex-wrap: wrap; overflow: visible; row-gap: 12px; padding-right: 130px; }
     }
-    .gate-mixy { position: absolute; right: 6%; bottom: 0; width: 220px; height: auto; pointer-events: none; }
+    .gate-mixy { position: absolute; right: 6%; bottom: 0; width: 246px; pointer-events: none; }
     .gate-card { border: 3px solid var(--mx-line); border-radius: 26px; box-shadow: 6px 6px 0 var(--mx-line); }
     .lb-pts { color: var(--mx-red); }
     .mx-card-dark .lb-row, .mx-card-dark .lb-row span:not(.avatar) { color: #fff; }
@@ -644,9 +647,9 @@
     .mx-card-dark .board-head { color: #fff; }
     .mx-hero { padding-top: 46px; }
     @media (max-width: 768px) {
-      .hero-mixy { width: 92px; bottom: auto; top: 14px; right: 10px; }
+      .hero-mixy { width: 104px; bottom: auto; top: 14px; right: 10px; }
       .player-card { margin-right: 0; width: 100%; }
-      .gate-mixy { width: 120px; right: 2%; }
+      .gate-mixy { width: 134px; right: 2%; }
     }
   </style>
 </head>
@@ -675,7 +678,7 @@
 
   <!-- 入口：未登入 / 未註冊時只會看到這裡 -->
   <section class="gate" id="gate">
-    <img src="https://michael0931107.github.io/mixcin-system/mixy.png" alt="" class="gate-mixy" aria-hidden="true">
+    <div class="gate-mixy mixy-groove" aria-hidden="true"></div>
     <img src="https://michael0931107.github.io/mixcin-system/star_front.png" alt="" class="gate-star" aria-hidden="true">
     <div class="gate-card">
       <div class="gate-step on" id="gateLoading">
@@ -747,7 +750,7 @@
   <div id="appRoot" class="d-none">
   <!-- 深色主視覺 + 導覽 -->
   <section class="mx-hero">
-    <img src="https://michael0931107.github.io/mixcin-system/mixy.png" alt="" class="hero-mixy" aria-hidden="true">
+    <div class="hero-mixy mixy-groove" aria-hidden="true"></div>
     <img src="https://michael0931107.github.io/mixcin-system/star_front.png" alt="" class="hero-star" aria-hidden="true">
     <div class="container-xl px-3 px-md-4">
       <div class="d-flex justify-content-between align-items-end flex-wrap gap-3">
