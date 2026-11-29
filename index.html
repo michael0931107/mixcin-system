@@ -1411,13 +1411,16 @@
               <div>
                 <div class="eyebrow">Registrations</div>
                 <h4 class="fw-bold m-0">最新報名紀錄</h4>
-                <div class="small mt-1" style="color:var(--mx-muted)">團員從前台報名的紀錄都在這裡；要審核（確認參加 / 婉拒），按活動總表裡的「報名」。</div>
+                <div class="small mt-1" style="color:var(--mx-muted)">團員從前台報名的紀錄都在這裡，可以直接按「確認參加 / 婉拒」審核。</div>
               </div>
-              <button type="button" class="btn-mini" onclick="loadRecentRegs()"><i class="bi bi-arrow-clockwise me-1"></i>重新整理</button>
+              <div class="d-flex align-items-center gap-2">
+                <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="regNotifyRecent" checked>審核結果寄通知信</label>
+                <button type="button" class="btn-mini" onclick="loadRecentRegs()"><i class="bi bi-arrow-clockwise me-1"></i>重新整理</button>
+              </div>
             </div>
             <div class="table-responsive"><table class="table table-custom align-middle mb-0">
-              <thead><tr><th>報名時間</th><th>活動</th><th>團員</th><th>組別</th><th>電話</th><th>備註</th><th>狀態</th></tr></thead>
-              <tbody id="recentRegBody"><tr><td colspan="7" class="text-center py-3" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
+              <thead><tr><th>報名時間</th><th>活動</th><th>團員</th><th>組別</th><th>電話</th><th>備註</th><th>狀態</th><th></th></tr></thead>
+              <tbody id="recentRegBody"><tr><td colspan="8" class="text-center py-3" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
             </table></div>
           </div>
           </div>
@@ -2432,13 +2435,17 @@
     function regRowHtml(r, withEvent) {
       return `<tr><td class="small text-nowrap">${esc(r.at)}</td>${withEvent ? `<td>${esc(r.eventTitle)}</td>` : ''}
         <td class="fw-bold">${esc(r.name)}</td><td>${groupHtml(r.team)}</td><td class="text-nowrap">${esc(r.phone)}</td><td class="small">${esc(r.notes)}</td>
-        <td><span class="tag ${REG_TAG[r.status] || 'tag-gray'}">${esc(r.status)}</span></td></tr>`;
+        <td><span class="tag ${REG_TAG[r.status] || 'tag-gray'}">${esc(r.status)}</span>${r.reviewedBy && r.status !== '待審核' ? `<div class="small" style="color:var(--mx-muted)">${esc(r.reviewedBy)}</div>` : ''}</td>
+        <td class="text-end text-nowrap">${regBtns(r, 'regNotifyRecent')}</td></tr>`;
+    }
+    function regBtns(r, box) {
+      return r.status === '待審核'
+        ? `<button class="btn btn-sm btn-mixcin" onclick="reviewRegs(['${esc(r.id)}'],'已確認','${box}')">確認參加</button>
+           <button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'未錄取','${box}')">婉拒</button>`
+        : `<button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'待審核','${box}')">改回待審</button>`;
     }
     function regReviewRow(r) {
-      const btns = r.status === '待審核'
-        ? `<button class="btn btn-sm btn-mixcin" onclick="reviewRegs(['${esc(r.id)}'],'已確認')">確認參加</button>
-           <button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'未錄取')">婉拒</button>`
-        : `<button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'待審核')">改回待審</button>`;
+      const btns = regBtns(r, 'regNotify');
       return `<tr><td class="small text-nowrap">${esc(r.at)}</td><td class="fw-bold">${esc(r.name)}</td><td>${groupHtml(r.team)}</td>
         <td class="text-nowrap">${esc(r.phone)}</td><td class="small">${esc(r.notes)}</td>
         <td><span class="tag ${REG_TAG[r.status] || 'tag-gray'}">${esc(r.status)}</span>${r.reviewedBy && r.status !== '待審核' ? `<div class="small" style="color:var(--mx-muted)">${esc(r.reviewedBy)}</div>` : ''}</td>
@@ -2447,7 +2454,7 @@
     function loadRecentRegs() {
       api('getRegistrations', '', idToken).then(list => {
         document.getElementById('recentRegBody').innerHTML = list.length ? list.slice(0, 30).map(r => regRowHtml(r, true)).join('')
-          : '<tr><td colspan="7" class="text-center py-3" style="color:var(--mx-muted)">還沒有人報名</td></tr>';
+          : '<tr><td colspan="8" class="text-center py-3" style="color:var(--mx-muted)">還沒有人報名</td></tr>';
       }).catch(err => toast(errMsg(err), true));
     }
     let regModalEvent = '';
@@ -2470,7 +2477,7 @@
             <div class="small">共 <b>${list.length}</b> 筆：<span class="tag tag-gold">待審核 ${c('待審核')}</span> <span class="tag tag-soft">已確認 ${c('已確認')}</span> <span class="tag tag-gray">未錄取 ${c('未錄取')}</span></div>
             <div class="d-flex align-items-center gap-2">
               <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="regNotify" checked>審核結果寄通知信</label>
-              ${pend.length ? `<button class="btn btn-sm btn-mixcin" onclick='reviewRegs(${JSON.stringify(pend)},"已確認")'>待審核的全部確認（${pend.length}）</button>` : ''}
+              ${pend.length ? `<button class="btn btn-sm btn-mixcin" onclick='reviewRegs(${JSON.stringify(pend)},"已確認","regNotify")'>待審核的全部確認（${pend.length}）</button>` : ''}
             </div>
           </div>
           <div class="table-responsive"><table class="table table-custom align-middle mb-0">
@@ -2479,13 +2486,13 @@
           : '<div class="board-empty">這個活動還沒有人報名</div>';
       }).catch(err => { document.getElementById('regModalBody').innerHTML = ''; toast(errMsg(err), true); });
     }
-    function reviewRegs(ids, status) {
-      const box = document.getElementById('regNotify');
+    function reviewRegs(ids, status, boxId) {
+      const box = document.getElementById(boxId || 'regNotify');
       const notify = box ? box.checked : false;
       if (ids.length > 1 && !confirm(`確定把 ${ids.length} 筆報名都改成「${status}」？${notify ? '\n會寄通知信給家長。' : ''}`)) return;
       api('setRegistrationStatus', ids, status, notify, idToken).then(r => {
         toast(`已更新 ${r.changed} 筆為「${status}」${r.mailed ? `，寄出 ${r.mailed} 封通知信` : ''}`);
-        renderRegModal(regModalEvent);
+        if (document.getElementById('regModal').classList.contains('show')) renderRegModal(regModalEvent);
         loadRecentRegs();
         loadEvents();
       }).catch(err => toast(errMsg(err), true));
