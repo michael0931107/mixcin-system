@@ -1952,7 +1952,7 @@
     const BUSY_TEXT = {
       saveShopItem: '商品儲存中…', redeemShopItem: '兌換中…', setRedemptionStatus: '更新兌換單…',
       saveEvent: '活動儲存中…', sendEventConfirmation: '寄送確認信中…', setEventArchived: '更新活動中…',
-      saveEventCoins: '發放米幣中…', setRegistrationStatus: '更新報名狀態…', staffAddPoints: '發放米幣中…', saveRollCall: '送出點名中…',
+      saveEventCoins: '發放米幣中…', setRegistrationStatus: '更新報名狀態…', deleteRegistrations: '刪除中…', staffAddPoints: '發放米幣中…', saveRollCall: '送出點名中…',
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', syncAlbum: '同步相簿權限中…',
@@ -1981,6 +1981,7 @@
       getEventCoins: ['eventId', 'idToken'],
       getRegistrations: ['eventId', 'idToken'],
       setRegistrationStatus: ['ids', 'status', 'notify', 'idToken'],
+      deleteRegistrations: ['ids', 'idToken'],
       saveEventCoins: ['eventId', 'keys', 'amount', 'idToken'],
       registerMember: ['name', 'birthday', 'relation', 'idToken'],
       getHome: ['asNo', 'idToken'],
@@ -2439,10 +2440,20 @@
         <td class="text-end text-nowrap">${regBtns(r, 'regNotifyRecent')}</td></tr>`;
     }
     function regBtns(r, box) {
-      return r.status === '待審核'
+      return (r.status === '待審核'
         ? `<button class="btn btn-sm btn-mixcin" onclick="reviewRegs(['${esc(r.id)}'],'已確認','${box}')">確認參加</button>
            <button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'未錄取','${box}')">婉拒</button>`
-        : `<button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'待審核','${box}')">改回待審</button>`;
+        : `<button class="btn btn-sm btn-line" onclick="reviewRegs(['${esc(r.id)}'],'待審核','${box}')">改回待審</button>`)
+        + ` <button class="btn btn-sm btn-line text-danger" title="刪除這筆報名" onclick="deleteRegs(['${esc(r.id)}'])"><i class="bi bi-trash3"></i></button>`;
+    }
+    function deleteRegs(ids) {
+      if (!confirm('確定刪除這筆報名紀錄？\n刪除後無法復原，也不會寄信通知。')) return;
+      api('deleteRegistrations', ids, idToken).then(r => {
+        toast(`已刪除 ${r.deleted} 筆報名紀錄`);
+        if (document.getElementById('regModal').classList.contains('show')) renderRegModal(regModalEvent);
+        loadRecentRegs();
+        loadEvents();
+      }).catch(err => toast(errMsg(err), true));
     }
     function regReviewRow(r) {
       const btns = regBtns(r, 'regNotify');
