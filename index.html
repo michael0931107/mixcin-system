@@ -599,6 +599,10 @@
     .hero-star { position: absolute; right: calc(max(2%, calc(50% - 640px)) + 124px); bottom: 58px; width: 92px; height: auto; pointer-events: none; z-index: 0;
       filter: drop-shadow(4px 4px 0 rgba(27, 20, 22, .35)); animation: starBounce 2.6s ease-in-out infinite; }
     .gate-star { position: absolute; left: 6%; bottom: 0; width: 170px; height: auto; pointer-events: none; animation: starBounce 2.8s ease-in-out infinite; }
+    /* 活動備註：前台 / 後台分開，顏色區分 */
+    .note-box { border: 2.5px solid var(--mx-line); border-radius: 14px; padding: 12px 14px; height: 100%; }
+    .note-public { background: #EEF7EE; border-color: #2E7D32; }
+    .note-private { background: #F4F1EC; border-style: dashed; }
     /* 米克星 Mixy：待機律動（12 格 sprite，每 2 拍一循環） */
     .mixy-groove { aspect-ratio: 340 / 563; background: url(https://michael0931107.github.io/mixcin-system/mixy_groove.png) 0 0 / 1200% 100% no-repeat; animation: mixyGroove 1s steps(12, jump-none) infinite; }
     @keyframes mixyGroove { to { background-position: 100% 0; } }
@@ -1361,9 +1365,21 @@
 
                 <div id="dynamicFields"></div>
 
-                <div class="mb-3">
-                  <label class="form-label">一般備註（增減員 / 特殊狀況）</label>
-                  <textarea class="form-control" name="notes" rows="2" maxlength="2000" placeholder="其他備註事項"></textarea>
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <div class="note-box note-public">
+                      <label class="form-label mb-1"><i class="bi bi-eye-fill me-1"></i>前台備註 <span class="tag tag-soft ms-1">團員、家長看得到</span></label>
+                      <div class="small mb-2" style="color:var(--mx-muted)">會顯示在活動詳情、寫進報名確認信。只寫可以公開的內容。</div>
+                      <textarea class="form-control" name="publicNotes" rows="3" maxlength="1000" placeholder="例如：14:00 在大廳集合、穿黑色上衣、自備水壺"></textarea>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="note-box note-private">
+                      <label class="form-label mb-1"><i class="bi bi-lock-fill me-1"></i>後台備註 <span class="tag tag-gray ms-1">只有員工看得到</span></label>
+                      <div class="small mb-2" style="color:var(--mx-muted)">費用、聯絡窗口、增減員、內部狀況都寫這裡，前台不會顯示。</div>
+                      <textarea class="form-control" name="notes" rows="3" maxlength="2000" placeholder="例如：主辦窗口王先生、車馬費另計、某某可能請假"></textarea>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="d-flex gap-2 mt-3">
@@ -2638,9 +2654,12 @@
         html += row('彩排', ev.rehearsals.map(r => `<div>${esc(r.date.slice(5).replace('-', '/'))} ${esc(r.start)}–${esc(r.end)}・${esc(r.where)}${r.note ? `<span style="color:var(--mx-muted)">（${esc(r.note)}）</span>` : ''}</div>`).join(''));
       }
 
+      const pubNotes = ev.publicNotes || cf.publicNotes || '';
+      if (pubNotes) html += row(session.isStaff ? '<i class="bi bi-eye-fill"></i> 前台備註' : '注意事項', esc(pubNotes).replace(/\n/g, '<br>'));
+
       if (session.isStaff) {
         if (ev.participants) html += row('名單', esc(ev.participants));
-        if (ev.notes) html += row('備註', esc(ev.notes));
+        if (ev.notes) html += row('<i class="bi bi-lock-fill"></i> 後台備註', `<span style="color:var(--mx-red-deep)">${esc(ev.notes).replace(/\n/g, '<br>')}</span>`);
 
         if (ev.category === '商業演出') {
           html += `<div class="tracker-box mt-3 mb-0"><h6 class="mb-2"><i class="bi bi-cash-stack me-1"></i>請款追蹤</h6>
@@ -4486,6 +4505,7 @@
       form.location.value = ev.location || '';
       form.notes.value = ev.notes || '';
       const cf = ev.customFields || {};
+      form.publicNotes.value = cf.publicNotes || ev.publicNotes || '';
       document.getElementById('openForRegSelect').value = cf.openForReg || 'yes';
       resetRehearsals(cf.rehearsals || []);
       document.getElementById('notifyModeSelect').value = cf.notifyMode || 'group';
@@ -4632,8 +4652,12 @@
         teams: teams,
         participants: participants,
         notes: form.notes.value.trim(),
+        publicNotes: form.publicNotes.value.trim(),
         customFields: customFields
       };
+      // 防呆：前台備註出現疑似內部資訊的字眼，先確認
+      const leak = (payload.publicNotes.match(/匯款|帳號|帳戶|銀行|金額|費用|報價|車馬費|酬勞|獎金|身分證|電話|手機|\$|\d+\s*元/g) || []);
+      if (leak.length && !confirm(`「前台備註」團員和家長都看得到，裡面有「${[...new Set(leak)].join('、')}」等字。\n\n確定要公開嗎？內部資訊請改寫在「後台備註」。`)) return;
 
       const btn = document.getElementById('btnSaveEvent');
       setBusy(btn, true, '儲存中…');
