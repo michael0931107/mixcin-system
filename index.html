@@ -715,14 +715,14 @@
       <div class="gate-step" id="gateRegister">
         <span class="hero-badge">MEMBER SIGN UP</span>
         <h1>會員註冊</h1>
-        <div class="lead-text">您的帳號 <b id="gateEmail"></b> 尚未註冊。請輸入團員（孩子）的本名與生日，需與學院名單相符才能註冊。</div>
+        <div class="lead-text">您的帳號 <b id="gateEmail"></b> 尚未註冊。請輸入團員（孩子）的本名，需與學院名單相符才能註冊。舊生只要填本名；新生請再填生日。</div>
         <form id="registerForm" novalidate>
           <div class="mb-3">
             <label class="form-label">團員本名</label>
             <input type="text" class="form-control" name="name" maxlength="50" placeholder="請填寫身分證上的姓名" autocomplete="off">
           </div>
           <div class="mb-3">
-            <label class="form-label">團員生日</label>
+            <label class="form-label">團員生日 <span class="small fw-normal" style="color:var(--mx-muted)">（新生必填，舊生可空白）</span></label>
             <input type="date" class="form-control" name="birthday">
           </div>
           <div class="mb-3">
@@ -2515,7 +2515,6 @@
       const birthday = e.target.birthday.value;
       const relation = e.target.relation.value;
       if (!name) return toast('請填寫團員本名', true);
-      if (!birthday) return toast('請填寫團員生日', true);
       const btn = e.target.querySelector('button[type=submit]');
       setBusy(btn, true, '驗證中…');
       api('registerMember', name, birthday, relation, idToken)
