@@ -2051,6 +2051,7 @@
       submitRegistration: ['regData', 'idToken'],
       getTeamsAndMembers: ['idToken'],
       listStaff: ['idToken'],
+      listStaffNames: ['idToken'],
       saveStaff: ['staff', 'idToken'],
       removeStaff: ['email', 'idToken'],
       getRosterStatus: ['idToken']
@@ -2654,6 +2655,8 @@
         html += row('彩排', ev.rehearsals.map(r => `<div>${esc(r.date.slice(5).replace('-', '/'))} ${esc(r.start)}–${esc(r.end)}・${esc(r.where)}${r.note ? `<span style="color:var(--mx-muted)">（${esc(r.note)}）</span>` : ''}</div>`).join(''));
       }
 
+      const lead = ev.leadTeacher || cf.leadTeacher || '';
+      if (lead) html += row('帶團老師', esc(lead));
       const pubNotes = ev.publicNotes || cf.publicNotes || '';
       if (pubNotes) html += row(session.isStaff ? '<i class="bi bi-eye-fill"></i> 前台備註' : '注意事項', esc(pubNotes).replace(/\n/g, '<br>'));
 
@@ -4114,9 +4117,16 @@
     // ==========================================
     // 員工後台：活動表單
     // ==========================================
+    let staffNamesCache = null;
+    function fillStaffNames() {
+      const put = names => { const dl = document.getElementById('staffNameList'); if (dl) dl.innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); };
+      if (staffNamesCache) return put(staffNamesCache);
+      api('listStaffNames', idToken).then(n => { staffNamesCache = n || []; put(staffNamesCache); }).catch(() => {});
+    }
     function renderCategoryFields() {
       const cat = document.getElementById('eventCategory').value;
       const box = document.getElementById('dynamicFields');
+      if (cat === '街舞賽事') setTimeout(fillStaffNames, 0);
 
       if (cat === '商業演出') {
         box.innerHTML = `
@@ -4165,6 +4175,11 @@
           <div class="mb-1"><span class="small fw-bold" style="color:var(--mx-red);letter-spacing:1px">${esc(d.name)} <span style="opacity:.6">${esc(d.abbr)}</span></span><br>${d.units.map(chk).join('')}</div>`).join('') + chk('尚未確定 / 籌備中');
 
         box.innerHTML = `
+          <div class="mb-3">
+            <label class="form-label"><i class="bi bi-person-badge-fill me-1" style="color:var(--mx-red)"></i>帶團老師 <span class="tag tag-soft ms-1">團員、家長看得到</span></label>
+            <input type="text" class="form-control" id="track_leadTeacher" list="staffNameList" maxlength="50" placeholder="輸入或從員工名單挑選，例如：柏豪老師" style="max-width:360px">
+            <datalist id="staffNameList"></datalist>
+          </div>
           <div class="mb-3">
             <label class="form-label d-block">參賽組別（未定可留空）</label>
             <div class="p-3 rounded" style="background:var(--mx-paper); border:1px solid var(--mx-sand)">${checks}</div>
@@ -4350,7 +4365,8 @@
                     <span class="ms-1 fw-bold" style="color:${Number(cf.invoiceAmount) > 0 ? 'var(--mx-ink)' : 'var(--mx-red)'}">${esc(money(cf.invoiceAmount))}</span>`;
         } else if (e.category === '街舞賽事') {
           const fee = cf.feeStatus === '無需繳費' ? '免繳' : money(cf.totalFee);
-          status = `<span class="tag tag-gray">${esc(cf.feeStatus || '未繳')} · ${esc(fee)}</span>` +
+          status = (cf.leadTeacher ? `<span class="tag tag-soft me-1"><i class="bi bi-person-badge-fill me-1"></i>${esc(cf.leadTeacher)}</span>` : '<span class="tag tag-line me-1">未指派帶團老師</span>') +
+            `<span class="tag tag-gray">${esc(cf.feeStatus || '未繳')} · ${esc(fee)}</span>` +
             (cf.battleResults || []).map(r => `<span class="tag tag-gold ms-1"><i class="bi bi-trophy-fill"></i>${esc(r.team)}：${esc(r.rank)}（${esc(money(r.prize))}）</span>`).join('');
         } else {
           status = '<span class="small" style="color:var(--mx-muted)">一般排程</span>';
@@ -4521,6 +4537,7 @@
         const teams = (ev.teams || '').split(', ');
         document.querySelectorAll('.team-check').forEach(chk => { chk.checked = teams.includes(chk.value); });
         set('battleParticipants', ev.participants || '');
+        set('track_leadTeacher', cf.leadTeacher || '');
         set('track_feeStatus', cf.feeStatus || '無需繳費');
         set('calc_mode', cf.calcMode || 'team');
         set('calc_unitPrice', cf.unitPrice || '');
@@ -4625,6 +4642,7 @@
         teams = checked.length ? checked : ['尚未確定 / 籌備中'];
         participants = val('battleParticipants');
         Object.assign(customFields, {
+          leadTeacher: val('track_leadTeacher'),
           feeStatus: val('track_feeStatus'),
           calcMode: val('calc_mode') || 'team',
           unitPrice: val('calc_unitPrice'),
