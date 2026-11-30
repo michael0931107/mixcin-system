@@ -1835,7 +1835,7 @@
         points: u ? u.points : 0,
         unreadMessages: u ? u.unread : 0,
         mentions: mentions.slice(0, 5),
-        latestPosts: (posts.list || []).slice(0, 5).map(p => ({ id: p.id, author: p.author, tag: p.tag, content: String(p.content).slice(0, 80), replies: (p.replies || []).length, createdAt: p.createdAt })),
+        latestPosts: (posts.list || []).slice(0, 5).map(p => ({ id: p.id, author: p.author, tag: p.tag, staff: p.staff, content: String(p.content).slice(0, 80), replies: (p.replies || []).length, createdAt: p.createdAt })),
         upcomingEvents: (ev.list || []).filter(e => e.date >= today).slice(0, 6).map(e => Object.assign({}, e, { myRegs: regs[e.eventId] || [] })),
         myRehearsals: u ? (u.myRehearsals || []) : [],
         scoringCards: board.scoringCards || [],
@@ -2828,7 +2828,7 @@
         : (session.isStaff ? `嗨，${session.name || '工作人員'}！` : '歡迎回來！');
       document.getElementById('postAsLabel').textContent = m
         ? `以「${m.name}${m.relation === '家長' ? '（家長）' : ''}」的身分發言`
-        : '以「工作人員」的身分發言';
+        : `以「${session.name || 'MIXCIN'}」的身分發言`;
     }
 
     // ==========================================
@@ -3069,7 +3069,7 @@
 
           document.getElementById('homePosts').innerHTML = h.latestPosts.length ? h.latestPosts.map(p => `
             <div class="board-item" style="cursor:pointer" onclick="goTab('tab-forum')">
-              <div class="flex-grow-1"><b>${esc(p.author)}</b>${p.tag ? ` <span class="tag tag-gray">${esc(p.tag)}</span>` : ''}
+              <div class="flex-grow-1"><b>${staffName(p)}</b>${p.tag ? ` <span class="tag tag-gray">${esc(p.tag)}</span>` : ''}
                 <span class="small ms-1" style="color:var(--mx-silver)">${fmtWhen(p.createdAt)}</span>
                 <div class="text-truncate" style="color:var(--mx-slate)">${esc(p.content)}</div></div>
               <span class="small" style="color:var(--mx-muted)"><i class="bi bi-chat"></i> ${p.replies}</span>
@@ -3250,6 +3250,10 @@
     let pendingMentions = {};
     let replyMentions = {};
 
+    // 員工發言：直接顯示員工後台設定的名稱（例如「執行總監柏豪」），紅字＋認證勾勾
+    function staffName(p) {
+      return p.staff ? `<span style="color:var(--mx-red)">${esc(p.author)}<i class="bi bi-patch-check-fill ms-1" title="MIXCIN 官方"></i></span>` : esc(p.author);
+    }
     function loadPosts() {
       if (!directory.length) loadDirectory();
       api('getPosts', idToken, 60)
@@ -3257,15 +3261,15 @@
           document.getElementById('postList').innerHTML = posts.length ? posts.map(p => `
             <div class="post-card ${p.mentionsMe ? 'mention-me' : ''}">
               <div class="post-meta">${avatarHtml(p.avatar, p.author)}
-                <div class="flex-grow-1"><span class="who">${esc(p.author)}</span>
-                  ${p.tag ? `<span class="tag ${p.tag === '工作人員' ? 'tag-red' : 'tag-gray'} ms-1">${esc(p.tag)}</span>` : ''}
+                <div class="flex-grow-1"><span class="who">${staffName(p)}</span>
+                  ${p.tag ? `<span class="tag tag-gray ms-1">${esc(p.tag)}</span>` : ''}
                   ${p.team ? `<span class="small ms-1" style="color:var(--mx-muted)">${groupHtml(p.team)}</span>` : ''}
                   <div class="when">${fmtWhen(p.createdAt)}</div></div>
                 ${p.canDelete ? `<button class="btn btn-sm btn-line" onclick="removePost('${esc(p.id)}')"><i class="bi bi-trash"></i></button>` : ''}
               </div>
               <div class="post-body">${renderMentions(p.content, p.mentions)}</div>
               <div class="reply-box">
-                ${p.replies.map(r => `<div class="reply"><b>${esc(r.author)}</b>${r.tag ? ` <span class="tag tag-gray">${esc(r.tag)}</span>` : ''}
+                ${p.replies.map(r => `<div class="reply"><b>${staffName(r)}</b>${r.tag ? ` <span class="tag tag-gray">${esc(r.tag)}</span>` : ''}
                   <span class="small ms-1" style="color:var(--mx-silver)">${fmtWhen(r.createdAt)}</span>
                   ${r.canDelete ? `<a href="#" class="small ms-2" onclick="removePost('${esc(r.id)}');return false;">刪除</a>` : ''}
                   <div class="post-body">${renderMentions(r.content, r.mentions)}</div></div>`).join('')}
