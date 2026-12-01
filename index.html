@@ -665,6 +665,11 @@
       .ro-me { width: 42px; }
     }
     @media (prefers-reduced-motion: reduce) { .ro-char .fig, .ro-bubble { animation: none; } }
+    /* 背景：MIXCIN 教室卡通版 */
+    .ro-scene { background: #EEECF1 url(https://michael0931107.github.io/mixcin-system/forum_bg.svg) center bottom / cover no-repeat; }
+    .ro-scene::before, .ro-sign, .ro-beam, .ro-floor { display: none; }
+    .ro-hint { color: rgba(58, 53, 64, .7) !important; background: rgba(255,255,255,.7); padding: 1px 8px; border-radius: 6px; }
+    .ro-char .fig { filter: drop-shadow(0 6px 3px rgba(60, 50, 70, .35)); }
     /* 吉祥物角色卡（12 種造型，團員自己挑） */
     .char-card { display: block; width: 100%; border-radius: 20px; border: 3px solid var(--mx-ink); box-shadow: 4px 4px 0 rgba(27, 20, 22, .55); background: #F2E6E6; }
     .hero-char { position: absolute; right: max(2%, calc(50% - 640px)); bottom: 64px; width: 118px; padding: 0; border: 0; background: none; z-index: 1; transform: rotate(4deg); animation: charBob 2.4s ease-in-out infinite; cursor: pointer; }
