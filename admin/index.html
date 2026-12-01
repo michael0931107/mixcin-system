@@ -390,7 +390,7 @@ function loginMsg(msg, err) { const el = $('#lgMsg'); el.textContent = msg || ''
 
 function initFirebase() {
   if (FB) return FB;
-  const app = firebase.initializeApp(CONFIG.firebase);
+  const app = firebase.initializeApp(CONFIG.firebase, 'mixcin-mgmt');   // 獨立的登入狀態，不影響競演團系統
   FB = { auth: firebase.auth(app), db: firebase.firestore(app) };
   FB.auth.onAuthStateChanged(user => {
     if (!user) { showLogin(); return; }
