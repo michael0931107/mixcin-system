@@ -603,6 +603,29 @@
     .note-box { border: 2.5px solid var(--mx-line); border-radius: 14px; padding: 12px 14px; height: 100%; }
     .note-public { background: #EEF7EE; border-color: #2E7D32; }
     .note-private { background: #F4F1EC; border-style: dashed; }
+    /* 吉祥物角色卡（12 種造型，團員自己挑） */
+    .char-card { display: block; width: 100%; border-radius: 20px; border: 3px solid var(--mx-ink); box-shadow: 4px 4px 0 rgba(27, 20, 22, .55); background: #F2E6E6; }
+    .hero-char { position: absolute; right: max(2%, calc(50% - 640px)); bottom: 64px; width: 118px; padding: 0; border: 0; background: none; z-index: 1; transform: rotate(4deg); animation: charBob 2.4s ease-in-out infinite; cursor: pointer; }
+    .hero-char:hover { animation-play-state: paused; transform: rotate(0deg) scale(1.04); }
+    .hero-char-tip { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); background: var(--mx-yellow); color: var(--mx-ink); border: 2px solid var(--mx-ink); border-radius: 999px; font-size: 12px; font-weight: 900; padding: 1px 10px; white-space: nowrap; }
+    @keyframes charBob { 0%, 100% { transform: rotate(4deg) translateY(0); } 50% { transform: rotate(1deg) translateY(-6px); } }
+    .gate-chars { position: absolute; right: 5%; bottom: 18px; width: 300px; height: 260px; pointer-events: none; }
+    .gate-chars .char-card { position: absolute; width: 150px; bottom: 0; animation: charBob 2.6s ease-in-out infinite; }
+    .gate-chars .gate-b { left: 0; transform: rotate(-6deg); animation-delay: -1.3s; }
+    .gate-chars .gate-g { right: 0; }
+    .char-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    .char-pick button { border: 3px solid transparent; border-radius: 50%; padding: 0; background: none; aspect-ratio: 1; overflow: hidden; transition: transform .15s; }
+    .char-pick button img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .char-pick button:hover { transform: translateY(-3px); }
+    .char-pick button.on { border-color: var(--mx-red); box-shadow: 0 0 0 3px var(--mx-yellow); }
+    .avatar img.char-face { object-fit: cover; }
+    @media (max-width: 767.98px) {
+      .hero-char { width: 84px; bottom: auto; top: 18px; right: 12px; }
+      .gate-chars { width: 190px; height: 170px; right: 2%; }
+      .gate-chars .char-card { width: 96px; }
+      .char-pick { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { .hero-char, .gate-chars .char-card { animation: none; } }
     /* 米克星 Mixy：待機律動（12 格 sprite，每 2 拍一循環） */
     .mixy-groove { aspect-ratio: 340 / 563; background: url(https://michael0931107.github.io/mixcin-system/mixy_groove.png) 0 0 / 1200% 100% no-repeat; animation: mixyGroove 1s steps(12, jump-none) infinite; }
     @keyframes mixyGroove { to { background-position: 100% 0; } }
@@ -682,7 +705,10 @@
 
   <!-- 入口：未登入 / 未註冊時只會看到這裡 -->
   <section class="gate" id="gate">
-    <div class="gate-mixy mixy-groove" aria-hidden="true"></div>
+    <div class="gate-chars" aria-hidden="true">
+      <img src="https://michael0931107.github.io/mixcin-system/chars/char_b1.jpg" alt="" class="char-card gate-b">
+      <img src="https://michael0931107.github.io/mixcin-system/chars/char_g1.jpg" alt="" class="char-card gate-g">
+    </div>
     <img src="https://michael0931107.github.io/mixcin-system/star_front.png?v=2" alt="" class="gate-star" aria-hidden="true">
     <div class="gate-card">
       <div class="gate-step on" id="gateLoading">
@@ -754,7 +780,10 @@
   <div id="appRoot" class="d-none">
   <!-- 深色主視覺 + 導覽 -->
   <section class="mx-hero">
-    <div class="hero-mixy mixy-groove" aria-hidden="true"></div>
+    <button type="button" class="hero-char" id="heroChar" onclick="openCharacterPicker()" title="更換我的角色造型">
+      <img src="" alt="我的角色" class="char-card" id="heroCharImg">
+      <span class="hero-char-tip" id="heroCharTip">換造型</span>
+    </button>
     <img src="https://michael0931107.github.io/mixcin-system/star_front.png?v=2" alt="" class="hero-star" aria-hidden="true">
     <div class="container-xl px-3 px-md-4">
       <div class="d-flex justify-content-between align-items-end flex-wrap gap-3">
@@ -1101,6 +1130,26 @@
                   <i class="bi bi-camera-fill me-1"></i>換大頭照
                   <input type="file" accept="image/*" class="d-none" id="avatarInput" onchange="onAvatarPicked(this)">
                 </label>
+              </div>
+            </div>
+
+            <div class="mx-card p-4 mb-3 d-none" id="charPanel">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="panel-title mb-0"><i class="bi bi-person-hearts me-1"></i>我的角色造型 <span class="small fw-normal" style="color:var(--mx-muted)">（大廳和沒放大頭照時都會用這個角色）</span></div>
+                <div class="btn-group" role="group">
+                  <button type="button" class="btn btn-sm btn-line" id="charTabG" onclick="charTab('g')">女生</button>
+                  <button type="button" class="btn btn-sm btn-line" id="charTabB" onclick="charTab('b')">男生</button>
+                </div>
+              </div>
+              <div class="row g-3 align-items-center">
+                <div class="col-4 col-md-2"><img src="" alt="" class="char-card" id="charPreview"></div>
+                <div class="col-8 col-md-10">
+                  <div class="char-pick" id="charPick"></div>
+                  <div class="d-flex align-items-center gap-2 mt-3">
+                    <b id="charPickName">—</b>
+                    <button type="button" class="btn btn-mixcin btn-sm ms-auto" id="charSaveBtn" onclick="saveCharacterPick()"><i class="bi bi-check2 me-1"></i>套用造型</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1971,7 +2020,7 @@
       saveEventCoins: '發放米幣中…', setRegistrationStatus: '更新報名狀態…', deleteRegistrations: '刪除中…', staffAddPoints: '發放米幣中…', saveRollCall: '送出點名中…',
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
-      saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', syncAlbum: '同步相簿權限中…',
+      saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2052,6 +2101,7 @@
       getTeamsAndMembers: ['idToken'],
       listStaff: ['idToken'],
       listStaffNames: ['idToken'],
+      saveCharacter: ['studentNo', 'code', 'idToken'],
       saveStaff: ['staff', 'idToken'],
       removeStaff: ['email', 'idToken'],
       getRosterStatus: ['idToken']
@@ -2697,9 +2747,21 @@
 
     function me() { return myLinkedList.find(m => m.studentNo === currentNo) || null; }
 
-    function avatarHtml(src, name, cls) {
+    // ---------- 吉祥物角色造型 ----------
+    const CHAR_BASE = 'https://michael0931107.github.io/mixcin-system/chars/';
+    const CHARACTERS = {
+      g: [['g1', '雙辮子'], ['g2', '花朵短髮'], ['g3', '捲捲蝴蝶結'], ['g4', '包包頭'], ['g5', '髮夾側分'], ['g6', '微捲長髮']],
+      b: [['b1', '自然亂髮'], ['b2', '帥氣中分'], ['b3', '奶茶捲髮'], ['b4', '黑色碎髮'], ['b5', '反戴棒球帽'], ['b6', '運動頭帶']]
+    };
+    const validChar = c => /^[gb][1-6]$/.test(c || '');
+    const charHead = c => CHAR_BASE + 'head_' + c + '.jpg';
+    const charCard = c => CHAR_BASE + 'char_' + c + '.jpg';
+
+    function avatarHtml(src, name, cls, ch) {
       const safe = /^data:image\/(jpeg|png|webp);base64,/.test(src || '') ? src : '';
-      return `<span class="avatar ${cls || ''}">${safe ? `<img src="${safe}" alt="">` : esc((name || '?').slice(0, 1))}</span>`;
+      const inner = safe ? `<img src="${safe}" alt="">`
+        : (validChar(ch) ? `<img src="${charHead(ch)}" alt="" class="char-face">` : esc((name || '?').slice(0, 1)));
+      return `<span class="avatar ${cls || ''}">${inner}</span>`;
     }
 
     function fmtWhen(iso) {
@@ -2823,6 +2885,13 @@
 
     function updateHeroAndLabels() {
       const m = me();
+      const hc = document.getElementById('heroChar');
+      if (hc) {
+        const ch = m && validChar(m.character) ? m.character : '';
+        document.getElementById('heroCharImg').src = charCard(ch || 'g1');
+        document.getElementById('heroCharTip').textContent = ch ? '換造型' : '選我的角色';
+        hc.classList.toggle('d-none', !m);
+      }
       document.getElementById('heroSub').textContent = m
         ? `嗨，${m.name}${m.relation === '家長' ? ' 的家長' : ''}！今天也一起努力吧。`
         : (session.isStaff ? `嗨，${session.name || '工作人員'}！` : '歡迎回來！');
@@ -2850,11 +2919,51 @@
       document.getElementById('profileName').innerText = session.isStaff ? '員工帳號' : '—';
       document.getElementById('profileTags').innerHTML = session.isStaff ? '<span class="small" style="color:var(--mx-mist)">從上方選單選擇要查看的團員</span>' : '';
       document.getElementById('profileAvatar').innerHTML = '<i class="bi bi-person-fill"></i>';
+      document.getElementById('charPanel').classList.add('d-none');
       document.getElementById('memberFieldset').disabled = true;
       document.getElementById('avatarBtn').classList.add('d-none');
       document.getElementById('accountsCard').classList.add('d-none');
       document.getElementById('profilePoints').innerText = '—';
       document.getElementById('pointHistory').innerHTML = '';
+    }
+
+    // ---------- 角色造型挑選 ----------
+    let charState = { no: '', saved: '', pick: '', g: 'g' };
+    function renderCharacterPanel(p) {
+      const cur = validChar(p.character) ? p.character : '';
+      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: (cur || 'g1')[0] };
+      document.getElementById('charPanel').classList.remove('d-none');
+      drawCharPicker();
+    }
+    function charTab(g) { charState.g = g; if (charState.pick[0] !== g) charState.pick = g + '1'; drawCharPicker(); }
+    function pickChar(c) { charState.pick = c; drawCharPicker(); }
+    function drawCharPicker() {
+      const g = charState.g;
+      document.getElementById('charTabG').className = 'btn btn-sm ' + (g === 'g' ? 'btn-mixcin' : 'btn-line');
+      document.getElementById('charTabB').className = 'btn btn-sm ' + (g === 'b' ? 'btn-mixcin' : 'btn-line');
+      document.getElementById('charPick').innerHTML = CHARACTERS[g].map(([c, n]) =>
+        `<button type="button" class="${c === charState.pick ? 'on' : ''}" title="${n}" onclick="pickChar('${c}')"><img src="${charHead(c)}" alt="${n}" loading="lazy"></button>`).join('');
+      document.getElementById('charPreview').src = charCard(charState.pick);
+      const nm = (CHARACTERS.g.concat(CHARACTERS.b).find(x => x[0] === charState.pick) || [])[1] || '';
+      const same = charState.pick === charState.saved;
+      document.getElementById('charPickName').textContent = nm + (same ? '（目前使用中）' : '');
+      document.getElementById('charSaveBtn').disabled = same;
+    }
+    function saveCharacterPick() {
+      const c = charState.pick, no = charState.no;
+      api('saveCharacter', no, c, idToken).then(() => {
+        charState.saved = c;
+        const m = myLinkedList.find(x => x.studentNo === no); if (m) m.character = c;
+        try { localStorage.removeItem('mx_boot_v1'); } catch (e) {}
+        drawCharPicker(); updateHeroAndLabels();
+        const pa = document.getElementById('profileAvatar');
+        if (pa && !pa.querySelector('img[src^="data:"]')) pa.innerHTML = `<img src="${charHead(c)}" alt="">`;
+        toast('角色造型已更新！');
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function openCharacterPicker() {
+      goTab('tab-member');
+      setTimeout(() => document.getElementById('charPanel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
     }
 
     function renderMemberFormWithData(p) {
@@ -2866,7 +2975,9 @@
       document.getElementById('memberStudentNoHidden').value = p.studentNo || '';
       document.getElementById('displayStudentNo').innerText = p.studentNo || '—';
       document.getElementById('profileName').innerText = p.name || '—';
-      document.getElementById('profileAvatar').innerHTML = p.avatar ? `<img src="${p.avatar.startsWith('data:image/') ? p.avatar : ''}" alt="">` : '<i class="bi bi-person-fill"></i>';
+      document.getElementById('profileAvatar').innerHTML = p.avatar ? `<img src="${p.avatar.startsWith('data:image/') ? p.avatar : ''}" alt="">`
+        : (validChar(p.character) ? `<img src="${charHead(p.character)}" alt="">` : '<i class="bi bi-person-fill"></i>');
+      renderCharacterPanel(p);
       const tags = [];
       const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
       if (lvInfo) tags.push(`<span class="tag tag-gold">Lv.${lvInfo.lv} ${esc(lvInfo.name)}</span>`);
@@ -3082,7 +3193,7 @@
             </div>`).join('') : '<div class="board-empty">最近兩週沒有人 @ 你</div>';
 
           document.getElementById('homeLeaderboard').innerHTML = h.leaderboard.length ? h.leaderboard.map((r, i) => `
-            <div class="lb-row"><span class="lb-rank">${i + 1}</span>${avatarHtml(r.avatar, r.name, 'avatar-sm')}
+            <div class="lb-row"><span class="lb-rank">${i + 1}</span>${avatarHtml(r.avatar, r.name, 'avatar-sm', r.character)}
               <span>${esc(r.name)}</span><span class="lb-pts">${r.points}</span></div>`).join('')
             : '<div class="small" style="color:var(--mx-silver)">還沒有人獲得米幣</div>';
       }
@@ -3216,7 +3327,7 @@
       const list = directory.filter(m => (!q || m.name.includes(q)) && (!team || m.team === team));
       document.getElementById('familyGrid').innerHTML = list.length ? list.map(m => `
         <div class="col-6 col-md-4 col-xl-3"><div class="fam-card">
-          ${avatarHtml(m.avatar, m.name)}
+          ${avatarHtml(m.avatar, m.name, '', m.character)}
           <div class="nm">${esc(m.name)}</div>
           <div class="meta">${[m.team, m.title].filter(Boolean).map(esc).join(' · ')}</div>
           <div class="d-flex gap-1 justify-content-center flex-wrap">
@@ -3260,7 +3371,7 @@
         .then(posts => {
           document.getElementById('postList').innerHTML = posts.length ? posts.map(p => `
             <div class="post-card ${p.mentionsMe ? 'mention-me' : ''}">
-              <div class="post-meta">${avatarHtml(p.avatar, p.author)}
+              <div class="post-meta">${avatarHtml(p.avatar, p.author, '', p.character)}
                 <div class="flex-grow-1"><span class="who">${staffName(p)}</span>
                   ${p.tag ? `<span class="tag tag-gray ms-1">${esc(p.tag)}</span>` : ''}
                   ${p.team ? `<span class="small ms-1" style="color:var(--mx-muted)">${groupHtml(p.team)}</span>` : ''}
