@@ -390,7 +390,8 @@ function renderNav() {
   const L = S.links || {};
   $('#extNav').innerHTML = [
     ['competition', '競演團系統', 'trophy', true],
-    ['fitbook', 'Fitbook 課務', 'dumbbell'],
+    ['fitbookFront', 'Fitbook 前台', 'dumbbell'],
+    ['fitbook', 'Fitbook 後台', 'dumbbell'],
     ['rent', '場租預約前台', 'home'],
     ['calendar', 'Google 日曆', 'calendar']
   ].map(([k, name, ic, featured]) => `<a href="${esc(L[k] || '#')}" target="_blank" rel="noopener" data-link="${k}" class="${featured ? 'featured' : ''}">${icon(ic)}${name}<span class="ext">↗</span></a>`).join('');
@@ -1092,7 +1093,8 @@ function viewSettings() {
     <div class="card"><div class="card-title">外部系統連結</div>
       ${S.isManager ? `<form id="linksForm">
         <div class="field"><label>🏆 競演團系統網址</label><input class="input" name="competition" value="${esc(L.competition)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
-        <div class="field"><label>Fitbook 課務後台網址</label><input class="input" name="fitbook" value="${esc(L.fitbook)}" placeholder="https://"></div>
+        <div class="field"><label>Fitbook 前台網址</label><input class="input" name="fitbookFront" value="${esc(L.fitbookFront || '')}" placeholder="https://"></div>
+        <div class="field"><label>Fitbook 後台網址</label><input class="input" name="fitbook" value="${esc(L.fitbook)}" placeholder="https://"></div>
         <div class="field"><label>場租預約前台網址</label><input class="input" name="rent" value="${esc(L.rent)}"></div>
         <button class="btn btn-red" type="submit">儲存連結</button></form>` : '<div class="muted">僅主管可修改</div>'}
     </div>
