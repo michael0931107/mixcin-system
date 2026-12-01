@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIXCIN 營運管理系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Huninn&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    /* ===== MIXCIN VIS 2026：活力紅 #AF001A ・ 明亮黃 #FFD84D ・ 白 ===== */
+    :root {
+      --red: #AF001A; --red-dark: #87000F; --red-soft: #FDECEE; --red-line: #F3C4CB;
+      --yellow: #FFD84D; --yellow-dark: #E6B800; --yellow-soft: #FFF7D6;
+      --white: #FFFFFF; --bg: #FBF7F2; --line: #EFE5DA; --ink: #2B1B1D; --muted: #8A7B7D;
+      --green: #1F9254; --green-soft: #E5F5EC; --gray-soft: #F2EEEA;
+      --radius: 18px; --shadow: 0 6px 20px rgba(120, 30, 40, .07);
+      --round: 'GenSenRounded2 TW', 'GenSenRounded TW', '源泉圓體 TW', 'Huninn', 'Noto Sans TC', sans-serif;
+      --num: 'Montserrat', 'Noto Sans TC', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: 'Noto Sans TC', sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; -webkit-font-smoothing: antialiased; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    [hidden] { display: none !important; }
+    h1, h2, h3, .round { font-family: var(--round); font-weight: 400; letter-spacing: .5px; }
+
+    /* ---------- 共用元件 ---------- */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 18px; border-radius: 999px; font-weight: 700; font-size: .9rem; transition: .15s; white-space: nowrap; }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .btn-red { background: var(--red); color: #fff; box-shadow: 0 4px 12px rgba(175, 0, 26, .25); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-yellow { background: var(--yellow); color: var(--red-dark); }
+    .btn-yellow:hover { background: #FFCE1F; }
+    .btn-ghost { background: var(--white); border: 1.5px solid var(--line); color: var(--ink); }
+    .btn-ghost:hover { border-color: var(--red-line); color: var(--red); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-danger { background: transparent; color: var(--red); border: 1.5px solid var(--red-line); }
+    .btn-danger:hover { background: var(--red-soft); }
+    .btn-sm { height: 32px; padding: 0 12px; font-size: .82rem; }
+
+    .card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 20px; }
+    .card-title { font-family: var(--round); font-size: 1.1rem; color: var(--red); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .grid { display: grid; gap: 16px; }
+    .g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .spacer { flex: 1; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .num { font-family: var(--num); }
+
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+    .chip-red { background: var(--red-soft); color: var(--red); }
+    .chip-yellow { background: var(--yellow-soft); color: #8A6A00; }
+    .chip-green { background: var(--green-soft); color: var(--green); }
+    .chip-gray { background: var(--gray-soft); color: var(--muted); }
+    .chip-ink { background: var(--ink); color: #fff; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .input, select.input, textarea.input { width: 100%; height: 42px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; outline: none; transition: .15s; }
+    textarea.input { height: auto; min-height: 90px; padding: 10px 14px; resize: vertical; line-height: 1.6; }
+    .input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(175, 0, 26, .12); }
+
+    .seg { display: inline-flex; background: var(--gray-soft); border-radius: 999px; padding: 4px; gap: 2px; flex-wrap: wrap; }
+    .seg button { height: 34px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: .86rem; color: var(--muted); }
+    .seg button.on { background: var(--red); color: #fff; box-shadow: 0 2px 8px rgba(175, 0, 26, .25); }
+
+    .empty { text-align: center; color: var(--muted); padding: 36px 10px; font-size: .9rem; }
+    .loading { text-align: center; color: var(--muted); padding: 50px 10px; }
+    .loading::before { content: ''; display: block; width: 28px; height: 28px; margin: 0 auto 10px; border: 3px solid var(--yellow); border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- 登入 ---------- */
+    #login { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--red); position: relative; overflow: hidden; }
+    #login::before { content: ''; position: absolute; top: -10%; right: -10%; width: 55vmax; height: 55vmax; background: var(--yellow); transform: rotate(45deg) translate(30%, -40%); }
+    #login::after { content: ''; position: absolute; bottom: -18vmax; left: -12vmax; width: 40vmax; height: 40vmax; border-radius: 50%; background: rgba(255, 255, 255, .06); }
+    .login-card { position: relative; z-index: 1; width: 100%; max-width: 400px; background: #fff; border-radius: 24px; padding: 36px 30px 30px; box-shadow: 0 30px 60px rgba(60, 0, 10, .35); }
+    .wordmark { font-family: 'Montserrat', sans-serif; font-weight: 900; letter-spacing: -1.5px; color: var(--red); line-height: 1; position: relative; display: inline-block; }
+    .wordmark sup { font-size: .32em; position: absolute; top: .1em; right: -1.1em; font-weight: 700; }
+    .login-card .wordmark { font-size: 2.6rem; }
+    .login-card h1 { font-size: 1.15rem; margin: 10px 0 24px; color: var(--ink); }
+    .login-msg { color: var(--muted); font-size: .88rem; min-height: 1.4em; margin-top: 14px; text-align: center; line-height: 1.6; }
+    .login-msg.err { color: var(--red); }
+    .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; vertical-align: 1px; }
+    .sync-dot.off { background: var(--yellow-dark); }
+
+    /* ---------- 版面 ---------- */
+    #app { display: flex; min-height: 100%; }
+    .side { width: 236px; flex-shrink: 0; background: var(--red); color: #fff; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .side-brand { padding: 24px 22px 18px; }
+    .side-brand .wordmark { color: #fff; font-size: 1.85rem; }
+    .side-brand .sub { display: inline-block; margin-top: 8px; background: var(--yellow); color: var(--red-dark); font-weight: 900; font-size: .72rem; padding: 3px 10px; border-radius: 999px; letter-spacing: 1px; }
+    .nav { padding: 6px 12px; display: flex; flex-direction: column; gap: 2px; }
+    .nav-label { font-size: .7rem; letter-spacing: 2px; opacity: .6; padding: 14px 12px 6px; font-weight: 700; }
+    .nav button, .nav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 14px; color: rgba(255, 255, 255, .88); font-weight: 700; font-size: .92rem; text-decoration: none; transition: .15s; text-align: left; }
+    .nav button:hover, .nav a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+    .nav button.on { background: var(--yellow); color: var(--red-dark); }
+    .nav svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .nav .ext { margin-left: auto; opacity: .6; font-size: .8rem; }
+    .nav a.featured { background: rgba(255, 216, 77, .16); border: 1.5px dashed rgba(255, 216, 77, .7); color: var(--yellow); }
+    .nav a.featured:hover { background: rgba(255, 216, 77, .26); }
+    .side-user { margin-top: auto; padding: 16px 18px 20px; border-top: 1px solid rgba(255, 255, 255, .15); }
+    .side-user .name { font-weight: 900; }
+    .side-user .role { font-size: .78rem; opacity: .75; }
+    .side-user .row { margin-top: 10px; gap: 6px; }
+    .side-user button { font-size: .78rem; color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 4px 12px; }
+    .side-user button:hover { background: rgba(255, 255, 255, .12); }
+
+    main { flex: 1; min-width: 0; padding: 26px 30px 60px; }
+    .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; }
+    .topbar h2 { font-size: 1.7rem; color: var(--red); position: relative; padding-left: 18px; }
+    .topbar h2::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 0; transform: translateY(-50%); border-left: 10px solid var(--yellow); border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
+    .topbar .sub { color: var(--muted); font-size: .88rem; margin-top: 2px; padding-left: 18px; }
+    .mobile-bar { display: none; }
+
+    /* ---------- 總覽 ---------- */
+    .hero { background: var(--red); color: #fff; border-radius: 22px; padding: 24px 26px; position: relative; overflow: hidden; }
+    .hero::after { content: ''; position: absolute; right: -46px; top: -46px; width: 92px; height: 92px; background: var(--yellow); transform: rotate(45deg); }
+    .hero::before { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: var(--yellow); }
+    .hero h3 { font-size: 1.45rem; position: relative; z-index: 1; }
+    .hero p { opacity: .85; margin-top: 4px; position: relative; z-index: 1; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; position: relative; z-index: 1; }
+    .stat { background: rgba(255, 255, 255, .12); border-radius: 16px; padding: 12px 14px; cursor: pointer; transition: .15s; }
+    .stat:hover { background: rgba(255, 255, 255, .2); }
+    .stat .v { font-family: var(--num); font-weight: 800; font-size: 1.7rem; line-height: 1.2; }
+    .stat .v.hot { color: var(--yellow); }
+    .stat .l { font-size: .8rem; opacity: .85; }
+
+    .progress { height: 10px; background: var(--gray-soft); border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; background: linear-gradient(90deg, var(--red), #E2203A); border-radius: 999px; transition: width .4s; }
+    .progress.full > div { background: var(--green); }
+    .venue-prog { cursor: pointer; transition: .15s; }
+    .venue-prog:hover { transform: translateY(-2px); }
+    .venue-prog .big { font-family: var(--num); font-weight: 800; font-size: 1.6rem; }
+
+    .rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .room { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; }
+    .room h4 { font-size: .9rem; margin-bottom: 8px; font-weight: 900; }
+    .slot { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; font-size: .82rem; line-height: 1.4; }
+    .slot .t { font-family: var(--num); font-weight: 700; white-space: nowrap; font-size: .78rem; padding-top: 1px; }
+    .slot.course { background: var(--yellow-soft); }
+    .slot.rental { background: var(--red-soft); }
+    .slot.pending { background: #fff; border: 1.5px dashed var(--red-line); }
+    .slot.event { background: var(--ink); color: #fff; }
+    .slot.other, .slot.error { background: var(--gray-soft); }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); }
+    .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 4px; }
+
+    /* ---------- 每日工作 ---------- */
+    .task-group h4 { font-family: var(--round); font-weight: 400; color: var(--red); margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; }
+    .task { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1.5px solid var(--line); margin-bottom: 8px; cursor: pointer; transition: .15s; user-select: none; }
+    .task:hover { border-color: var(--red-line); }
+    .task .box { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--red-line); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: .15s; }
+    .task.done { background: var(--yellow-soft); border-color: var(--yellow); }
+    .task.done .box { background: var(--red); border-color: var(--red); }
+    .task.done .box::after { content: ''; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px, -1px); }
+    .task.done .title { color: var(--muted); text-decoration: line-through; }
+    .task .title { font-weight: 700; flex: 1; }
+    .task .who { font-size: .78rem; color: var(--muted); text-align: right; }
+    .ring { width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+    .ring > div { width: 66px; height: 66px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-family: var(--num); font-weight: 800; font-size: 1.1rem; color: var(--red); }
+
+    /* ---------- 列表卡片 ---------- */
+    .item { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; box-shadow: var(--shadow); }
+    .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .item h4 { font-size: 1.02rem; font-weight: 900; }
+    .item .meta { color: var(--muted); font-size: .84rem; line-height: 1.7; margin-top: 4px; }
+    .item .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .item .money { font-family: var(--num); font-weight: 800; font-size: 1.25rem; text-align: right; }
+    .note-box { border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: .88rem; line-height: 1.65; white-space: pre-wrap; }
+    .note-box.yellow { background: var(--yellow-soft); }
+    .note-box.red { background: var(--red-soft); color: var(--red-dark); }
+    .note-box.plain { background: var(--bg); }
+    .note-box b { display: block; font-size: .76rem; margin-bottom: 2px; opacity: .75; }
+
+    /* ---------- 排班週曆 ---------- */
+    .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+    .day { background: #fff; border: 1px solid var(--line); border-radius: 16px; min-height: 180px; padding: 10px; display: flex; flex-direction: column; }
+    .day.today { border: 2px solid var(--red); }
+    .day-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .day-h b { font-family: var(--num); font-size: 1.3rem; }
+    .day-h span { font-size: .8rem; color: var(--muted); font-weight: 700; }
+    .day.today .day-h b { color: var(--red); }
+    .shift { background: var(--yellow-soft); border-left: 4px solid var(--yellow); border-radius: 10px; padding: 6px 8px; margin-bottom: 6px; font-size: .8rem; line-height: 1.4; cursor: pointer; }
+    .shift:hover { background: var(--yellow); }
+    .shift .n { font-weight: 900; }
+    .shift .t { font-family: var(--num); font-size: .74rem; color: var(--muted); }
+    .day .add { margin-top: auto; border: 1.5px dashed var(--line); border-radius: 10px; height: 30px; color: var(--muted); font-size: .8rem; }
+    .day .add:hover { border-color: var(--red); color: var(--red); }
+
+    .banner { background: var(--yellow-soft); border: 1.5px solid var(--yellow); border-radius: 14px; padding: 12px 16px; font-size: .86rem; line-height: 1.65; margin-bottom: 16px; }
+    .banner b { color: var(--red-dark); }
+    .weekdays { display: flex; gap: 6px; flex-wrap: wrap; }
+    .weekdays label { width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); display: grid; place-items: center; font-weight: 700; cursor: pointer; color: var(--ink); font-size: .9rem; }
+    .weekdays input { display: none; }
+    .weekdays input:checked + span { color: #fff; }
+    .weekdays label:has(input:checked) { background: var(--red); border-color: var(--red); color: #fff; }
+
+    table.tbl { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .tbl th { text-align: left; font-size: .76rem; color: var(--muted); font-weight: 700; padding: 8px 10px; border-bottom: 2px solid var(--line); }
+    .tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+
+    /* ---------- 彈窗 / 提示 ---------- */
+    .modal-bg { position: fixed; inset: 0; background: rgba(43, 27, 29, .5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50; }
+    .modal { background: #fff; border-radius: 22px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 60px rgba(0, 0, 0, .25); }
+    .modal.wide { max-width: 760px; }
+    .modal-h { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #fff; z-index: 1; border-radius: 22px 22px 0 0; }
+    .modal-h h3 { color: var(--red); font-size: 1.15rem; }
+    .modal-h .x { font-size: 1.4rem; color: var(--muted); width: 34px; height: 34px; border-radius: 50%; }
+    .modal-h .x:hover { background: var(--gray-soft); }
+    .modal-b { padding: 20px 22px; }
+    .modal-f { padding: 14px 22px 20px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .modal-f .left { margin-right: auto; }
+    #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 99; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+    .toast { background: var(--ink); color: #fff; padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: pop .25s ease; max-width: 90vw; }
+    .toast.ok { background: var(--green); } .toast.err { background: var(--red); }
+    @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
+
+    /* ---------- 手機 ---------- */
+    @media (max-width: 1100px) { .rooms { grid-template-columns: repeat(2, 1fr); } .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 860px) {
+      #app { flex-direction: column; }
+      .side { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); transition: transform .25s; width: 260px; }
+      .side.open { transform: none; box-shadow: 20px 0 60px rgba(0, 0, 0, .3); }
+      .mobile-bar { display: flex; align-items: center; gap: 12px; background: var(--red); color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 30; }
+      .mobile-bar .wordmark { color: #fff; font-size: 1.35rem; }
+      .mobile-bar button { color: #fff; font-size: 1.5rem; line-height: 1; }
+      main { padding: 18px 14px 50px; }
+      .g2, .g3, .g4, .rooms { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .week { grid-template-columns: 1fr; }
+      .day { min-height: auto; }
+      .topbar h2 { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ================= 登入 ================= -->
+<div id="login">
+  <div class="login-card">
+    <div class="wordmark">MIXCIN<sup>&reg;</sup></div>
+    <h1>營運管理系統・後台登入</h1>
+    <p class="muted" style="margin:-12px 0 20px">請使用已開通的 Google 帳號登入</p>
+    <div id="gsiBtn" style="display:flex;justify-content:center;min-height:44px"></div>
+    <div class="login-msg" id="lgMsg"></div>
+    <button class="btn btn-ghost btn-sm" id="lgSwitch" type="button" data-act="switchAccount" hidden style="margin:12px auto 0;display:flex">改用其他 Google 帳號</button>
+  </div>
+</div>
+
+<!-- ================= 主畫面 ================= -->
+<div id="app" hidden>
+  <div class="mobile-bar"><button type="button" data-act="menu" aria-label="選單">☰</button><div class="wordmark">MIXCIN</div></div>
+  <aside class="side" id="side">
+    <div class="side-brand"><div class="wordmark">MIXCIN<sup>&reg;</sup></div><br><span class="sub">營運管理系統</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="nav-label" style="padding-left:24px">外部系統</div>
+    <nav class="nav" id="extNav"></nav>
+    <div class="side-user">
+      <div class="name" id="meName"></div><div class="role" id="meRole"></div>
+      <div class="role" id="syncState" style="margin-top:6px"></div>
+      <div class="row"><button type="button" data-act="logout">登出</button></div>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar"><div><h2 id="pageTitle"></h2><div class="sub" id="pageSub"></div></div><div class="row" id="pageActions"></div></div>
+    <section id="view"></section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<script>
+/* ================================================================
+ *  基本工具
+ * ================================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const ROOMS = [['雙星館', '大教室'], ['雙星館', '小教室'], ['雙星館', '全開'], ['忠孝館', '大教室'], ['忠孝館', '小教室'], ['西門館', '大教室'], ['西門館', '小教室']];
+const TIMES = []; for (let h = 7; h <= 23; h++) { TIMES.push(String(h).padStart(2, '0') + ':00'); TIMES.push(String(h).padStart(2, '0') + ':30'); }
+
+let S = { token: '', me: null, isManager: false, links: {}, staff: [], venues: ['雙星館', '忠孝館', '西門館'], today: '', view: 'dashboard', taskDate: '', taskVenue: '', weekStart: '', bookingFilter: 'todo', bookingQuery: '' };
+let CACHE = {};
+
+/* ---------- 設定（與競演團系統共用 Firebase 專案 mixcin-rep） ---------- */
+const CONFIG = {
+  api: 'https://script.google.com/macros/s/AKfycbyhE7TVmSx8KqDv-3QUCGj-HOWDTL6SkJ5tojjIbHKqSTncfSIyD9TF_MfiH0qFZONL/exec',
+  firebase: { apiKey: 'AIzaSyCpsZG8X_Q7cnr5sXZuVIAwaV8Q2yeiGOA', authDomain: 'mixcin-rep.firebaseapp.com', projectId: 'mixcin-rep' },
+  gsiClientId: '53536119728-1b1r6dqhth33901hdojo6k3rlnfq64op.apps.googleusercontent.com'
+};
+const ROOM_NAMES = { SHUANGXING_BIG: '雙星館・大教室', SHUANGXING_SMALL: '雙星館・小教室', ZHONGXIAO_BIG: '忠孝館・大教室', ZHONGXIAO_SMALL: '忠孝館・小教室', XIMEN_BIG: '西門館・大教室', XIMEN_SMALL: '西門館・小教室' };
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+/* ---------- Firebase 即時快取：網頁直接讀 Firestore 的 mgmt/*，約 0.2 秒 ---------- */
+const LIVE = {}, STALE = {};
+let FB = null, UNSUBS = [];
+function taipeiToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); }
+
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(s, n) { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); }
+function dow(s) { return new Date(s + 'T12:00:00').getDay(); }
+function weekStartOf(s) { const d = dow(s); return addDays(s, d === 0 ? -6 : 1 - d); }   // 週一開始
+function prettyDate(s) { if (!s) return ''; const p = String(s).slice(0, 10).split('-'); return `${+p[1]}/${+p[2]}（${WEEK[dow(String(s).slice(0, 10))]}）`; }
+function money(n) { return 'NT$ ' + (Number(n) || 0).toLocaleString(); }
+function timeOpts(sel) { return TIMES.map(t => `<option ${t === sel ? 'selected' : ''}>${t}</option>`).join(''); }
+function venueOpts(sel, withAll) { return (withAll ? `<option value="">全部場館</option>` : '') + S.venues.map(v => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join(''); }
+
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/** 呼叫後端：自動帶 token，逾時自動登出 */
+function rawApi(fn, args) {
+  return fetch(CONFIG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+function api(fn, ...args) {
+  return rawApi(fn, [S.token, ...args]).then(res => {
+    if (res && res.expired) return reloginSilently().then(() => api(fn, ...args));
+    if (res && res.success === false) { toast(res.message || '操作失敗', 'err'); throw res; }
+    return res || {};
+  }, err => { toast('連線錯誤：' + (err && err.message || err), 'err'); throw err; });
+}
+
+/** 寫入後在背景更新 Firebase，不讓使用者等 */
+function publish(...parts) { rawApi('adminPublishNow', [S.token, parts]).catch(() => {}); }
+
+/* ================================================================
+ *  圖示（線條風格）
+ * ================================================================ */
+const ICON = {
+  dashboard: '<path d="M3 13h8V3H3zM13 21h8v-8h-8zM13 3v8h8V3zM3 21h8v-6H3z"/>',
+  tasks: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  worklog: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  shifts: '<circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/>',
+  bookings: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h2M14 15h2"/>',
+  courses: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  events: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.17 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.82 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.83 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
+
+const VIEWS = [
+  { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
+  { id: 'tasks', name: '每日工作', icon: 'tasks' },
+  { id: 'worklog', name: '工作日誌', icon: 'worklog' },
+  { id: 'shifts', name: '員工排班', icon: 'shifts' },
+  { id: 'bookings', name: '場地租借', icon: 'bookings' },
+  { id: 'courses', name: '常態課程', icon: 'courses' },
+  { id: 'events', name: '活動紀錄', icon: 'events' },
+  { id: 'settings', name: '系統設定', icon: 'settings' }
+];
+
+function renderNav() {
+  $('#nav').innerHTML = VIEWS.map(v => `<button type="button" data-act="go" data-id="${v.id}" class="${S.view === v.id ? 'on' : ''}">${icon(v.icon)}${v.name}<span class="ext" data-badge="${v.id}"></span></button>`).join('');
+  const L = S.links || {};
+  $('#extNav').innerHTML = [
+    ['competition', '競演團系統', 'trophy', true],
+    ['fitbook', 'Fitbook 課務', 'dumbbell'],
+    ['rent', '場租預約前台', 'home'],
+    ['calendar', 'Google 日曆', 'calendar']
+  ].map(([k, name, ic, featured]) => `<a href="${esc(L[k] || '#')}" target="_blank" rel="noopener" data-link="${k}" class="${featured ? 'featured' : ''}">${icon(ic)}${name}<span class="ext">↗</span></a>`).join('');
+}
+
+/* ================================================================
+ *  Google 登入（Firebase Auth）
+ * ================================================================ */
+function loginMsg(msg, err) { const el = $('#lgMsg'); el.textContent = msg || ''; el.classList.toggle('err', !!err); }
+
+function initFirebase() {
+  if (FB) return FB;
+  const app = firebase.initializeApp(CONFIG.firebase);
+  FB = { auth: firebase.auth(app), db: firebase.firestore(app) };
+  FB.auth.onAuthStateChanged(user => {
+    if (!user) { showLogin(); return; }
+    const saved = JSON.parse(store.get('mx_admin_session') || 'null');
+    if (saved && saved.email === (user.email || '').toLowerCase() && saved.token) {
+      applySession(saved); enterApp();
+      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, me: res.me }); saveSession(); renderNav(); }).catch(() => {});
+    } else {
+      loginMsg('驗證中…');
+      exchangeToken(user);
+    }
+  });
+  return FB;
+}
+
+function showLogin() {
+  stopLive();
+  $('#app').hidden = true; $('#login').hidden = false;
+  const draw = () => {
+    if (!window.google || !google.accounts || !google.accounts.id) return setTimeout(draw, 150);
+    google.accounts.id.initialize({ client_id: CONFIG.gsiClientId, callback: onGoogleCredential, auto_select: true, cancel_on_tap_outside: false });
+    google.accounts.id.renderButton($('#gsiBtn'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW', width: 280 });
+    google.accounts.id.prompt();
+  };
+  draw();
+}
+
+function onGoogleCredential(resp) {
+  loginMsg('登入中…');
+  const cred = firebase.auth.GoogleAuthProvider.credential(resp.credential);
+  FB.auth.signInWithCredential(cred).catch(err => loginMsg('Google 登入失敗：' + err.message, true));
+}
+
+function exchangeToken(user) {
+  return user.getIdToken().then(idToken => rawApi('adminLoginGoogle', [idToken])).then(res => {
+    if (!res.success) {
+      loginMsg(res.message, true); $('#lgSwitch').hidden = false;
+      $('#app').hidden = true; $('#login').hidden = false;
+      return Promise.reject(res);
+    }
+    applySession(Object.assign({ token: res.token, email: res.me.email }, res)); saveSession();
+    if ($('#app').hidden) enterApp();
+  }).catch(err => { if (err && err.success === undefined) loginMsg('連線錯誤：' + (err.message || err), true); throw err; });
+}
+
+let reloginPromise = null;
+function reloginSilently() {
+  const user = FB && FB.auth.currentUser;
+  if (!user) { localLogout(); return Promise.reject(new Error('請重新登入')); }
+  reloginPromise = reloginPromise || exchangeToken(user).finally(() => { reloginPromise = null; });
+  return reloginPromise;
+}
+
+function applySession(x) {
+  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, links: x.links || S.links, staff: x.staff || S.staff, venues: x.venues || S.venues });
+}
+function saveSession() {
+  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, links: S.links, staff: S.staff, venues: S.venues }));
+}
+
+function enterApp() {
+  S.today = taipeiToday();
+  S.taskDate = S.today; S.taskVenue = store.get('mx_venue') || S.venues[0]; S.weekStart = weekStartOf(S.today);
+  $('#meName').textContent = S.me.name; $('#meRole').textContent = S.me.role + '・' + S.me.email;
+  $('#login').hidden = true; $('#app').hidden = false;
+  startLive();
+  go(store.get('mx_view') || 'dashboard');
+}
+
+function localLogout() {
+  S.token = ''; store.del('mx_admin_session'); stopLive();
+  $('#app').hidden = true; $('#login').hidden = false;
+}
+
+function signOutAll() {
+  rawApi('adminLogout', [S.token]).catch(() => {});
+  localLogout();
+  try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+  if (FB) FB.auth.signOut();
+}
+
+/* ---------- Firestore 即時同步 ---------- */
+const LIVE_PARTS = ['meta', 'tasks', 'worklogs', 'shifts', 'bookings', 'courses', 'events', 'rooms'];
+const VIEW_PARTS = { dashboard: ['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'], tasks: ['tasks'], worklog: ['worklogs'], shifts: ['shifts'], bookings: ['bookings'], courses: ['courses'], events: ['events'] };
+let rerenderTimer = null;
+
+function startLive() {
+  stopLive();
+  LIVE_PARTS.forEach(part => {
+    UNSUBS.push(FB.db.collection('mgmt').doc(part).onSnapshot(doc => {
+      if (!doc.exists) return;
+      LIVE[part] = doc.data(); delete STALE[part];
+      if (part === 'meta') { S.staff = LIVE.meta.staff || S.staff; S.links = LIVE.meta.links || S.links; renderNav(); }
+      syncState();
+      if ((VIEW_PARTS[S.view] || []).indexOf(part) >= 0) {
+        clearTimeout(rerenderTimer);
+        rerenderTimer = setTimeout(() => { if (!$('#modalRoot').innerHTML && !document.querySelector('.modal-bg')) refreshView(); }, 120);
+      }
+    }, err => { console.warn('Firestore', part, err.message); LIVE['_err'] = err.message; syncState(); }));
+  });
+}
+function stopLive() { UNSUBS.forEach(u => { try { u(); } catch (e) {} }); UNSUBS = []; LIVE_PARTS.forEach(p => delete LIVE[p]); }
+function syncState() {
+  const el = $('#syncState'); if (!el) return;
+  const n = LIVE_PARTS.filter(p => LIVE[p]).length;
+  el.innerHTML = LIVE._err && !n ? '<span class="sync-dot off"></span>即時同步未啟用' : `<span class="sync-dot ${n === LIVE_PARTS.length ? '' : 'off'}"></span>即時同步 ${n}/${LIVE_PARTS.length}`;
+}
+
+/** 剛登入時 Firebase 還在連線：最多等 1.2 秒，等不到才改走 API */
+function whenLive(parts, ms) {
+  if (parts.every(p => LIVE[p]) || LIVE._err || parts.some(p => STALE[p])) return Promise.resolve();
+  return new Promise(resolve => {
+    const t0 = Date.now();
+    (function poll() { if (parts.every(p => LIVE[p]) || LIVE._err || Date.now() - t0 > (ms || 1200)) resolve(); else setTimeout(poll, 50); })();
+  });
+}
+
+/** 資料來源：先用 Firebase 快取，沒有才走 API */
+const DATA = {
+  dashboard() {
+    return whenLive(['tasks', 'shifts', 'bookings', 'worklogs', 'rooms']).then(() => this._dashboard());
+  },
+  _dashboard() {
+    if (!['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'].every(p => LIVE[p]) || !LIVE.rooms.days[S.today]) return api('adminGetDashboard', S.today);
+    const B = LIVE.bookings.items || [];
+    return Promise.resolve({
+      date: S.today,
+      taskProgress: S.venues.map(v => { const it = deriveTasks(S.today, v); return { venue: v, total: it.length, done: it.filter(i => i.done).length }; }),
+      shifts: (LIVE.shifts.items || []).filter(x => x.date === S.today).sort((a, b) => String(a.start).localeCompare(String(b.start))),
+      pending: B.filter(b => b.orderStatus === '待核銷' || b.payStatus === '已回報待核對').length,
+      reported: B.filter(b => b.payStatus === '已回報待核對').length,
+      rooms: Object.keys(ROOM_NAMES).map(k => ({ key: k, label: ROOM_NAMES[k], events: (LIVE.rooms.days[S.today] || {})[k] || [] })),
+      worklogs: (LIVE.worklogs.items || []).filter(l => l.date === S.today).length
+    });
+  },
+  tasks(date, venue) {
+    return whenLive(['tasks']).then(() => this._tasks(date, venue));
+  },
+  _tasks(date, venue) {
+    if (LIVE.tasks && date >= LIVE.tasks.from) return Promise.resolve({ items: deriveTasks(date, venue) });
+    return api('adminGetTasks', date, venue);
+  },
+  worklogs(from, to, venue) {
+    return whenLive(['worklogs']).then(() => this._worklogs(from, to, venue));
+  },
+  _worklogs(from, to, venue) {
+    const L = LIVE.worklogs;
+    if (L && from >= L.from) return Promise.resolve({ items: (L.items || []).filter(l => l.date >= from && l.date <= to && (!venue || l.venue === venue)) });
+    return api('adminListWorklogs', from, to, venue);
+  },
+  shifts(from, to) {
+    return whenLive(['shifts']).then(() => this._shifts(from, to));
+  },
+  _shifts(from, to) {
+    const L = LIVE.shifts;
+    if (L && from >= L.from && to <= L.to) return Promise.resolve({ items: (L.items || []).filter(x => x.date >= from && x.date <= to) });
+    return api('adminListShifts', from, to);
+  },
+  bookings() { return whenLive(['bookings']).then(() => this._bookings()); },
+  _bookings() { return LIVE.bookings ? Promise.resolve({ items: LIVE.bookings.items || [] }) : api('adminListBookings'); },
+  courses() { return whenLive(['courses']).then(() => this._courses()); },
+  _courses() { return LIVE.courses ? Promise.resolve({ items: LIVE.courses.items || [] }) : api('adminListCourses'); },
+  events(from, to) {
+    return whenLive(['events']).then(() => this._events(from, to));
+  },
+  _events(from, to) {
+    const L = LIVE.events;
+    if (L && from >= L.from && to <= L.to) return Promise.resolve({ items: (L.items || []).filter(e => String(e.start).slice(0, 10) >= from && String(e.start).slice(0, 10) <= to) });
+    return api('adminListEvents', from, to);
+  }
+};
+
+function deriveTasks(date, venue) {
+  const dw = WEEK[dow(date)];
+  const order = { '開館': 1, '營業中': 2, '閉館': 3 };
+  const logs = (LIVE.tasks.logs || []).filter(l => l.date === date && l.venue === venue);
+  return (LIVE.tasks.templates || []).filter(t => t.enabled
+      && (!t.venue || t.venue === '全部' || String(t.venue).indexOf(venue) >= 0)
+      && (!t.days || String(t.days).indexOf(dw) >= 0))
+    .map(t => { const log = logs.find(l => l.id === t.id); return { id: t.id, title: t.title, slot: t.slot || '其他', sort: t.sort, done: !!log, by: log ? log.by : '', at: log ? log.at : '', note: log ? log.note : '' }; })
+    .sort((a, b) => ((order[a.slot] || 9) - (order[b.slot] || 9)) || (a.sort - b.sort));
+}
+
+function refreshView() {
+  ({ dashboard: viewDashboard, tasks: loadTasks, worklog: loadWorklogs, shifts: loadShifts, bookings: () => DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); }), courses: viewCourses, events: viewEvents })[S.view]?.();
+}
+
+/* ================================================================
+ *  路由
+ * ================================================================ */
+function go(view) {
+  S.view = view; store.set('mx_view', view);
+  $('#side').classList.remove('open');
+  renderNav();
+  const v = VIEWS.find(x => x.id === view) || VIEWS[0];
+  $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
+  $('#view').innerHTML = '<div class="loading">載入中…</div>';
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, events: viewEvents, settings: viewSettings })[view]();
+  window.scrollTo(0, 0);
+}
+function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
+
+/* ================================================================
+ *  今日總覽
+ * ================================================================ */
+function viewDashboard() {
+  setHead(prettyDate(S.today) + '　' + S.today, `<button class="btn btn-ghost btn-sm" data-act="go" data-id="dashboard">重新整理</button>`);
+  DATA.dashboard().then(d => {
+    const hour = new Date().getHours();
+    const hi = hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
+    const kinds = { course: '常態課程', rental: '場租', pending: '場租待核款', event: '活動', other: '其他', error: '錯誤' };
+    $('#view').innerHTML = `
+      <div class="hero">
+        <h3>${hi}，${esc(S.me.name)}！</h3>
+        <p>今天是 ${prettyDate(d.date)}，一起把每間教室顧好吧。</p>
+        <div class="stats">
+          <div class="stat" data-act="go" data-id="bookings"><div class="v ${d.pending ? 'hot' : ''}">${d.pending}</div><div class="l">場租待處理</div></div>
+          <div class="stat" data-act="go" data-id="bookings"><div class="v ${d.reported ? 'hot' : ''}">${d.reported}</div><div class="l">已回報末五碼待對帳</div></div>
+          <div class="stat" data-act="go" data-id="shifts"><div class="v">${d.shifts.length}</div><div class="l">今日上班人次</div></div>
+          <div class="stat" data-act="go" data-id="worklog"><div class="v">${d.worklogs}</div><div class="l">今日工作日誌</div></div>
+        </div>
+      </div>
+
+      <div class="grid g3" style="margin-top:16px">
+        ${d.taskProgress.map(p => {
+          const pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+          return `<div class="card venue-prog" data-act="openTasks" data-id="${esc(p.venue)}">
+            <div class="row"><b class="round" style="font-size:1.05rem">${esc(p.venue)}</b><span class="spacer"></span><span class="big num" style="color:${pct === 100 ? 'var(--green)' : 'var(--red)'}">${pct}%</span></div>
+            <div class="muted" style="margin:4px 0 10px">每日工作 ${p.done} / ${p.total} 項完成</div>
+            <div class="progress ${pct === 100 ? 'full' : ''}"><div style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="grid" style="grid-template-columns: 2fr 1fr; margin-top:16px" id="dashRow">
+        <div class="card">
+          <div class="card-title">今日教室使用<span class="legend">
+            <span><i style="background:var(--yellow-soft);border:1px solid var(--yellow)"></i>常態課程</span>
+            <span><i style="background:var(--red-soft)"></i>場租</span>
+            <span><i style="border:1.5px dashed var(--red-line)"></i>待核款</span>
+            <span><i style="background:var(--ink)"></i>活動</span></span></div>
+          <div class="rooms">
+            ${d.rooms.map(r => `<div class="room"><h4>${esc(r.label)}</h4>
+              ${r.events.length ? r.events.map(e => `<div class="slot ${e.kind}" title="${esc(kinds[e.kind])}"><span class="t">${esc(e.start)}–${esc(e.end)}</span><span>${esc(slotLabel(e))}</span></div>`).join('') : '<div class="muted" style="font-size:.8rem">今日無人使用</div>'}
+            </div>`).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">今日班表<button class="btn btn-ghost btn-sm" data-act="go" data-id="shifts">排班</button></div>
+          ${d.shifts.length ? d.shifts.map(s => `<div class="shift" style="cursor:default"><div class="n">${esc(s.name)} <span class="chip chip-red" style="margin-left:4px">${esc(s.venue)}</span></div><div class="t">${esc(s.start)} – ${esc(s.end)}</div>${s.note ? `<div style="font-size:.78rem;margin-top:2px">${esc(s.note)}</div>` : ''}</div>`).join('') : '<div class="empty">今天還沒有排班</div>'}
+        </div>
+      </div>`;
+    if (window.innerWidth < 860) $('#dashRow').style.gridTemplateColumns = '1fr';
+  }).catch(() => { $('#view').innerHTML = '<div class="empty">讀取失敗</div>'; });
+}
+
+/** 教室卡片裡的事件名稱：去掉【標籤】與重複的「場館-教室 /」 */
+function slotLabel(e) {
+  let t = String(e.title).replace(/^【[^】]*】/, '');
+  if (e.kind === 'rental' || e.kind === 'pending') t = '場租：' + t.replace(/^.*?(大教室|小教室|全開)\s*\/\s*/, '');
+  return t;
+}
+
+/* ================================================================
+ *  每日工作
+ * ================================================================ */
+function viewTasks() {
+  setHead('每天開館、營業、閉館要做的事，勾選就會記錄完成人與時間',
+    (S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="manageTpl">管理工作項目</button>` : ''));
+  $('#view').innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div class="row">
+        <div class="seg" id="venueSeg">${S.venues.map(v => `<button type="button" data-act="taskVenue" data-id="${esc(v)}" class="${v === S.taskVenue ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" data-act="taskDay" data-id="-1">‹ 前一天</button>
+        <input type="date" class="input" style="width:170px;height:36px" id="taskDate" value="${S.taskDate}">
+        <button class="btn btn-ghost btn-sm" data-act="taskDay" data-id="1">後一天 ›</button>
+      </div>
+    </div>
+    <div id="taskBody"><div class="loading">載入中…</div></div>`;
+  $('#taskDate').addEventListener('change', e => { S.taskDate = e.target.value || S.today; loadTasks(); });
+  loadTasks();
+}
+
+function loadTasks() {
+  $('#taskBody').innerHTML = '<div class="loading">載入中…</div>';
+  DATA.tasks(S.taskDate, S.taskVenue).then(res => renderTasks(res.items));
+}
+
+function renderTasks(items) {
+  CACHE.tasks = items;
+  if (!items.length) { $('#taskBody').innerHTML = '<div class="card empty">這一天沒有需要執行的工作項目</div>'; return; }
+  const done = items.filter(i => i.done).length, pct = Math.round(done / items.length * 100);
+  const groups = {};
+  items.forEach(i => (groups[i.slot] = groups[i.slot] || []).push(i));
+  $('#taskBody').innerHTML = `
+    <div class="card row" style="margin-bottom:6px;gap:18px">
+      <div class="ring" style="background:conic-gradient(${pct === 100 ? 'var(--green)' : 'var(--red)'} ${pct * 3.6}deg, var(--yellow-soft) 0)"><div>${pct}%</div></div>
+      <div><div class="round" style="font-size:1.2rem">${esc(S.taskVenue)}・${prettyDate(S.taskDate)}</div>
+      <div class="muted">已完成 ${done} / ${items.length} 項${pct === 100 ? '　🎉 全部完成！' : ''}</div></div>
+    </div>
+    ${Object.keys(groups).map(g => `<div class="task-group"><h4>${g === '開館' ? '☀️' : g === '閉館' ? '🌙' : '💃'} ${esc(g)}</h4>
+      ${groups[g].map(i => `<div class="task ${i.done ? 'done' : ''}" data-act="toggleTask" data-id="${esc(i.id)}">
+        <div class="box"></div><div class="title">${esc(i.title)}</div>
+        <div class="who">${i.done ? `${esc(i.by)}<br><span class="num">${esc(i.at)}</span>` : ''}</div></div>`).join('')}
+    </div>`).join('')}`;
+}
+
+function toggleTask(id, el) {
+  const item = (CACHE.tasks || []).find(i => i.id === id);
+  if (!item) return;
+  el.classList.toggle('done');   // 先更新畫面，手感比較快
+  const date = S.taskDate, venue = S.taskVenue, done = !item.done;
+  api('adminToggleTask', date, venue, id, done, '').then(res => {
+    if (LIVE.tasks) {   // 先把本機快取改好，畫面不會跳回去
+      LIVE.tasks.logs = (LIVE.tasks.logs || []).filter(l => !(l.date === date && l.venue === venue && l.id === id));
+      const n = res.items.find(i => i.id === id);
+      if (n && n.done) LIVE.tasks.logs.push({ date, venue, id, by: n.by, at: n.at, note: n.note || '' });
+    }
+    if (S.taskDate === date && S.taskVenue === venue) renderTasks(res.items);
+    publish('tasks');
+  }).catch(() => loadTasks());
+}
+
+function manageTemplates() {
+  api('adminListTaskTemplates').then(res => {
+    CACHE.tpl = res.items;
+    openModal('管理每日工作項目', `
+      <div class="banner">「適用星期」留空 = 每天。可填例如 <b>一三五</b>。「適用場館」選全部或指定場館。</div>
+      <table class="tbl"><thead><tr><th>時段</th><th>工作項目</th><th>場館</th><th>星期</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${res.items.map(t => `<tr><td><span class="chip chip-yellow">${esc(t.slot)}</span></td><td>${esc(t.title)}</td><td>${esc(t.venue)}</td><td>${esc(t.days || '每天')}</td>
+        <td>${t.enabled ? '<span class="chip chip-green">啟用</span>' : '<span class="chip chip-gray">停用</span>'}</td>
+        <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-act="editTpl" data-id="${esc(t.id)}">編輯</button></td></tr>`).join('')}
+      </tbody></table>`,
+      { wide: true, buttons: `<button class="btn btn-red" data-act="editTpl" data-id="">＋ 新增項目</button>` });
+  });
+}
+
+function editTemplate(id) {
+  const t = (CACHE.tpl || []).find(x => x.id === id) || { slot: '營業中', venue: '全部', days: '', sort: 99, enabled: true };
+  openModal(id ? '編輯工作項目' : '新增工作項目', `
+    <div class="field"><label>工作項目</label><input class="input" name="title" value="${esc(t.title || '')}" required></div>
+    <div class="grid g2">
+      <div class="field"><label>時段</label><select class="input" name="slot">${['開館', '營業中', '閉館'].map(s => `<option ${s === t.slot ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>適用場館</label><select class="input" name="venue"><option>全部</option>${S.venues.map(v => `<option ${v === t.venue ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+      <div class="field"><label>適用星期（留空＝每天）</label><input class="input" name="days" value="${esc(t.days)}" placeholder="例：一三五"></div>
+      <div class="field"><label>排序</label><input class="input" type="number" name="sort" value="${esc(t.sort)}"></div>
+    </div>
+    <label class="row" style="font-weight:700"><input type="checkbox" name="enabled" ${t.enabled ? 'checked' : ''} style="width:18px;height:18px"> 啟用</label>`,
+    {
+      submit: '儲存', left: id ? `<button class="btn btn-danger left" data-act="delTpl" data-id="${esc(id)}">刪除</button>` : '',
+      onSubmit: f => api('adminSaveTaskTemplate', { id, title: f.title, slot: f.slot, venue: f.venue, days: f.days, sort: f.sort, enabled: !!f.enabled })
+        .then(() => { afterWrite('tasks'); toast('已儲存', 'ok'); manageTemplates(); if (S.view === 'tasks') loadTasks(); })
+    });
+}
+
+/* ================================================================
+ *  工作日誌
+ * ================================================================ */
+function viewWorklog() {
+  CACHE.wlFrom = CACHE.wlFrom || addDays(S.today, -7); CACHE.wlTo = CACHE.wlTo || S.today; CACHE.wlVenue = CACHE.wlVenue || '';
+  setHead('交接、異常、今日重點都記在這裡', `<button class="btn btn-red" data-act="editLog" data-id="">＋ 寫日誌</button>`);
+  $('#view').innerHTML = `
+    <div class="card row" style="margin-bottom:16px">
+      <input type="date" class="input" style="width:165px;height:36px" id="wlFrom" value="${CACHE.wlFrom}"> <span class="muted">至</span>
+      <input type="date" class="input" style="width:165px;height:36px" id="wlTo" value="${CACHE.wlTo}">
+      <select class="input" style="width:150px;height:36px" id="wlVenue">${venueOpts(CACHE.wlVenue, true)}</select>
+    </div><div id="wlBody"><div class="loading">載入中…</div></div>`;
+  ['wlFrom', 'wlTo', 'wlVenue'].forEach(id => $('#' + id).addEventListener('change', e => { CACHE[id] = e.target.value; loadWorklogs(); }));
+  loadWorklogs();
+}
+
+function loadWorklogs() {
+  DATA.worklogs(CACHE.wlFrom, CACHE.wlTo, CACHE.wlVenue).then(res => {
+    CACHE.logs = res.items;
+    $('#wlBody').innerHTML = res.items.length ? res.items.map(l => `
+      <div class="item">
+        <div class="item-head"><div><h4>${prettyDate(l.date)}　<span class="chip chip-red">${esc(l.venue)}</span></h4>
+          <div class="meta">✍️ ${esc(l.author)}　·　最後更新 ${esc(String(l.updated).slice(5, 16))}</div></div>
+          ${(l.author === S.me.name || S.isManager) ? `<button class="btn btn-ghost btn-sm" data-act="editLog" data-id="${esc(l.id)}">編輯</button>` : ''}</div>
+        <div class="note-box plain">${esc(l.content)}</div>
+        ${l.handover ? `<div class="note-box yellow"><b>🔁 待交接事項</b>${esc(l.handover)}</div>` : ''}
+        ${l.issue ? `<div class="note-box red"><b>⚠️ 異常回報</b>${esc(l.issue)}</div>` : ''}
+      </div>`).join('') : '<div class="card empty">這段期間沒有日誌</div>';
+  });
+}
+
+function editWorklog(id) {
+  const l = (CACHE.logs || []).find(x => x.id === id) || { date: S.today, venue: S.taskVenue };
+  openModal(id ? '編輯工作日誌' : '寫工作日誌', `
+    <div class="grid g2">
+      <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${esc(l.date)}" required></div>
+      <div class="field"><label>場館</label><select class="input" name="venue">${venueOpts(l.venue)}</select></div>
+    </div>
+    <div class="field"><label>今日工作內容</label><textarea class="input" name="content" rows="5" required>${esc(l.content || '')}</textarea></div>
+    <div class="field"><label>🔁 待交接事項（下一班要知道的）</label><textarea class="input" name="handover" rows="3">${esc(l.handover || '')}</textarea></div>
+    <div class="field"><label>⚠️ 異常回報（設備、客訴、意外）</label><textarea class="input" name="issue" rows="3">${esc(l.issue || '')}</textarea></div>`,
+    {
+      submit: '儲存日誌', left: id ? `<button class="btn btn-danger left" data-act="delLog" data-id="${esc(id)}">刪除</button>` : '',
+      onSubmit: f => api('adminSaveWorklog', Object.assign({ id }, f)).then(() => { afterWrite('worklogs'); toast('日誌已儲存', 'ok'); if (S.view === 'worklog') loadWorklogs(); })
+    });
+}
+
+/* ================================================================
+ *  員工排班
+ * ================================================================ */
+function viewShifts() {
+  setHead('班表會同步到「MIXCIN 員工排班」Google 日曆', S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : '');
+  $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
+      <button class="btn btn-ghost btn-sm" data-act="week" data-id="-7">‹ 上週</button>
+      <b class="round" id="weekLabel" style="font-size:1.05rem"></b>
+      <button class="btn btn-ghost btn-sm" data-act="week" data-id="7">下週 ›</button>
+      <button class="btn btn-yellow btn-sm" data-act="week" data-id="0">本週</button></div>
+    <div id="weekBody"><div class="loading">載入中…</div></div>`;
+  loadShifts();
+}
+
+function loadShifts() {
+  const from = S.weekStart, to = addDays(S.weekStart, 6);
+  $('#weekLabel').textContent = `${prettyDate(from)} – ${prettyDate(to)}`;
+  DATA.shifts(from, to).then(res => {
+    CACHE.shifts = res.items;
+    let html = '<div class="week">';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(from, i);
+      const list = res.items.filter(s => s.date === d);
+      html += `<div class="day ${d === S.today ? 'today' : ''}"><div class="day-h"><b>${+d.slice(8)}</b><span>週${WEEK[dow(d)]}</span></div>
+        ${list.map(s => `<div class="shift" data-act="editShift" data-id="${esc(s.id)}"><div class="n">${esc(s.name)}</div><div class="t">${esc(s.start)}–${esc(s.end)}</div><div class="t" style="color:var(--red);font-weight:700">${esc(s.venue)}</div></div>`).join('')}
+        ${S.isManager ? `<button class="add" data-act="newShiftOn" data-id="${d}">＋</button>` : ''}</div>`;
+    }
+    $('#weekBody').innerHTML = html + '</div>';
+  });
+}
+
+function editShift(id, date) {
+  if (!S.isManager) { const s = (CACHE.shifts || []).find(x => x.id === id); if (s) toast(`${s.name}｜${s.venue}｜${s.start}–${s.end}${s.note ? '｜' + s.note : ''}`); return; }
+  const s = (CACHE.shifts || []).find(x => x.id === id) || { date: date || S.today, start: '13:00', end: '22:00', venue: S.venues[0] };
+  openModal(id ? '編輯班表' : '新增班表', `
+    <div class="grid g2">
+      <div class="field"><label>員工</label><input class="input" name="name" list="staffList" value="${esc(s.name || '')}" required>
+        <datalist id="staffList">${S.staff.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div class="field"><label>負責場館</label><select class="input" name="venue">${venueOpts(s.venue)}</select></div>
+      <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${esc(s.date)}" required></div>
+      <div class="field"><label>員工 Email（選填，會加入日曆邀請）</label><input class="input" type="email" name="email" value="${esc(s.email || '')}"></div>
+      <div class="field"><label>上班時間</label><select class="input" name="start">${timeOpts(s.start)}</select></div>
+      <div class="field"><label>下班時間</label><select class="input" name="end">${timeOpts(s.end)}</select></div>
+    </div>
+    <div class="field"><label>工作項目 / 備註</label><input class="input" name="note" value="${esc(s.note || '')}"></div>`,
+    {
+      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delShift" data-id="${esc(id)}">刪除</button>` : '',
+      onSubmit: f => api('adminSaveShift', Object.assign({ id }, f)).then(() => { afterWrite('shifts'); toast('班表已同步到日曆', 'ok'); loadShifts(); })
+    });
+}
+
+/* ================================================================
+ *  場地租借
+ * ================================================================ */
+function viewBookings() {
+  setHead('對帳、核准、取消；核准後會自動更新日曆並寄確認信', `<a class="btn btn-ghost btn-sm" href="${esc(S.links.rent || '#')}" target="_blank" rel="noopener">開啟預約前台 ↗</a>`);
+  $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
+      <div class="seg">${[['todo', '待處理'], ['confirmed', '已確認'], ['cancelled', '已取消'], ['all', '全部']].map(([k, n]) => `<button data-act="bkFilter" data-id="${k}" class="${S.bookingFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <span class="spacer"></span><input class="input" style="width:230px;height:36px" id="bkQ" placeholder="搜尋姓名 / 電話 / 單號" value="${esc(S.bookingQuery)}">
+    </div><div id="bkBody"><div class="loading">載入中…</div></div>`;
+  $('#bkQ').addEventListener('input', e => { S.bookingQuery = e.target.value; renderBookings(); });
+  DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); });
+}
+
+function renderBookings() {
+  const q = S.bookingQuery.trim().toLowerCase();
+  const f = S.bookingFilter;
+  const list = (CACHE.bookings || []).filter(b => {
+    if (f === 'todo' && !(b.orderStatus === '待核銷' || b.payStatus === '已回報待核對')) return false;
+    if (f === 'confirmed' && b.orderStatus !== '已確認') return false;
+    if (f === 'cancelled' && b.orderStatus !== '已取消') return false;
+    if (f === 'todo' && b.orderStatus === '已取消') return false;
+    return !q || [b.name, b.phone, b.id, b.email].some(x => String(x || '').toLowerCase().includes(q));
+  });
+  const statusChip = b => b.orderStatus === '已確認' ? '<span class="chip chip-green">已確認</span>' : b.orderStatus === '已取消' ? '<span class="chip chip-gray">已取消</span>' : '<span class="chip chip-yellow">待核銷</span>';
+  $('#bkBody').innerHTML = list.length ? list.map(b => `
+    <div class="item">
+      <div class="item-head">
+        <div><div class="row" style="gap:6px"><span class="chip chip-red">${esc(b.venue)}・${esc(b.roomType)}</span>${statusChip(b)}${b.invoice === '是' ? `<span class="chip chip-ink">發票 ${esc(b.invTaxId || '')}</span>` : ''}</div>
+          <h4 style="margin-top:8px">${esc(b.name)} <span class="muted">${esc(b.phone)}</span></h4>
+          <div class="meta">📅 <b style="color:var(--ink)">${prettyDate(b.date)} ${esc(b.start)}–${esc(b.end)}</b>（${esc(b.hours)} hr）<br>
+            🔖 ${esc(b.id)}　✉️ ${esc(b.email || '未填')}${b.notes ? `<br>💬 ${esc(b.notes)}` : ''}</div></div>
+        <div><div class="money">${money(b.total)}</div>
+          <div style="text-align:right;margin-top:4px">${b.lastFive ? `<span class="chip chip-yellow">末五碼 ${esc(b.lastFive)}</span>` : '<span class="muted">未回報末五碼</span>'}</div>
+          <div class="muted" style="text-align:right;margin-top:4px">${esc(b.payStatus)}${b.settlement ? '・' + esc(b.settlement) : ''}</div></div>
+      </div>
+      <div class="actions">
+        ${b.orderStatus !== '已確認' && b.orderStatus !== '已取消' ? `<button class="btn btn-green btn-sm" data-act="approve" data-id="${esc(b.id)}" data-mode="即時付款">✓ 核准（已入帳）</button>
+          <button class="btn btn-yellow btn-sm" data-act="approve" data-id="${esc(b.id)}" data-mode="後結清">🤝 商業夥伴（後結清）</button>` : ''}
+        ${b.orderStatus !== '已取消' ? `<button class="btn btn-ghost btn-sm" data-act="cancelBk" data-id="${esc(b.id)}">取消並釋出時段</button>` : ''}
+        ${S.isManager ? `<button class="btn btn-danger btn-sm" data-act="delBk" data-id="${esc(b.id)}">永久刪除</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="card empty">沒有符合的訂單</div>';
+}
+
+/* ================================================================
+ *  常態課程（Fitbook 包場）
+ * ================================================================ */
+function viewCourses() {
+  setHead('Fitbook 固定課程的教室時段', S.isManager ? `<button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增常態課程</button>` : '');
+  DATA.courses().then(res => {
+    CACHE.courses = res.items;
+    $('#view').innerHTML = `
+      <div class="banner">這裡登記的課程會變成<b>每週重複的日曆事件</b>寫進教室日曆，場租前台就會自動顯示「已借」，等於幫 Fitbook 課程包場。<br>
+      遇到國定假日或單次停課：直接在 Google 日曆刪除那一堂即可，那個時段就會開放租借。</div>
+      ${res.items.length ? `<div class="card" style="padding:8px 12px;overflow-x:auto"><table class="tbl"><thead><tr><th>課程</th><th>教室</th><th>每週</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${res.items.map(c => `<tr><td><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div></td>
+        <td>${esc(c.venue)}・${esc(c.roomType)}</td><td><b class="round">${esc(c.days)}</b></td>
+        <td class="num">${esc(c.start)}–${esc(c.end)}</td>
+        <td class="muted">${esc(c.fromDate)} 起${c.toDate ? '<br>至 ' + esc(c.toDate) : '<br>（持續）'}</td>
+        <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}</td>
+        <td>${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="card empty">還沒有登記常態課程</div>'}`;
+  });
+}
+
+function editCourse(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id) || { venue: S.venues[0], roomType: '大教室', days: '', start: '19:00', end: '20:30', status: '進行中', fromDate: S.today };
+  openModal(id ? '編輯常態課程' : '新增常態課程', `
+    <div class="grid g2">
+      <div class="field"><label>課程名稱</label><input class="input" name="name" value="${esc(c.name || '')}" required></div>
+      <div class="field"><label>授課老師</label><input class="input" name="teacher" value="${esc(c.teacher || '')}"></div>
+    </div>
+    <div class="field"><label>教室</label><select class="input" name="room">${ROOMS.map(([v, r]) => `<option value="${v}|${r}" ${v === c.venue && r === c.roomType ? 'selected' : ''}>${v}・${r}</option>`).join('')}</select></div>
+    <div class="field"><label>每週星期</label><div class="weekdays">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="wd" value="${WEEK[i]}" ${String(c.days).includes(WEEK[i]) ? 'checked' : ''}><span>${WEEK[i]}</span></label>`).join('')}</div></div>
+    <div class="grid g2">
+      <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts(c.start)}</select></div>
+      <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts(c.end)}</select></div>
+      <div class="field"><label>開始日期</label><input class="input" type="date" name="fromDate" value="${esc(c.fromDate)}"></div>
+      <div class="field"><label>結束日期（留空＝持續）</label><input class="input" type="date" name="toDate" value="${esc(c.toDate || '')}"></div>
+    </div>
+    <div class="grid g2">
+      <div class="field"><label>狀態</label><select class="input" name="status">${['進行中', '暫停', '已結束'].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>備註</label><input class="input" name="notes" value="${esc(c.notes || '')}"></div>
+    </div>
+    <div class="muted">狀態改成「暫停／已結束」會從日曆移除這堂課的所有時段。</div>`,
+    {
+      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
+      onSubmit: (f, form) => {
+        const [venue, roomType] = f.room.split('|');
+        const days = [...form.querySelectorAll('input[name=wd]:checked')].map(x => x.value).join('');
+        return api('adminSaveCourse', { id, name: f.name, teacher: f.teacher, venue, roomType, days, start: f.start, end: f.end, fromDate: f.fromDate, toDate: f.toDate, status: f.status, notes: f.notes })
+          .then(() => { afterWrite('courses', 'rooms'); toast('課程已同步到教室日曆', 'ok'); viewCourses(); });
+      }
+    });
+}
+
+/* ================================================================
+ *  活動紀錄
+ * ================================================================ */
+function viewEvents() {
+  setHead('演出、比賽、工作坊…佔用教室時會自動擋掉場租', `<button class="btn btn-red" data-act="editEvent" data-id="">＋ 新增活動</button>`);
+  DATA.events(addDays(S.today, -30), addDays(S.today, 180)).then(res => {
+    CACHE.events = res.items;
+    const up = res.items.filter(e => String(e.end).slice(0, 10) >= S.today), past = res.items.filter(e => String(e.end).slice(0, 10) < S.today).reverse();
+    const card = e => `<div class="item"><div class="item-head"><div>
+        <div class="row" style="gap:6px">${e.type ? `<span class="chip chip-ink">${esc(e.type)}</span>` : ''}<span class="chip chip-red">${esc(e.place)}</span></div>
+        <h4 style="margin-top:8px">${esc(e.name)}</h4>
+        <div class="meta">🕒 ${prettyDate(e.start)} ${esc(String(e.start).slice(11, 16))} – ${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? prettyDate(e.end) + ' ' : ''}${esc(String(e.end).slice(11, 16))}${e.owner ? `　👤 ${esc(e.owner)}` : ''}${e.notes ? `<br>💬 ${esc(e.notes)}` : ''}</div></div>
+        <button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button></div></div>`;
+    $('#view').innerHTML = `<div class="card-title" style="margin-bottom:10px">即將舉行</div>${up.length ? up.map(card).join('') : '<div class="card empty">沒有即將舉行的活動</div>'}
+      ${past.length ? `<div class="card-title" style="margin:24px 0 10px;color:var(--muted)">近 30 天已結束</div>${past.map(card).join('')}` : ''}`;
+  });
+}
+
+function editEvent(id) {
+  const e = (CACHE.events || []).find(x => x.id === id) || { start: S.today + ' 14:00', end: S.today + ' 17:00', place: '雙星館-全開' };
+  const roomVals = ROOMS.map(([v, r]) => v + '-' + r);
+  const isRoom = roomVals.includes(e.place);
+  openModal(id ? '編輯活動' : '新增活動', `
+    <div class="field"><label>活動名稱</label><input class="input" name="name" value="${esc(e.name || '')}" required></div>
+    <div class="grid g2">
+      <div class="field"><label>類別</label><input class="input" name="type" list="evTypes" value="${esc(e.type || '')}"><datalist id="evTypes"><option value="演出"><option value="比賽"><option value="工作坊"><option value="成果發表"><option value="招生活動"><option value="內部會議"></datalist></div>
+      <div class="field"><label>負責人 / 帶隊者</label><input class="input" name="owner" value="${esc(e.owner || '')}"></div>
+    </div>
+    <div class="field"><label>使用場地</label><select class="input" name="placeSel" id="placeSel">${roomVals.map(v => `<option ${v === e.place ? 'selected' : ''}>${v}</option>`).join('')}<option value="__other" ${!isRoom ? 'selected' : ''}>其他地點（外部場地）</option></select></div>
+    <div class="field" id="placeOtherWrap" ${isRoom ? 'hidden' : ''}><label>外部地點名稱</label><input class="input" name="placeOther" value="${isRoom ? '' : esc(e.place)}"></div>
+    <div class="grid g2">
+      <div class="field"><label>開始</label><input class="input" type="datetime-local" name="start" value="${esc(String(e.start).replace(' ', 'T').slice(0, 16))}" required></div>
+      <div class="field"><label>結束</label><input class="input" type="datetime-local" name="end" value="${esc(String(e.end).replace(' ', 'T').slice(0, 16))}" required></div>
+    </div>
+    <div class="field"><label>備註說明</label><textarea class="input" name="notes" rows="3">${esc(e.notes || '')}</textarea></div>`,
+    {
+      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delEvent" data-id="${esc(id)}">刪除</button>` : '',
+      onSubmit: f => saveEvent({ id, name: f.name, type: f.type, owner: f.owner, place: f.placeSel === '__other' ? f.placeOther : f.placeSel, start: f.start, end: f.end, notes: f.notes }, false)
+    });
+  $('#placeSel').addEventListener('change', ev => { $('#placeOtherWrap').hidden = ev.target.value !== '__other'; });
+}
+
+function saveEvent(data, force) {
+  return api('adminSaveEvent', data, force).then(res => {
+    if (res.conflict) {
+      return confirmBox('這個時段教室已被使用', `<div class="note-box red">${res.conflicts.map(esc).join('<br>')}</div><p style="margin-top:12px">仍要建立活動嗎？（不會自動取消上面的預約）</p>`, '仍要建立')
+        .then(ok => ok ? saveEvent(data, true) : Promise.reject('keep'));
+    }
+    afterWrite('events', 'rooms'); toast('活動已同步到日曆', 'ok'); if (S.view === 'events') viewEvents();
+  });
+}
+
+/* ================================================================
+ *  系統設定
+ * ================================================================ */
+function viewSettings() {
+  setHead('外部系統連結、帳號管理');
+  const L = S.links;
+  let html = `<div class="grid g2" style="align-items:start">
+    <div class="card"><div class="card-title">外部系統連結</div>
+      ${S.isManager ? `<form id="linksForm">
+        <div class="field"><label>🏆 競演團系統網址</label><input class="input" name="competition" value="${esc(L.competition)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        <div class="field"><label>Fitbook 課務後台網址</label><input class="input" name="fitbook" value="${esc(L.fitbook)}" placeholder="https://"></div>
+        <div class="field"><label>場租預約前台網址</label><input class="input" name="rent" value="${esc(L.rent)}"></div>
+        <button class="btn btn-red" type="submit">儲存連結</button></form>` : '<div class="muted">僅主管可修改</div>'}
+    </div>
+    <div class="card"><div class="card-title">我的帳號</div>
+      <div class="field"><label>姓名</label><div><b>${esc(S.me.name)}</b>　<span class="chip chip-yellow">${esc(S.me.role)}</span></div></div>
+      <div class="field"><label>登入的 Google 帳號</label><div>${esc(S.me.email)}</div></div>
+      <button class="btn btn-ghost" data-act="logout">登出</button>
+    </div></div>`;
+  if (S.me.role === '最高管理員') html += `<div class="card" style="margin-top:16px"><div class="card-title">管理員帳號<button class="btn btn-red btn-sm" data-act="editAdmin" data-id="">＋ 新增帳號</button></div><div id="adminList"><div class="loading">載入中…</div></div></div>`;
+  $('#view').innerHTML = html;
+
+  const lf = $('#linksForm');
+  if (lf) lf.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(lf));
+    api('adminSaveLinks', f).then(res => { S.links = res.links; saveSession(); renderNav(); publish('meta'); toast('連結已儲存', 'ok'); });
+  });
+  if (S.me.role === '最高管理員') loadAdmins();
+}
+
+function loadAdmins() {
+  api('adminListAdmins').then(res => {
+    CACHE.admins = res.items;
+    $('#adminList').innerHTML = `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>姓名</th><th>Email</th><th>角色</th><th>狀態</th><th>最後登入</th><th></th></tr></thead><tbody>
+      ${res.items.map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email || '—')}</td><td><span class="chip chip-yellow">${esc(a.role)}</span></td>
+      <td>${a.status === '啟用' ? '<span class="chip chip-green">啟用</span>' : '<span class="chip chip-gray">停用</span>'}</td><td class="muted">${esc(a.lastLogin || '')}</td>
+      <td><button class="btn btn-ghost btn-sm" data-act="editAdmin" data-id="${esc(a.name)}">編輯</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="muted" style="margin-top:10px">新增帳號後，對方用該 Google 帳號就能登入，不需要密碼。<br>行政櫃台：可勾選工作、寫日誌、處理場租、登記活動。主管：另可排班、管理課程與工作項目、刪除訂單。最高管理員：另可管理帳號。</div>`;
+  });
+}
+
+function editAdmin(name) {
+  const a = (CACHE.admins || []).find(x => x.name === name) || { role: '行政櫃台', status: '啟用' };
+  openModal(name ? '編輯管理員' : '新增管理員', `
+    <div class="grid g2">
+      <div class="field"><label>姓名（也可用來登入）</label><input class="input" name="name" value="${esc(a.name || '')}" required></div>
+      <div class="field"><label>登入用的 Google 帳號</label><input class="input" type="email" name="email" value="${esc(a.email || '')}" required placeholder="name@gmail.com"></div>
+      <div class="field"><label>角色</label><select class="input" name="role">${['行政櫃台', '主管', '最高管理員'].map(r => `<option ${r === a.role ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+      <div class="field"><label>狀態</label><select class="input" name="status">${['啟用', '停用'].map(r => `<option ${r === a.status ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+    </div>
+`,
+    { submit: '儲存', onSubmit: f => api('adminSaveAdmin', Object.assign({ originalName: name }, f)).then(() => { afterWrite('meta'); toast('已儲存', 'ok'); loadAdmins(); }) });
+}
+
+/** 寫入後：先讓這份快取失效（改走 API 拿最新），再在背景更新 Firebase */
+function afterWrite(...parts) { parts.forEach(p => { if (p !== 'meta') { delete LIVE[p]; STALE[p] = true; } }); publish(...parts); }
+
+/* ================================================================
+ *  彈窗
+ * ================================================================ */
+function openModal(title, body, opt) {
+  opt = opt || {};
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="modal-bg"><form class="modal ${opt.wide ? 'wide' : ''}" novalidate>
+    <div class="modal-h"><h3>${esc(title)}</h3><button type="button" class="x" data-act="closeModal">×</button></div>
+    <div class="modal-b">${body}</div>
+    <div class="modal-f">${opt.left || ''}${opt.buttons || ''}${opt.onSubmit ? `<button type="button" class="btn btn-ghost" data-act="closeModal">取消</button><button type="submit" class="btn btn-red">${esc(opt.submit || '確定')}</button>` : ''}</div>
+  </form></div>`;
+  const form = root.querySelector('form');
+  root.querySelector('.modal-bg').addEventListener('mousedown', e => { if (e.target.classList.contains('modal-bg')) closeModal(); });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!opt.onSubmit) return closeModal();
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '處理中…';
+    const fd = {}; new FormData(form).forEach((v, k) => { fd[k] = v; });
+    Promise.resolve(opt.onSubmit(fd, form)).then(() => { if (root.contains(form)) closeModal(); })
+      .catch(() => { if (root.contains(form)) { btn.disabled = false; btn.textContent = opt.submit || '確定'; } });
+  });
+  const first = form.querySelector('.modal-b input, .modal-b textarea'); if (first) first.focus();
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+function confirmBox(title, html, okText) {
+  return new Promise(resolve => {
+    const prev = $('#modalRoot').innerHTML;
+    const holder = document.createElement('div');
+    holder.innerHTML = `<div class="modal-bg" style="z-index:60"><div class="modal"><div class="modal-h"><h3>${esc(title)}</h3></div>
+      <div class="modal-b">${html}</div><div class="modal-f"><button class="btn btn-ghost" data-r="0">返回</button><button class="btn btn-red" data-r="1">${esc(okText || '確定')}</button></div></div></div>`;
+    document.body.appendChild(holder);
+    holder.addEventListener('click', e => { const r = e.target.getAttribute('data-r'); if (r !== null) { holder.remove(); resolve(r === '1'); } });
+  });
+}
+
+/* ================================================================
+ *  事件分派（所有按鈕都走這裡，不在 HTML 裡寫 onclick）
+ * ================================================================ */
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[data-link]');
+  if (link) {
+    const k = link.getAttribute('data-link');
+    if (!S.links[k] && k !== 'calendar') {
+      e.preventDefault();
+      toast(k === 'competition' ? '尚未設定競演團系統網址，請到「系統設定」填入' : '尚未設定這個連結，請到「系統設定」填入', 'err');
+      if (S.isManager) go('settings');
+    }
+    return;
+  }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+  const A = {
+    menu: () => $('#side').classList.toggle('open'),
+    go: () => go(id),
+    logout: signOutAll,
+    switchAccount: () => { signOutAll(); $('#lgSwitch').hidden = true; loginMsg(''); },
+    closeModal: closeModal,
+    openTasks: () => { S.taskVenue = id; S.taskDate = S.today; go('tasks'); },
+    taskVenue: () => { S.taskVenue = id; store.set('mx_venue', id); viewTasks(); },
+    taskDay: () => { S.taskDate = addDays(S.taskDate, +id); viewTasks(); },
+    toggleTask: () => toggleTask(id, el),
+    manageTpl: manageTemplates,
+    editTpl: () => editTemplate(id),
+    delTpl: () => confirmBox('刪除工作項目？', '<p>過去的勾選紀錄會保留。若只是暫時不用，建議改成「停用」。</p>', '刪除').then(ok => ok && api('adminDeleteTaskTemplate', id).then(() => { afterWrite('tasks'); toast('已刪除', 'ok'); manageTemplates(); loadTasks(); })),
+    editLog: () => editWorklog(id),
+    delLog: () => confirmBox('刪除這篇日誌？', '<p>刪除後無法復原。</p>', '刪除').then(ok => ok && api('adminDeleteWorklog', id).then(() => { afterWrite('worklogs'); closeModal(); toast('已刪除', 'ok'); loadWorklogs(); })),
+    week: () => { S.weekStart = +id === 0 ? weekStartOf(S.today) : addDays(S.weekStart, +id); loadShifts(); },
+    editShift: () => editShift(id),
+    newShiftOn: () => editShift('', id),
+    delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
+    copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
+    bkFilter: () => { S.bookingFilter = id; document.querySelectorAll('[data-act=bkFilter]').forEach(b => b.classList.toggle('on', b === el)); renderBookings(); },
+    approve: () => {
+      const mode = el.getAttribute('data-mode');
+      confirmBox(mode === '後結清' ? '以「商業夥伴・後結清」核准？' : '確認已入帳並核准？', `<p>單號 <b>${esc(id)}</b><br>系統會把日曆改成正式行程，並寄確認信給客人。</p>`, '核准')
+        .then(ok => ok && api('adminApproveBooking', id, mode).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); }));
+    },
+    cancelBk: () => (CACHE.cancelReason = '', confirmBox('取消這筆預約？', `<p>單號 <b>${esc(id)}</b><br>日曆時段會釋出，訂單保留為「已取消」。</p><div class="field" style="margin-top:12px"><label>取消原因（選填）</label><input class="input" id="cancelReason"></div>`, '取消預約')
+      .then(ok => ok && api('adminCancelBooking', id, CACHE.cancelReason || '').then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); }))),
+    delBk: () => confirmBox('⚠️ 永久刪除？', `<p>單號 <b>${esc(id)}</b> 會從試算表移除，日曆事件也會刪除，無法復原。<br>一般情況建議用「取消」。</p>`, '永久刪除')
+      .then(ok => ok && api('adminDeleteBooking', id).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); })),
+    editCourse: () => editCourse(id),
+    delCourse: () => confirmBox('刪除這堂常態課程？', '<p>教室日曆上這堂課的所有時段都會移除，時段會開放租借。</p>', '刪除').then(ok => ok && api('adminDeleteCourse', id).then(() => { afterWrite('courses', 'rooms'); closeModal(); toast('已刪除', 'ok'); viewCourses(); })),
+    editEvent: () => editEvent(id),
+    delEvent: () => confirmBox('刪除這個活動？', '<p>日曆上的活動也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteEvent', id).then(() => { afterWrite('events', 'rooms'); closeModal(); toast('已刪除', 'ok'); viewEvents(); })),
+    editAdmin: () => editAdmin(id)
+  };
+  if (A[act]) { e.preventDefault(); A[act](); }
+});
+
+/* 取消預約時把原因帶進去（confirmBox 關閉前先讀值） */
+document.addEventListener('click', e => {
+  if (e.target.getAttribute && e.target.getAttribute('data-r') === '1') {
+    const r = document.getElementById('cancelReason');
+    if (r) CACHE.cancelReason = r.value;
+  }
+}, true);
+
+/* ================================================================
+ *  啟動：有 token 就直接進入
+ * ================================================================ */
+(function init() {
+  if (!window.firebase) { loginMsg('無法載入 Google 登入元件，請檢查網路後重新整理', true); return; }
+  initFirebase();
+})();
+</script>
+</body>
+</html>
