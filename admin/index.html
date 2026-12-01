@@ -950,7 +950,10 @@ function renderCourses() {
       <td class="num">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
       <td class="muted">${esc(c.fromDate)}<br>至 ${c.toDate ? esc(c.toDate) : '（未設定）'}${courseExpiry(c) === 'over' ? '<br><span class="chip chip-red">已到期</span>' : courseExpiry(c) === 'soon' ? '<br><span class="chip chip-yellow">即將到期</span>' : ''}</td>
       <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}</td>
-      <td style="text-align:right">${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
+      <td style="text-align:right;white-space:nowrap">${c.folderUrl
+        ? `<a class="btn btn-ghost btn-sm" style="text-decoration:none" href="${esc(c.folderUrl)}" target="_blank" rel="noopener" title="開啟雲端資料夾">📁 影片</a><button class="btn btn-ghost btn-sm" data-act="copyFolder" data-id="${esc(c.id)}" title="複製連結給家長">複製連結</button>`
+        : (c.type === '期課' && S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="mkFolder" data-id="${esc(c.id)}">＋ 雲端資料夾</button>` : '')}
+        ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
     const closed = COURSE_UI.collapsed.includes(g);
@@ -1011,6 +1014,24 @@ function extendCourse(id) {
   confirmBox('延長這堂課一年？', `<p><b>${esc(c.name)}</b>（${esc(c.venue)}・${esc(c.roomType)}）<br>結束日期：${esc(c.toDate || '未設定')} → <b>${esc(to)}</b></p><p class="muted">日曆會重新建立這堂課的每週重複事件；之前在 Google 日曆手動刪掉的單次停課需要再刪一次。</p>`, '延長').then(ok => ok &&
     api('adminSaveCourse', { id: c.id, type: '每週', name: c.name, teacher: c.teacher, category: c.category, venue: c.venue, roomType: c.roomType, days: c.days, start: c.start, end: c.end, fromDate: c.fromDate, toDate: to, status: c.status, notes: c.notes })
       .then(() => { c.toDate = to; afterWrite('courses', 'rooms'); toast(`已延長到 ${to}`, 'ok'); if (S.view === 'dashboard') renderCourseExpiry(); else renderCourses(); }));
+}
+
+function makeCourseFolder(id, btn) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  confirmBox('建立雲端資料夾？', `<p>會在 <b>sun10190@mixcin.group</b> 的雲端硬碟「MIXCIN 課程影片」裡建立<br><b>${esc(c.name)}｜${esc(c.fromDate)}～${esc(c.toDate)}</b></p><p class="muted">權限：<b>知道連結的人都能檢視</b>（家長不用登入就能看、不能刪改）。把拍攝影片丟進去，再把連結傳給家長即可。</p>`, '建立').then(ok => {
+    if (!ok) return;
+    if (btn) { btn.disabled = true; btn.textContent = '建立中…'; }
+    api('adminCreateCourseFolder', id).then(r => {
+      c.folderUrl = r.url; afterWrite('courses'); renderCourses();
+      copyText(r.url).then(okc => toast(okc ? '資料夾已建立，連結已複製' : '資料夾已建立', 'ok'));
+    }).catch(() => { if (btn) { btn.disabled = false; btn.textContent = '＋ 雲端資料夾'; } });
+  });
+}
+
+function copyText(t) {
+  return (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true) : Promise.reject()).catch(() => {
+    try { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  });
 }
 
 function saveCourseCollapsed() { try { localStorage.setItem('mx_course_collapsed', JSON.stringify(COURSE_UI.collapsed)); } catch (e) {} }
@@ -1364,6 +1385,8 @@ document.addEventListener('click', e => {
     editCourse: () => editCourse(id),
     newCourseCat: () => newCourseCat(),
     extendCourse: () => extendCourse(id),
+    mkFolder: () => makeCourseFolder(id, el),
+    copyFolder: () => { const c = (CACHE.courses || []).find(x => x.id === id); if (c && c.folderUrl) copyText(c.folderUrl).then(ok => toast(ok ? '連結已複製，可以直接貼給家長' : '複製失敗，請手動複製：' + c.folderUrl, ok ? 'ok' : 'err')); },
     renameCourseCat: () => renameCourseCat(id),
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
