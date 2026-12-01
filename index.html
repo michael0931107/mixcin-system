@@ -618,6 +618,13 @@
     .char-pick button img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
     .char-pick button:hover { transform: translateY(-3px); }
     .char-pick button.on { border-color: var(--mx-red); box-shadow: 0 0 0 3px var(--mx-yellow); }
+    .char-pick button { position: relative; }
+    .char-pick button.locked img { filter: grayscale(1) brightness(.72); }
+    .char-pick button.locked:hover { transform: none; }
+    .char-pick .lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+    .char-pick .lock i { font-size: 18px; }
+    .char-sec { grid-column: 1 / -1; font-weight: 900; font-size: 13px; color: var(--mx-red); letter-spacing: 1px; margin-top: 4px; }
+    .char-sec span { color: var(--mx-muted); font-weight: 600; letter-spacing: 0; margin-left: 6px; }
     .avatar img.char-face { object-fit: cover; }
     @media (max-width: 767.98px) {
       .hero-char { width: 84px; bottom: auto; top: 18px; right: 12px; }
@@ -1135,7 +1142,8 @@
 
             <div class="mx-card p-4 mb-3 d-none" id="charPanel">
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                <div class="panel-title mb-0"><i class="bi bi-person-hearts me-1"></i>我的角色造型 <span class="small fw-normal" style="color:var(--mx-muted)">（大廳和沒放大頭照時都會用這個角色）</span></div>
+                <div><div class="panel-title mb-0"><i class="bi bi-person-hearts me-1"></i>我的角色造型 <span class="small fw-normal" style="color:var(--mx-muted)">（大廳和沒放大頭照時都會用這個角色）</span></div>
+                  <div class="small mt-1" style="color:var(--mx-muted)" id="charUnlockInfo"></div></div>
                 <div class="btn-group" role="group">
                   <button type="button" class="btn btn-sm btn-line" id="charTabG" onclick="charTab('g')">女生</button>
                   <button type="button" class="btn btn-sm btn-line" id="charTabB" onclick="charTab('b')">男生</button>
@@ -2749,11 +2757,17 @@
 
     // ---------- 吉祥物角色造型 ----------
     const CHAR_BASE = 'https://michael0931107.github.io/mixcin-system/chars/';
+    // [代碼, 名稱, 解鎖等級]：基本款 Lv.1–6 逐級解鎖，MIXCIN 團服款 Lv.7–9
     const CHARACTERS = {
-      g: [['g1', '雙辮子'], ['g2', '花朵短髮'], ['g3', '捲捲蝴蝶結'], ['g4', '包包頭'], ['g5', '髮夾側分'], ['g6', '微捲長髮']],
-      b: [['b1', '自然亂髮'], ['b2', '帥氣中分'], ['b3', '奶茶捲髮'], ['b4', '黑色碎髮'], ['b5', '反戴棒球帽'], ['b6', '運動頭帶']]
+      g: [['g1', '雙辮子', 1], ['g2', '花朵短髮', 2], ['g3', '捲捲蝴蝶結', 3], ['g4', '包包頭', 4], ['g5', '髮夾側分', 5], ['g6', '微捲長髮', 6],
+          ['mg1', '黑髮辮子團服', 7], ['mg2', '奶茶長捲髮', 7], ['mg3', '紅棕捲髮', 8], ['mg4', '23 號球衣', 8], ['mg5', '酒紅髮夾', 9], ['mg6', '粉紅星星夾', 9]],
+      b: [['b1', '自然亂髮', 1], ['b2', '帥氣中分', 2], ['b3', '奶茶捲髮', 3], ['b4', '黑色碎髮', 4], ['b5', '反戴棒球帽', 5], ['b6', '運動頭帶', 6],
+          ['mb1', '挑染棒球外套', 7], ['mb2', '23 號球衣', 7], ['mb3', '銀灰捲髮', 8], ['mb4', '深藍星星外套', 8], ['mb5', '粉髮反戴帽', 9], ['mb6', '頭帶棒球外套', 9]]
     };
-    const validChar = c => /^[gb][1-6]$/.test(c || '');
+    const CHAR_ALL = CHARACTERS.g.concat(CHARACTERS.b);
+    const validChar = c => /^m?[gb][1-6]$/.test(c || '');
+    const charInfo = c => CHAR_ALL.find(x => x[0] === c) || [c, '', 1];
+    const charGender = c => (c || 'g1').replace('m', '')[0];
     const charHead = c => CHAR_BASE + 'head_' + c + '.jpg';
     const charCard = c => CHAR_BASE + 'char_' + c + '.jpg';
 
@@ -2928,23 +2942,41 @@
     }
 
     // ---------- 角色造型挑選 ----------
-    let charState = { no: '', saved: '', pick: '', g: 'g' };
+    let charState = { no: '', saved: '', pick: '', g: 'g', lv: 1 };
     function renderCharacterPanel(p) {
       const cur = validChar(p.character) ? p.character : '';
-      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: (cur || 'g1')[0] };
+      const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
+      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: session.isStaff ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1 };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
-    function charTab(g) { charState.g = g; if (charState.pick[0] !== g) charState.pick = g + '1'; drawCharPicker(); }
-    function pickChar(c) { charState.pick = c; drawCharPicker(); }
+    function charTab(g) { charState.g = g; if (charGender(charState.pick) !== g) charState.pick = g + '1'; drawCharPicker(); }
+    function pickChar(c) {
+      const need = charInfo(c)[2];
+      if (need > charState.lv) return toast(`「${charInfo(c)[1]}」要 Lv.${need} 才能解鎖，多來上課就能拿到！`, true);
+      charState.pick = c; drawCharPicker();
+    }
     function drawCharPicker() {
       const g = charState.g;
       document.getElementById('charTabG').className = 'btn btn-sm ' + (g === 'g' ? 'btn-mixcin' : 'btn-line');
       document.getElementById('charTabB').className = 'btn btn-sm ' + (g === 'b' ? 'btn-mixcin' : 'btn-line');
-      document.getElementById('charPick').innerHTML = CHARACTERS[g].map(([c, n]) =>
-        `<button type="button" class="${c === charState.pick ? 'on' : ''}" title="${n}" onclick="pickChar('${c}')"><img src="${charHead(c)}" alt="${n}" loading="lazy"></button>`).join('');
+      const lv = charState.lv;
+      const cell = ([c, n, need]) => {
+        const locked = need > lv;
+        return `<button type="button" class="${c === charState.pick ? 'on' : ''} ${locked ? 'locked' : ''}" title="${locked ? 'Lv.' + need + ' 解鎖' : n}" onclick="pickChar('${c}')">
+          <img src="${charHead(c)}" alt="${n}" loading="lazy">${locked ? `<span class="lock"><i class="bi bi-lock-fill"></i>Lv.${need}</span>` : ''}</button>`;
+      };
+      const list = CHARACTERS[g];
+      document.getElementById('charPick').innerHTML =
+        `<div class="char-sec">基本款</div>` + list.filter(x => !x[0].startsWith('m')).map(cell).join('') +
+        `<div class="char-sec">MIXCIN 團服款 <span>Lv.7 以上的資深團員限定</span></div>` + list.filter(x => x[0].startsWith('m')).map(cell).join('');
+      const unlocked = CHAR_ALL.filter(x => x[2] <= charState.realLv).length;
+      const nextLv = CHAR_ALL.map(x => x[2]).filter(n => n > charState.realLv).sort((a, b) => a - b)[0];
+      document.getElementById('charUnlockInfo').innerHTML = `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
+        (nextLv ? `・升到 Lv.${nextLv} 再解鎖 ${CHAR_ALL.filter(x => x[2] === nextLv).length} 款` : '・全部解鎖了！') +
+        (session.isStaff ? '（員工可直接幫團員設定任何造型）' : '');
       document.getElementById('charPreview').src = charCard(charState.pick);
-      const nm = (CHARACTERS.g.concat(CHARACTERS.b).find(x => x[0] === charState.pick) || [])[1] || '';
+      const nm = charInfo(charState.pick)[1];
       const same = charState.pick === charState.saved;
       document.getElementById('charPickName').textContent = nm + (same ? '（目前使用中）' : '');
       document.getElementById('charSaveBtn').disabled = same;
