@@ -1592,7 +1592,16 @@
                 <a class="small" href="https://docs.google.com/spreadsheets/d/1SfGz_whHFJZjSCZlQb7OkiDAShu39N7esknd5ycjWR4/edit#gid=660051442" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>開啟名單試算表（填本名、生日、組別）</a>
               </div>
             </div>
-            <div class="table-responsive">
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3" id="rosterSummary"><span class="small" style="color:var(--mx-muted)">載入中…</span></div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <input type="search" class="form-control" id="rosterSearch" style="max-width:300px" placeholder="搜尋本名、學號、組別、Email…" oninput="renderRoster()">
+              <div class="btn-group" role="group" id="rosterFilterBtns">
+                <button type="button" class="btn btn-sm btn-line" data-f="pending" onclick="setRosterFilter('pending')">尚未註冊</button>
+                <button type="button" class="btn btn-sm btn-line" data-f="done" onclick="setRosterFilter('done')">已註冊</button>
+                <button type="button" class="btn btn-sm btn-line" data-f="all" onclick="setRosterFilter('all')">全部</button>
+              </div>
+            </div>
+            <div class="table-responsive d-none" id="rosterTableWrap">
               <table class="table align-middle mb-0 table-custom" style="min-width:720px">
                 <thead><tr><th>本名</th><th>生日</th><th>組別</th><th>學號</th><th>FitBook 名稱</th><th>已綁定帳號</th></tr></thead>
                 <tbody id="rosterTableBody"><tr><td colspan="6" class="text-center py-4" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
@@ -3883,23 +3892,38 @@
       loadPractices();
     }
 
+    // 註冊名單：預設只顯示統計，搜尋或按篩選才列出名單
+    let rosterList = [], rosterFilter = '';
     function loadRosterStatus() {
       api('getRosterStatus', idToken)
-        .then(list => {
-          const tbody = document.getElementById('rosterTableBody');
-          if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4" style="color:var(--mx-muted)">名單是空的，請在試算表的 Roster 工作表加入可註冊的團員</td></tr>';
-            return;
-          }
-          const done = list.filter(r => r.accounts.length).length;
-          tbody.innerHTML = list.map(r => `
+        .then(list => { rosterList = list || []; renderRoster(); })
+        .catch(err => toast(errMsg(err), true));
+    }
+    function setRosterFilter(f) { rosterFilter = rosterFilter === f ? '' : f; renderRoster(); }
+    function renderRoster() {
+      const list = rosterList;
+      const done = list.filter(r => r.accounts.length).length;
+      document.getElementById('rosterSummary').innerHTML = list.length
+        ? `<span class="tag tag-ink" style="font-size:14px">名單 ${list.length} 位</span>
+           <span class="tag tag-soft" style="font-size:14px">已註冊 ${done} 位</span>
+           <span class="tag tag-gold" style="font-size:14px">尚未註冊 ${list.length - done} 位</span>`
+        : '<span class="small" style="color:var(--mx-muted)">名單是空的，請在試算表的 Roster 工作表加入可註冊的團員</span>';
+      document.querySelectorAll('#rosterFilterBtns button').forEach(b => b.className = 'btn btn-sm ' + (b.dataset.f === rosterFilter ? 'btn-mixcin' : 'btn-line'));
+      const q = (document.getElementById('rosterSearch').value || '').trim().toLowerCase();
+      const wrap = document.getElementById('rosterTableWrap');
+      if (!q && !rosterFilter) { wrap.classList.add('d-none'); return; }
+      let rows = list;
+      if (rosterFilter === 'pending') rows = rows.filter(r => !r.accounts.length);
+      if (rosterFilter === 'done') rows = rows.filter(r => r.accounts.length);
+      if (q) rows = rows.filter(r => [r.name, r.studentNo, r.team, r.fitbookName, r.birthday].concat(r.accounts).join(' ').toLowerCase().includes(q));
+      wrap.classList.remove('d-none');
+      document.getElementById('rosterTableBody').innerHTML = rows.length ? rows.map(r => `
             <tr><td class="fw-bold">${esc(r.name)}</td><td>${esc(r.birthday)}</td><td>${groupHtml(r.team)}</td>
               <td>${r.studentNo ? esc(r.studentNo) : '<span style="color:var(--mx-silver)">—</span>'}</td>
               <td>${r.fitbookName ? esc(r.fitbookName) : '<span class="small" style="color:var(--mx-silver)">同本名</span>'}</td>
               <td>${r.accounts.length ? r.accounts.map(a => `<div class="small">${esc(a)}</div>`).join('') : '<span class="tag tag-soft">尚未註冊</span>'}</td></tr>`).join('') +
-            `<tr><td colspan="6" class="small" style="color:var(--mx-muted)">共 ${list.length} 位，已註冊 ${done} 位</td></tr>`;
-        })
-        .catch(err => toast(errMsg(err), true));
+            `<tr><td colspan="6" class="small" style="color:var(--mx-muted)">符合 ${rows.length} 位</td></tr>`
+        : '<tr><td colspan="6" class="text-center py-3" style="color:var(--mx-muted)">找不到符合的團員</td></tr>';
     }
 
     function loadStaffList() {
