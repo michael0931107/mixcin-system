@@ -666,7 +666,7 @@
     }
     @media (prefers-reduced-motion: reduce) { .ro-char .fig, .ro-bubble { animation: none; } }
     /* 背景：MIXCIN 教室卡通版 */
-    .ro-scene { background: #EEECF1 url(https://michael0931107.github.io/mixcin-system/forum_bg.svg) center bottom / cover no-repeat; }
+    .ro-scene { background: #EEECF1 url(https://michael0931107.github.io/mixcin-system/forum_bg.svg?v=2) center bottom / cover no-repeat; }
     .ro-scene::before, .ro-sign, .ro-beam, .ro-floor { display: none; }
     .ro-hint { color: rgba(58, 53, 64, .7) !important; background: rgba(255,255,255,.7); padding: 1px 8px; border-radius: 6px; }
     .ro-char .fig { filter: drop-shadow(0 6px 3px rgba(60, 50, 70, .35)); }
@@ -3556,7 +3556,7 @@
         const bottom = back ? (mobile ? 30 : 40) : (mobile ? 8 : 14);
         const w = (mobile ? 52 : 72) * (back ? 0.9 : 1);
         const isMe = mine && p.studentNo === mine.studentNo;
-        const bubble = p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}" style="margin-bottom:${back ? (mobile ? 58 : 78) : 6}px">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '';
+        const bubble = p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}" style="margin-bottom:${back ? (mobile ? 44 : 50) : 6}px">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '';
         return `<button type="button" class="ro-char ${isMe ? 'me' : ''} ${roSel === k ? 'sel' : ''}" style="left:${x}%;bottom:${bottom}px;z-index:${back ? 1 : 2}" onclick="roFocus('${esc(k)}')" title="${esc(p.author)}">
           <div class="fig" style="--w:${w}px;--d:-${(hashNum(k) % 20) / 10}s;position:relative">${bubble}${roFigure(p)}</div>
           <div class="name ${p.staff ? 'staff' : ''}">${isMe ? '你' : esc(p.author)}</div></button>`;
