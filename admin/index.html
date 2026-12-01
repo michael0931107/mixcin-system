@@ -144,7 +144,6 @@
     .slot { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; font-size: .82rem; line-height: 1.4; }
     .slot .t { font-family: var(--num); font-weight: 700; white-space: nowrap; font-size: .78rem; padding-top: 1px; }
     .slot.course { background: var(--yellow-soft); }
-    .seg { display: inline-flex; background: var(--bg, #f6f2ec); border-radius: 999px; padding: 3px; gap: 2px; }
     .seg label { cursor: pointer; }
     .seg input { display: none; }
     .seg span { display: inline-block; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: .85rem; color: #6b5a55; }
@@ -336,6 +335,13 @@ function taipeiToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'As
 
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function addDays(s, n) { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); }
+function addYears(s, n) { const p = String(s).slice(0, 10).split('-').map(Number), y = p[0] + n; return y + '-' + String(p[1]).padStart(2, '0') + '-' + String(Math.min(p[2], new Date(y, p[1], 0).getDate())).padStart(2, '0'); }
+const COURSE_WARN_DAYS = 14;   // 到期前幾天開始提醒
+function courseExpiry(c) {     // 回傳 null / 'soon' / 'over'
+  if (c.type === '期課' || c.status !== '進行中' || !c.toDate) return null;
+  if (c.toDate < S.today) return 'over';
+  return c.toDate <= addDays(S.today, COURSE_WARN_DAYS) ? 'soon' : null;
+}
 function dow(s) { return new Date(s + 'T12:00:00').getDay(); }
 function weekStartOf(s) { const d = dow(s); return addDays(s, d === 0 ? -6 : 1 - d); }   // 週一開始
 function prettyDate(s) { if (!s) return ''; const p = String(s).slice(0, 10).split('-'); return `${+p[1]}/${+p[2]}（${WEEK[dow(String(s).slice(0, 10))]}）`; }
@@ -640,6 +646,7 @@ function viewDashboard() {
           <div class="stat" data-act="go" data-id="worklog"><div class="v">${d.worklogs}</div><div class="l">今日工作日誌</div></div>
         </div>
       </div>
+      <div id="crsExpiry"></div>
 
       <div class="grid g3" style="margin-top:16px">
         ${d.taskProgress.map(p => {
@@ -671,6 +678,7 @@ function viewDashboard() {
         </div>
       </div>`;
     if (window.innerWidth < 860) $('#dashRow').style.gridTemplateColumns = '1fr';
+    renderCourseExpiry();
   }).catch(() => { $('#view').innerHTML = '<div class="empty">讀取失敗</div>'; });
 }
 
@@ -940,7 +948,7 @@ function renderCourses() {
       <td>${esc(c.venue)}・${esc(c.roomType)}</td>
       <td>${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>` : `<b class="round">${esc(c.days)}</b>`}</td>
       <td class="num">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
-      <td class="muted">${c.type === '期課' ? `${esc(c.fromDate)}<br>至 ${esc(c.toDate)}` : `${esc(c.fromDate)} 起${c.toDate ? '<br>至 ' + esc(c.toDate) : '<br>（持續）'}`}</td>
+      <td class="muted">${esc(c.fromDate)}<br>至 ${c.toDate ? esc(c.toDate) : '（未設定）'}${courseExpiry(c) === 'over' ? '<br><span class="chip chip-red">已到期</span>' : courseExpiry(c) === 'soon' ? '<br><span class="chip chip-yellow">即將到期</span>' : ''}</td>
       <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}</td>
       <td style="text-align:right">${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
@@ -976,6 +984,33 @@ function renderCourses() {
     if (box) { box.hidden = !n; $('#crsPicked').textContent = `已勾選 ${n} 堂，移到`; }
   };
   $$('.crs-pick').forEach(x => x.addEventListener('change', updatePicked));
+}
+
+function renderCourseExpiry() {
+  DATA.courses().then(res => {
+    CACHE.courses = res.items;
+    const box = $('#crsExpiry'); if (!box) return;
+    const due = res.items.filter(c => courseExpiry(c)).sort((a, b) => String(a.toDate).localeCompare(String(b.toDate)));
+    box.innerHTML = due.length ? `<div class="card" style="margin-top:16px;border:2px solid var(--yellow)">
+      <div class="card-title">⏰ 常態課程即將到期（${due.length}）<button class="btn btn-ghost btn-sm" data-act="go" data-id="courses">看全部課程</button></div>
+      ${due.map(c => `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap">
+        <b>${esc(c.name)}</b><span class="muted">${esc(c.venue)}・${esc(c.roomType)}　每週${esc(c.days)} ${esc(c.start)}–${esc(c.end)}</span>
+        <span class="chip ${courseExpiry(c) === 'over' ? 'chip-red' : 'chip-yellow'}">${courseExpiry(c) === 'over' ? '已於 ' + esc(c.toDate) + ' 到期' : esc(c.toDate) + ' 到期'}</span>
+        <span class="spacer"></span>
+        ${S.isManager ? `<button class="btn btn-red btn-sm" data-act="extendCourse" data-id="${esc(c.id)}">延長一年</button><button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : '<span class="muted">請主管續約</span>'}
+      </div>`).join('')}
+      <div class="muted" style="margin-top:6px">到期後日曆就不會再重複這堂課，那些時段會開放場租。課程還要繼續的話請延長。</div>
+    </div>` : '';
+  }).catch(() => {});
+}
+
+function extendCourse(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const base = c.toDate && c.toDate >= S.today ? c.toDate : S.today;
+  const to = addYears(base, 1);
+  confirmBox('延長這堂課一年？', `<p><b>${esc(c.name)}</b>（${esc(c.venue)}・${esc(c.roomType)}）<br>結束日期：${esc(c.toDate || '未設定')} → <b>${esc(to)}</b></p><p class="muted">日曆會重新建立這堂課的每週重複事件；之前在 Google 日曆手動刪掉的單次停課需要再刪一次。</p>`, '延長').then(ok => ok &&
+    api('adminSaveCourse', { id: c.id, type: '每週', name: c.name, teacher: c.teacher, category: c.category, venue: c.venue, roomType: c.roomType, days: c.days, start: c.start, end: c.end, fromDate: c.fromDate, toDate: to, status: c.status, notes: c.notes })
+      .then(() => { c.toDate = to; afterWrite('courses', 'rooms'); toast(`已延長到 ${to}`, 'ok'); if (S.view === 'dashboard') renderCourseExpiry(); else renderCourses(); }));
 }
 
 function saveCourseCollapsed() { try { localStorage.setItem('mx_course_collapsed', JSON.stringify(COURSE_UI.collapsed)); } catch (e) {} }
@@ -1036,7 +1071,7 @@ function editCourse(id) {
         <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts(c.start)}</select></div>
         <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts(c.end)}</select></div>
         <div class="field"><label>開始日期</label><input class="input" type="date" name="fromDate" value="${esc(c.fromDate)}"></div>
-        <div class="field"><label>結束日期（留空＝持續）</label><input class="input" type="date" name="toDate" value="${esc(isTerm ? '' : (c.toDate || ''))}"></div>
+        <div class="field"><label>結束日期（停損點，預設 1 年；到期前 ${COURSE_WARN_DAYS} 天會提醒）</label><input class="input" type="date" name="toDate" value="${esc(isTerm ? addYears(S.today, 1) : (c.toDate || addYears(c.fromDate || S.today, 1)))}"></div>
       </div>
     </div>
     <div id="termBox" ${isTerm ? '' : 'hidden'}>
@@ -1080,6 +1115,10 @@ function editCourse(id) {
   // ---- 期課：一堂一列，可新增、刪除、逐堂修改 ----
   const form = $('#modalRoot form');
   const list = form.querySelector('#sessList');
+  // 開始日期改了，結束日期如果還是預設值，就跟著變成一年後
+  const fromEl = form.querySelector('[name=fromDate]'), toEl = form.querySelector('[name=toDate]');
+  let lastFrom = fromEl.value;
+  fromEl.addEventListener('change', () => { if (!toEl.value || toEl.value === addYears(lastFrom, 1)) toEl.value = addYears(fromEl.value, 1); lastFrom = fromEl.value; });
   const rowHtml = x => `<div class="sess-row"><span class="idx"></span>
       <input class="input" type="date" data-k="date" value="${esc(x.date || '')}">
       <select class="input" data-k="start">${timeOpts(x.start || '19:00')}</select>
@@ -1324,6 +1363,7 @@ document.addEventListener('click', e => {
       .then(ok => ok && api('adminDeleteBooking', id).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); })),
     editCourse: () => editCourse(id),
     newCourseCat: () => newCourseCat(),
+    extendCourse: () => extendCourse(id),
     renameCourseCat: () => renameCourseCat(id),
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
