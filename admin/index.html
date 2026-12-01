@@ -144,6 +144,18 @@
     .slot { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; font-size: .82rem; line-height: 1.4; }
     .slot .t { font-family: var(--num); font-weight: 700; white-space: nowrap; font-size: .78rem; padding-top: 1px; }
     .slot.course { background: var(--yellow-soft); }
+    .seg { display: inline-flex; background: var(--bg, #f6f2ec); border-radius: 999px; padding: 3px; gap: 2px; }
+    .seg label { cursor: pointer; }
+    .seg input { display: none; }
+    .seg span { display: inline-block; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: .85rem; color: #6b5a55; }
+    .seg input:checked + span { background: var(--red); color: #fff; }
+    .sess-list { display: flex; flex-direction: column; gap: 8px; }
+    .sess-row { display: grid; grid-template-columns: 28px 1.3fr 1fr 1fr 36px; gap: 8px; align-items: center; }
+    .sess-row .idx { font-weight: 900; color: var(--red); text-align: center; }
+    .sess-row .x { border: 0; background: transparent; font-size: 1.2rem; color: #a08f8a; cursor: pointer; }
+    .sess-row .x:hover { color: var(--red); }
+    .sess-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .sess-tools .input { width: auto; }
     .slot.rental { background: var(--red-soft); }
     .slot.pending { background: #fff; border: 1.5px dashed var(--red-line); }
     .slot.event { background: var(--ink); color: #fff; }
@@ -898,13 +910,14 @@ function viewCourses() {
   DATA.courses().then(res => {
     CACHE.courses = res.items;
     $('#view').innerHTML = `
-      <div class="banner">這裡登記的課程會變成<b>每週重複的日曆事件</b>寫進教室日曆，場租前台就會自動顯示「已借」，等於幫 Fitbook 課程包場。<br>
+      <div class="banner">這裡登記的課程會寫進教室日曆，場租前台就會自動顯示「已借」，等於幫 Fitbook 課程包場。<b>每週固定</b>的課會建立每週重複事件；<b>期課</b>可以一次指定多堂不同日期（例如 6 堂），每堂時間也可以不同。<br>
       遇到國定假日或單次停課：直接在 Google 日曆刪除那一堂即可，那個時段就會開放租借。</div>
-      ${res.items.length ? `<div class="card" style="padding:8px 12px;overflow-x:auto"><table class="tbl"><thead><tr><th>課程</th><th>教室</th><th>每週</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${res.items.length ? `<div class="card" style="padding:8px 12px;overflow-x:auto"><table class="tbl"><thead><tr><th>課程</th><th>教室</th><th>上課日</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>
       ${res.items.map(c => `<tr><td><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div></td>
-        <td>${esc(c.venue)}・${esc(c.roomType)}</td><td><b class="round">${esc(c.days)}</b></td>
-        <td class="num">${esc(c.start)}–${esc(c.end)}</td>
-        <td class="muted">${esc(c.fromDate)} 起${c.toDate ? '<br>至 ' + esc(c.toDate) : '<br>（持續）'}</td>
+        <td>${esc(c.venue)}・${esc(c.roomType)}</td>
+        <td>${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>` : `<b class="round">${esc(c.days)}</b>`}</td>
+        <td class="num">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
+        <td class="muted">${c.type === '期課' ? `${esc(c.fromDate)}<br>至 ${esc(c.toDate)}` : `${esc(c.fromDate)} 起${c.toDate ? '<br>至 ' + esc(c.toDate) : '<br>（持續）'}`}</td>
         <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}</td>
         <td>${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<div class="card empty">還沒有登記常態課程</div>'}`;
@@ -912,19 +925,40 @@ function viewCourses() {
 }
 
 function editCourse(id) {
-  const c = (CACHE.courses || []).find(x => x.id === id) || { venue: S.venues[0], roomType: '大教室', days: '', start: '19:00', end: '20:30', status: '進行中', fromDate: S.today };
+  const c = (CACHE.courses || []).find(x => x.id === id) || { type: '每週', venue: S.venues[0], roomType: '大教室', days: '', start: '19:00', end: '20:30', status: '進行中', fromDate: S.today };
+  const isTerm = c.type === '期課';
   openModal(id ? '編輯常態課程' : '新增常態課程', `
+    <div class="field"><label>課程類型</label><div class="seg">
+      <label><input type="radio" name="ctype" value="每週" ${isTerm ? '' : 'checked'}><span>每週固定</span></label>
+      <label><input type="radio" name="ctype" value="期課" ${isTerm ? 'checked' : ''}><span>期課（指定日期）</span></label>
+    </div></div>
     <div class="grid g2">
       <div class="field"><label>課程名稱</label><input class="input" name="name" value="${esc(c.name || '')}" required></div>
       <div class="field"><label>授課老師</label><input class="input" name="teacher" value="${esc(c.teacher || '')}"></div>
     </div>
     <div class="field"><label>教室</label><select class="input" name="room">${ROOMS.map(([v, r]) => `<option value="${v}|${r}" ${v === c.venue && r === c.roomType ? 'selected' : ''}>${v}・${r}</option>`).join('')}</select></div>
-    <div class="field"><label>每週星期</label><div class="weekdays">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="wd" value="${WEEK[i]}" ${String(c.days).includes(WEEK[i]) ? 'checked' : ''}><span>${WEEK[i]}</span></label>`).join('')}</div></div>
-    <div class="grid g2">
-      <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts(c.start)}</select></div>
-      <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts(c.end)}</select></div>
-      <div class="field"><label>開始日期</label><input class="input" type="date" name="fromDate" value="${esc(c.fromDate)}"></div>
-      <div class="field"><label>結束日期（留空＝持續）</label><input class="input" type="date" name="toDate" value="${esc(c.toDate || '')}"></div>
+    <div id="weeklyBox" ${isTerm ? 'hidden' : ''}>
+      <div class="field"><label>每週星期</label><div class="weekdays">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="wd" value="${WEEK[i]}" ${String(c.days).includes(WEEK[i]) ? 'checked' : ''}><span>${WEEK[i]}</span></label>`).join('')}</div></div>
+      <div class="grid g2">
+        <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts(c.start)}</select></div>
+        <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts(c.end)}</select></div>
+        <div class="field"><label>開始日期</label><input class="input" type="date" name="fromDate" value="${esc(c.fromDate)}"></div>
+        <div class="field"><label>結束日期（留空＝持續）</label><input class="input" type="date" name="toDate" value="${esc(isTerm ? '' : (c.toDate || ''))}"></div>
+      </div>
+    </div>
+    <div id="termBox" ${isTerm ? '' : 'hidden'}>
+      <div class="field"><label>上課日期與時間（每一堂都可以單獨修改）</label>
+        <div class="sess-list" id="sessList"></div>
+        <div class="sess-tools">
+          <button type="button" class="btn btn-ghost btn-sm" id="sessAdd">＋ 新增一堂</button>
+          <span class="muted">或快速產生：從</span>
+          <input class="input" type="date" id="genFrom" value="${esc(S.today)}">
+          <span class="muted">起每週一堂，共</span>
+          <input class="input" type="number" id="genCount" min="1" max="60" value="6" style="width:70px">
+          <span class="muted">堂</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="sessGen">產生</button>
+        </div>
+      </div>
     </div>
     <div class="grid g2">
       <div class="field"><label>狀態</label><select class="input" name="status">${['進行中', '暫停', '已結束'].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
@@ -935,11 +969,65 @@ function editCourse(id) {
       submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
       onSubmit: (f, form) => {
         const [venue, roomType] = f.room.split('|');
+        const base = { id, name: f.name, teacher: f.teacher, venue, roomType, status: f.status, notes: f.notes };
+        if (f.ctype === '期課') {
+          const sessions = readSessions(form);
+          const bad = sessions.findIndex(x => !x.date || x.end <= x.start);
+          if (!sessions.length) { toast('請至少新增一堂課', 'err'); return Promise.reject(); }
+          if (bad >= 0) { toast(`第 ${bad + 1} 堂的日期或時間不正確`, 'err'); return Promise.reject(); }
+          return api('adminSaveCourse', Object.assign(base, { type: '期課', sessions }))
+            .then(() => { afterWrite('courses', 'rooms'); toast(`期課 ${sessions.length} 堂已同步到教室日曆`, 'ok'); viewCourses(); });
+        }
         const days = [...form.querySelectorAll('input[name=wd]:checked')].map(x => x.value).join('');
-        return api('adminSaveCourse', { id, name: f.name, teacher: f.teacher, venue, roomType, days, start: f.start, end: f.end, fromDate: f.fromDate, toDate: f.toDate, status: f.status, notes: f.notes })
+        return api('adminSaveCourse', Object.assign(base, { type: '每週', days, start: f.start, end: f.end, fromDate: f.fromDate, toDate: f.toDate }))
           .then(() => { afterWrite('courses', 'rooms'); toast('課程已同步到教室日曆', 'ok'); viewCourses(); });
       }
     });
+
+  // ---- 期課：一堂一列，可新增、刪除、逐堂修改 ----
+  const form = $('#modalRoot form');
+  const list = form.querySelector('#sessList');
+  const rowHtml = x => `<div class="sess-row"><span class="idx"></span>
+      <input class="input" type="date" data-k="date" value="${esc(x.date || '')}">
+      <select class="input" data-k="start">${timeOpts(x.start || '19:00')}</select>
+      <select class="input" data-k="end">${timeOpts(x.end || '20:30')}</select>
+      <button type="button" class="x" title="刪除這一堂">×</button></div>`;
+  const renumber = () => list.querySelectorAll('.sess-row').forEach((r, i) => { r.querySelector('.idx').textContent = i + 1; });
+  const setRows = arr => { list.innerHTML = arr.map(rowHtml).join(''); renumber(); };
+  const lastTimes = () => { const r = readSessions(form); const l = r[r.length - 1]; return l || { start: form.querySelector('[name=start]').value, end: form.querySelector('[name=end]').value }; };
+  const weekly = (from, n, t) => Array.from({ length: n }, (_, i) => ({ date: addDays(from, i * 7), start: t.start, end: t.end }));
+
+  if (isTerm && (c.sessions || []).length) setRows(c.sessions);
+  else setRows(weekly(S.today, 6, { start: c.start || '19:00', end: c.end || '20:30' }));
+
+  form.querySelectorAll('input[name=ctype]').forEach(r => r.addEventListener('change', () => {
+    const term = form.querySelector('input[name=ctype]:checked').value === '期課';
+    form.querySelector('#weeklyBox').hidden = term; form.querySelector('#termBox').hidden = !term;
+  }));
+  list.addEventListener('click', e => { if (e.target.classList.contains('x')) { e.target.closest('.sess-row').remove(); renumber(); } });
+  list.addEventListener('change', e => {   // 改了開始時間，結束時間自動維持原本的長度
+    if (e.target.dataset.k !== 'start') return;
+    const row = e.target.closest('.sess-row'), endSel = row.querySelector('[data-k=end]');
+    if (endSel.value <= e.target.value) endSel.value = TIMES.find(t => t > e.target.value) || endSel.value;
+  });
+  form.querySelector('#sessAdd').addEventListener('click', () => {
+    const cur = readSessions(form), last = cur[cur.length - 1], t = lastTimes();
+    list.insertAdjacentHTML('beforeend', rowHtml({ date: last && last.date ? addDays(last.date, 7) : S.today, start: t.start, end: t.end }));
+    renumber();
+  });
+  form.querySelector('#sessGen').addEventListener('click', () => {
+    const from = form.querySelector('#genFrom').value, n = Math.min(60, Math.max(1, parseInt(form.querySelector('#genCount').value, 10) || 6));
+    if (!from) return toast('請先選第一堂的日期', 'err');
+    const go = () => setRows(weekly(from, n, lastTimes()));
+    if (readSessions(form).length) confirmBox('重新產生上課日期？', `<p>目前列表會被換成從 ${esc(from)} 起每週一堂、共 ${n} 堂。</p>`, '產生').then(ok => ok && go());
+    else go();
+  });
+}
+
+function readSessions(form) {
+  return [...form.querySelectorAll('#sessList .sess-row')].map(r => ({
+    date: r.querySelector('[data-k=date]').value, start: r.querySelector('[data-k=start]').value, end: r.querySelector('[data-k=end]').value
+  }));
 }
 
 /* ================================================================
