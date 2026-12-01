@@ -91,24 +91,24 @@
 
     /* ---------- 版面 ---------- */
     #app { display: flex; min-height: 100%; }
-    .side { width: 236px; flex-shrink: 0; background: var(--red); color: #fff; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-    .side-brand { padding: 24px 22px 18px; }
-    .side-brand .wordmark { color: #fff; font-size: 1.85rem; }
-    .side-brand .sub { display: inline-block; margin-top: 8px; background: var(--yellow); color: var(--red-dark); font-weight: 900; font-size: .72rem; padding: 3px 10px; border-radius: 999px; letter-spacing: 1px; }
-    .nav { padding: 6px 12px; display: flex; flex-direction: column; gap: 2px; }
-    .nav-label { font-size: .7rem; letter-spacing: 2px; opacity: .6; padding: 14px 12px 6px; font-weight: 700; }
-    .nav button, .nav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 14px; color: rgba(255, 255, 255, .88); font-weight: 700; font-size: .92rem; text-decoration: none; transition: .15s; text-align: left; }
+    .side { width: 216px; flex-shrink: 0; background: var(--red); color: #fff; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .side-brand { padding: 20px 18px 14px; }
+    .side-brand .wordmark { color: #fff; font-size: 1.55rem; }
+    .side-brand .sub { display: inline-block; margin-top: 8px; background: var(--yellow); color: var(--red-dark); font-weight: 900; font-size: .66rem; padding: 2px 9px; border-radius: 999px; letter-spacing: 1px; }
+    .nav { padding: 4px 10px; display: flex; flex-direction: column; gap: 1px; }
+    .nav-label { font-size: .64rem; letter-spacing: 2px; opacity: .6; padding: 12px 10px 4px; font-weight: 700; }
+    .nav button, .nav a { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 12px; color: rgba(255, 255, 255, .88); font-weight: 700; font-size: .82rem; text-decoration: none; transition: .15s; text-align: left; white-space: nowrap; overflow: hidden; }
     .nav button:hover, .nav a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
     .nav button.on { background: var(--yellow); color: var(--red-dark); }
-    .nav svg { width: 20px; height: 20px; flex-shrink: 0; }
-    .nav .ext { margin-left: auto; opacity: .6; font-size: .8rem; }
+    .nav svg { width: 17px; height: 17px; flex-shrink: 0; }
+    .nav .ext { margin-left: auto; opacity: .6; font-size: .72rem; }
     .nav a.featured { background: rgba(255, 216, 77, .16); border: 1.5px dashed rgba(255, 216, 77, .7); color: var(--yellow); }
     .nav a.featured:hover { background: rgba(255, 216, 77, .26); }
-    .side-user { margin-top: auto; padding: 16px 18px 20px; border-top: 1px solid rgba(255, 255, 255, .15); }
-    .side-user .name { font-weight: 900; }
-    .side-user .role { font-size: .78rem; opacity: .75; }
+    .side-user { margin-top: auto; padding: 12px 14px 16px; border-top: 1px solid rgba(255, 255, 255, .15); }
+    .side-user .name { font-weight: 900; font-size: .85rem; }
+    .side-user .role { font-size: .7rem; opacity: .75; overflow-wrap: anywhere; }
     .side-user .row { margin-top: 10px; gap: 6px; }
-    .side-user button { font-size: .78rem; color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 4px 12px; }
+    .side-user button { font-size: .7rem; color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 4px 12px; }
     .side-user button:hover { background: rgba(255, 255, 255, .12); }
 
     main { flex: 1; min-width: 0; padding: 26px 30px 60px; }
@@ -390,7 +390,7 @@ function loginMsg(msg, err) { const el = $('#lgMsg'); el.textContent = msg || ''
 
 function initFirebase() {
   if (FB) return FB;
-  const app = firebase.initializeApp(CONFIG.firebase, 'mixcin-mgmt');   // 獨立的登入狀態，不影響競演團系統
+  const app = firebase.initializeApp(CONFIG.firebase);
   FB = { auth: firebase.auth(app), db: firebase.firestore(app) };
   FB.auth.onAuthStateChanged(user => {
     if (!user) { showLogin(); return; }
