@@ -1519,6 +1519,18 @@
             </div>
           </div>
 
+          <!-- 角色造型全解鎖名單 -->
+          <div class="mx-card p-4 mt-4">
+            <div class="eyebrow">Character Unlock</div>
+            <h4 class="fw-bold mb-1">角色造型全解鎖名單</h4>
+            <div class="small mb-3" style="color:var(--mx-muted)">名單上的團員不用看等級，24 款造型都能自己選。適合老師、示範帳號，或當作特別獎勵。</div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <select class="form-select" id="unlockStudent" style="max-width:420px"><option value="">選擇團員…</option></select>
+              <button type="button" class="btn btn-mixcin" onclick="addCharUnlock()"><i class="bi bi-unlock-fill me-1"></i>加入全解鎖</button>
+            </div>
+            <div id="unlockList" class="d-flex flex-wrap gap-2"><span class="small" style="color:var(--mx-muted)">載入中…</span></div>
+          </div>
+
           <!-- 私訊查閱申請 -->
           <div class="mx-card p-4 mt-4">
             <div class="mb-3">
@@ -2028,7 +2040,7 @@
       saveEventCoins: '發放米幣中…', setRegistrationStatus: '更新報名狀態…', deleteRegistrations: '刪除中…', staffAddPoints: '發放米幣中…', saveRollCall: '送出點名中…',
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
-      saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
+      saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2110,6 +2122,8 @@
       listStaff: ['idToken'],
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
+      listCharUnlock: ['idToken'],
+      setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
       removeStaff: ['email', 'idToken'],
       getRosterStatus: ['idToken']
@@ -2491,11 +2505,34 @@
       if (staffPaneLoaded[id] || !staffLoaded) return;
       staffPaneLoaded[id] = true;
       if (id === 'events') loadRecentRegs();
-      if (id === 'members') { loadRosterStatus(); loadConsentRequests(); loadPublicFields(); }
+      if (id === 'members') { loadRosterStatus(); loadConsentRequests(); loadPublicFields(); loadCharUnlock(); }
       if (id === 'class') { loadFitbookSettings(); initPracticeForm(); loadPractices(); }
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
       if (id === 'admin' && session.isAdmin) loadStaffList();
+    }
+
+    // ---------- 角色造型全解鎖名單 ----------
+    function loadCharUnlock() {
+      const us = document.getElementById('unlockStudent');
+      if (us && us.options.length <= 1 && globalAllMembers.length) us.innerHTML = '<option value="">選擇團員…</option>' +
+        globalAllMembers.map(m => `<option value="${esc(m.studentNo)}">[${esc(m.studentNo || '未配發')}] ${esc(m.name)}（${esc(m.team || '未分隊')}）</option>`).join('');
+      api('listCharUnlock', idToken).then(drawCharUnlock).catch(err => toast(errMsg(err), true));
+    }
+    function drawCharUnlock(list) {
+      document.getElementById('unlockList').innerHTML = (list || []).length ? list.map(u =>
+        `<span class="tag tag-gold d-inline-flex align-items-center gap-2" style="font-size:14px;padding:6px 10px">
+          <i class="bi bi-unlock-fill"></i>${esc(u.name)} <span style="opacity:.7">${esc(u.studentNo)}</span>
+          <button type="button" class="btn btn-sm p-0 border-0" title="移除" onclick="removeCharUnlock('${esc(u.studentNo)}')"><i class="bi bi-x-circle-fill"></i></button></span>`).join('')
+        : '<span class="small" style="color:var(--mx-muted)">目前沒有全解鎖的團員</span>';
+    }
+    function addCharUnlock() {
+      const no = document.getElementById('unlockStudent').value;
+      if (!no) return toast('請先選擇團員', true);
+      api('setCharUnlock', no, true, idToken).then(() => { toast('已加入全解鎖名單'); loadCharUnlock(); }).catch(err => toast(errMsg(err), true));
+    }
+    function removeCharUnlock(no) {
+      api('setCharUnlock', no, false, idToken).then(() => { toast('已從全解鎖名單移除'); loadCharUnlock(); }).catch(err => toast(errMsg(err), true));
     }
 
     function showStaffPane(id) {
@@ -2946,7 +2983,7 @@
     function renderCharacterPanel(p) {
       const cur = validChar(p.character) ? p.character : '';
       const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
-      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: session.isStaff ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1 };
+      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
@@ -2972,7 +3009,7 @@
         `<div class="char-sec">MIXCIN 團服款 <span>Lv.7 以上的資深團員限定</span></div>` + list.filter(x => x[0].startsWith('m')).map(cell).join('');
       const unlocked = CHAR_ALL.filter(x => x[2] <= charState.realLv).length;
       const nextLv = CHAR_ALL.map(x => x[2]).filter(n => n > charState.realLv).sort((a, b) => a - b)[0];
-      document.getElementById('charUnlockInfo').innerHTML = `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
+      document.getElementById('charUnlockInfo').innerHTML = charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>24 款造型都可以自由選` : `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
         (nextLv ? `・升到 Lv.${nextLv} 再解鎖 ${CHAR_ALL.filter(x => x[2] === nextLv).length} 款` : '・全部解鎖了！') +
         (session.isStaff ? '（員工可直接幫團員設定任何造型）' : '');
       document.getElementById('charPreview').src = charCard(charState.pick);
@@ -3034,6 +3071,7 @@
           document.getElementById('adminMemberSelect').innerHTML = `<option value="">— 選擇要檢視 / 校正的團員（共 ${globalAllMembers.length} 位）—</option>` + opts;
           document.getElementById('ptStudent').innerHTML = '<option value="">選擇團員…</option>' + opts;
           document.getElementById('dmReqStudent').innerHTML = '<option value="">選擇團員…</option>' + opts;
+          const us = document.getElementById('unlockStudent'); if (us) us.innerHTML = '<option value="">選擇團員…</option>' + opts;
         })
         .catch(err => toast(errMsg(err), true));
     }
