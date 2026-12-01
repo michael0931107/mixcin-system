@@ -1035,15 +1035,19 @@ function readSessions(form) {
  *  活動紀錄
  * ================================================================ */
 function viewEvents() {
-  setHead('演出、比賽、工作坊…佔用教室時會自動擋掉場租', `<button class="btn btn-red" data-act="editEvent" data-id="">＋ 新增活動</button>`);
+  setHead('演出、比賽、工作坊…佔用教室時會自動擋掉場租；競演團的活動也會一起列出（共用「MIXCIN 活動」日曆）', `<button class="btn btn-red" data-act="editEvent" data-id="">＋ 新增活動</button>`);
   DATA.events(addDays(S.today, -30), addDays(S.today, 180)).then(res => {
     CACHE.events = res.items;
     const up = res.items.filter(e => String(e.end).slice(0, 10) >= S.today), past = res.items.filter(e => String(e.end).slice(0, 10) < S.today).reverse();
+    const comp = e => e.source === '競演團';
+    const when = e => e.allDay
+      ? `${prettyDate(e.start)}${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? ' – ' + prettyDate(e.end) : ''}（全天）`
+      : `${prettyDate(e.start)} ${esc(String(e.start).slice(11, 16))} – ${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? prettyDate(e.end) + ' ' : ''}${esc(String(e.end).slice(11, 16))}`;
     const card = e => `<div class="item"><div class="item-head"><div>
-        <div class="row" style="gap:6px">${e.type ? `<span class="chip chip-ink">${esc(e.type)}</span>` : ''}<span class="chip chip-red">${esc(e.place)}</span></div>
+        <div class="row" style="gap:6px">${comp(e) ? '<span class="chip chip-yellow">🏆 競演團</span>' : ''}${e.type ? `<span class="chip chip-ink">${esc(e.type)}</span>` : ''}${e.place ? `<span class="chip chip-red">${esc(e.place)}</span>` : ''}</div>
         <h4 style="margin-top:8px">${esc(e.name)}</h4>
-        <div class="meta">🕒 ${prettyDate(e.start)} ${esc(String(e.start).slice(11, 16))} – ${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? prettyDate(e.end) + ' ' : ''}${esc(String(e.end).slice(11, 16))}${e.owner ? `　👤 ${esc(e.owner)}` : ''}${e.notes ? `<br>💬 ${esc(e.notes)}` : ''}</div></div>
-        <button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button></div></div>`;
+        <div class="meta">🕒 ${when(e)}${e.owner ? `　${comp(e) ? '👥' : '👤'} ${esc(e.owner)}` : ''}${e.notes ? `<br>💬 ${esc(e.notes)}` : ''}</div></div>
+        ${comp(e) ? `<a class="btn btn-ghost btn-sm" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">到競演團修改 ↗</a>` : `<button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button>`}</div></div>`;
     $('#view').innerHTML = `<div class="card-title" style="margin-bottom:10px">即將舉行</div>${up.length ? up.map(card).join('') : '<div class="card empty">沒有即將舉行的活動</div>'}
       ${past.length ? `<div class="card-title" style="margin:24px 0 10px;color:var(--muted)">近 30 天已結束</div>${past.map(card).join('')}` : ''}`;
   });
