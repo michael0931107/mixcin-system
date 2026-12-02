@@ -900,7 +900,7 @@ function editShift(id, date) {
  *  場地租借
  * ================================================================ */
 function viewBookings() {
-  setHead('對帳、核准、取消；核准後會自動更新日曆並寄確認信', `<a class="btn btn-ghost btn-sm" href="${esc(S.links.rent || '#')}" target="_blank" rel="noopener">開啟預約前台 ↗</a>`);
+  setHead('對帳、核准、取消；核准後會自動更新日曆並寄確認信', `<a class="btn btn-ghost btn-sm" href="${esc(S.links.rent || '#')}" target="_blank" rel="noopener">開啟預約前台 ↗</a> <button class="btn btn-red" data-act="newBooking">＋ 後台登記場租</button>`);
   $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
       <div class="seg">${[['todo', '待處理'], ['confirmed', '已確認'], ['cancelled', '已取消'], ['all', '全部']].map(([k, n]) => `<button data-act="bkFilter" data-id="${k}" class="${S.bookingFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <span class="spacer"></span><input class="input" style="width:230px;height:36px" id="bkQ" placeholder="搜尋姓名 / 電話 / 單號" value="${esc(S.bookingQuery)}">
@@ -938,6 +938,48 @@ function renderBookings() {
         ${S.isManager ? `<button class="btn btn-danger btn-sm" data-act="delBk" data-id="${esc(b.id)}">永久刪除</button>` : ''}
       </div>
     </div>`).join('') : '<div class="card empty">沒有符合的訂單</div>';
+}
+
+const BK_RATES = { '雙星館': { '大教室': 1200, '小教室': 800, '全開': 1800 }, '忠孝館': { '大教室': 800, '小教室': 700 }, '西門館': { '大教室': 800, '小教室': 700 } };
+function newBooking() {
+  const roomOpts = v => Object.keys(BK_RATES[v] || {}).map(r => `<option>${r}</option>`).join('');
+  openModal('後台登記場租', `
+    <div class="grid g2">
+      <div class="field"><label>預約人姓名 / 團體</label><input class="input" name="name" required></div>
+      <div class="field"><label>電話</label><input class="input" name="phone"></div>
+      <div class="field"><label>場館</label><select class="input" name="venue" id="bkVenue">${venueOpts(S.venues[0])}</select></div>
+      <div class="field"><label>教室</label><select class="input" name="roomType" id="bkRoom">${roomOpts(S.venues[0])}</select></div>
+      <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${esc(S.today)}" required></div>
+      <div class="field"><label>每週重複（共幾次）</label><input class="input" type="number" name="weeks" min="1" max="52" value="1"></div>
+      <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts('19:00')}</select></div>
+      <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts('21:00')}</select></div>
+      <div class="field"><label>付款狀態</label><select class="input" name="pay"><option>待付款</option><option>已付款</option><option>後結清</option></select></div>
+      <div class="field"><label>每小時費率（空白＝定價 <span id="bkRate"></span>）</label><input class="input" type="number" name="rate" min="0" placeholder="依定價"></div>
+      <div class="field"><label>Email（選填）</label><input class="input" type="email" name="email"></div>
+      <div class="field"><label>統一編號（要發票才填）</label><input class="input" name="invTaxId"></div>
+    </div>
+    <div class="field"><label>備註</label><input class="input" name="notes" placeholder="例如：公演排練、月結"></div>
+    <div class="row" style="gap:18px;flex-wrap:wrap">
+      <label class="row" style="gap:6px"><input type="checkbox" name="invoice"> 開發票（金額加 5%）</label>
+      <label class="row" style="gap:6px"><input type="checkbox" name="mail" checked> 有 Email 就寄通知信</label></div>
+    <p class="muted" style="margin-top:10px">日曆標題會標記「場租」，例如：【場租・已確認】西門館-大教室 / 姓名。會先檢查撞期。</p>`,
+    {
+      submit: '登記並寫入日曆',
+      onSubmit: f => {
+        f.invTitle = f.name;
+        const send = force => api('adminCreateBooking', Object.assign({}, f, { force: !!force })).then(r => {
+          if (r.conflicts && r.conflicts.length && !r.count) {
+            return confirmBox('這些時段已經有東西', `<p>以下時段跟日曆上的行程重疊：</p><ul style="margin:8px 0 0 18px">${r.conflicts.slice(0, 15).map(c => `<li>${esc(c)}</li>`).join('')}</ul>${r.conflicts.length > 15 ? `<p class="muted">…還有 ${r.conflicts.length - 15} 個</p>` : ''}<p style="margin-top:10px">確定還是要登記嗎？</p>`, '仍要登記')
+              .then(ok => { if (!ok) throw new Error('cancel'); return send(true); });
+          }
+          afterWrite('bookings', 'rooms'); toast(r.message || '已登記', 'ok'); viewBookings();
+        });
+        return send(false);
+      }
+    });
+  const v = $('#bkVenue'), rm = $('#bkRoom'), rate = () => { $('#bkRate').textContent = 'NT$' + ((BK_RATES[v.value] || {})[rm.value] || 0) + '/hr'; };
+  v.addEventListener('change', () => { rm.innerHTML = roomOpts(v.value); rate(); });
+  rm.addEventListener('change', rate); rate();
 }
 
 /* ================================================================
@@ -1577,6 +1619,7 @@ document.addEventListener('click', e => {
     newShiftOn: () => editShift('', id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
+    newBooking: () => newBooking(),
     bkFilter: () => { S.bookingFilter = id; document.querySelectorAll('[data-act=bkFilter]').forEach(b => b.classList.toggle('on', b === el)); renderBookings(); },
     approve: () => {
       const mode = el.getAttribute('data-mode');
