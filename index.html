@@ -753,6 +753,36 @@
       .gate-mixy { width: 134px; right: 2%; }
     }
   </style>
+
+  <style id="mx-mobile-fix">
+    /* ===== 手機版：月曆、分頁滑動提示、點頭像換造型 ===== */
+    .tabs-hint { position: absolute; display: none; align-items: center; justify-content: flex-end; gap: 2px; width: 74px; padding: 0 6px 6px 0; border: 0; z-index: 3;
+      background: linear-gradient(90deg, rgba(175,0,26,0), var(--mx-red, #AF001A) 62%); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; }
+    .tabs-hint.show { display: flex; }
+    .tabs-hint b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--mx-yellow, #FFD23F); color: var(--mx-ink, #1B1416);
+      border: 2px solid var(--mx-ink, #1B1416); font-size: 18px; line-height: 1; animation: tabsNudge 1.2s ease-in-out infinite; }
+    @keyframes tabsNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+    @media (min-width: 768px) { .tabs-hint { display: none !important; } }
+    #profileAvatar.can-change { cursor: pointer; position: relative; }
+    #profileAvatar.can-change::after { content: '換造型'; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); background: var(--mx-yellow, #FFD23F);
+      color: var(--mx-ink, #1B1416); border: 2px solid var(--mx-ink, #1B1416); border-radius: 999px; font-size: 11px; font-weight: 900; padding: 0 8px; white-space: nowrap; line-height: 1.5; }
+    #charPanel.flash { animation: charFlash 1.4s ease-out 1; }
+    @keyframes charFlash { 0%, 40% { box-shadow: 0 0 0 4px var(--mx-yellow, #FFD23F); } 100% { box-shadow: none; } }
+    .hero-char { z-index: 6; }
+    @media (max-width: 767.98px) {
+      .fc .fc-toolbar.fc-header-toolbar { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+      .fc .fc-toolbar-title { font-size: 17px; white-space: nowrap; }
+      .fc .fc-button { padding: 4px 10px; font-size: 13px; }
+      .fc .fc-col-header-cell-cushion { font-size: 11px; padding: 4px 0; }
+      .fc .fc-daygrid-day-number { font-size: 12px; padding: 3px 4px; }
+      .fc .fc-daygrid-day-frame { min-height: 58px; }
+      .fc .fc-daygrid-event { margin: 1px 1px 0 !important; padding: 0 2px; font-size: 10px; line-height: 1.35; }
+      .fc .fc-daygrid-event .fc-event-main, .fc .fc-daygrid-event .fc-event-title, .fc .fc-daygrid-event .fc-event-time {
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; writing-mode: horizontal-tb; }
+      .fc .fc-daygrid-event .fc-event-time { display: none; }
+      .fc .fc-daygrid-more-link { font-size: 10px; font-weight: 900; }
+    }
+  </style>
 </head>
 <body>
 
@@ -2754,6 +2784,9 @@
       calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
         initialView: window.innerWidth < 768 ? 'listMonth' : 'dayGridMonth',
         locale: 'zh-tw',
+        dayCellContent: arg => arg.dayNumberText.replace('日', ''),
+        dayMaxEvents: window.innerWidth < 768 ? 2 : false,
+        moreLinkText: n => '+' + n,
         navLinks: true,
         customButtons: {
           toggleNight: {
@@ -5072,5 +5105,49 @@
         .finally(() => setBusy(btn, false));
     });
   </script>
+
+<script>
+  /* ===== 手機版：分頁列「往右滑」提示 ===== */
+  (function () {
+    const ul = document.getElementById('mainTab'); if (!ul) return;
+    const box = ul.parentElement; if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+    const hint = document.createElement('button');
+    hint.type = 'button'; hint.className = 'tabs-hint'; hint.setAttribute('aria-label', '往右滑看更多分頁');
+    hint.innerHTML = '<b>›</b>';
+    box.appendChild(hint);
+    const place = () => {
+      hint.style.top = ul.offsetTop + 'px'; hint.style.height = ul.offsetHeight + 'px';
+      hint.style.right = Math.max(0, box.clientWidth - ul.offsetLeft - ul.clientWidth) + 'px';
+      hint.classList.toggle('show', ul.scrollWidth - ul.clientWidth - ul.scrollLeft > 6);
+    };
+    hint.addEventListener('click', () => ul.scrollBy({ left: ul.clientWidth * 0.7, behavior: 'smooth' }));
+    ul.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    window.addEventListener('load', place);
+    setTimeout(place, 400); setTimeout(place, 1500);
+  })();
+
+  /* ===== 我的檔案：點頭像換造型；大廳「換造型」按鈕一定有反應 ===== */
+  (function () {
+    const av = document.getElementById('profileAvatar'), panel = document.getElementById('charPanel');
+    if (!av || !panel) return;
+    const sync = () => av.classList.toggle('can-change', !panel.classList.contains('d-none'));
+    new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    sync();
+    const jump = () => {
+      if (typeof goTab === 'function') goTab('tab-member');
+      setTimeout(() => {
+        if (panel.classList.contains('d-none')) {
+          if (typeof toast === 'function') toast('員工帳號沒有角色造型；請先在「我的檔案」上方選單選擇團員', true);
+          return;
+        }
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        panel.classList.remove('flash'); void panel.offsetWidth; panel.classList.add('flash');
+      }, 250);
+    };
+    window.openCharacterPicker = jump;
+    av.addEventListener('click', () => { if (av.classList.contains('can-change')) jump(); });
+  })();
+</script>
 </body>
 </html>
