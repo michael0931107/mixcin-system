@@ -167,6 +167,14 @@
     .crs-checklist { max-height: 300px; overflow-y: auto; border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 10px; }
     .crs-checklist label { display: block; padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: .88rem; }
     .crs-checklist label:last-child { border-bottom: 0; }
+    .ev-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 1000px) { .ev-cols { grid-template-columns: 1fr; } }
+    .ev-col-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 1.05rem; color: var(--red); }
+    .ev-month { font-weight: 900; font-size: .8rem; color: #8a7a75; letter-spacing: 1px; margin: 14px 2px 6px; }
+    .ev-col .item h4 { font-size: .98rem; }
+    .ev-past-toggle { width: 100%; margin-top: 14px; border: 1.5px dashed var(--line); background: transparent; border-radius: 12px; padding: 10px 14px; text-align: left; font-weight: 700; color: #8a7a75; cursor: pointer; }
+    .ev-past-toggle:hover { background: #fff; }
+    .ev-past { opacity: .75; }
     .member-add { display: grid; grid-template-columns: 2fr 1fr 140px auto; gap: 10px; margin-bottom: 14px; }
     @media (max-width: 860px) { .member-add { grid-template-columns: 1fr; } }
     .slot.rental { background: var(--red-soft); }
@@ -1188,11 +1196,11 @@ function readSessions(form) {
 /* ================================================================
  *  活動紀錄
  * ================================================================ */
+const EV_UI = { open: [] };   // 已結束的區塊預設收合
 function viewEvents() {
   setHead('演出、比賽、工作坊…佔用教室時會自動擋掉場租；競演團的活動也會一起列出（共用「MIXCIN 活動」日曆）', `<button class="btn btn-red" data-act="editEvent" data-id="">＋ 新增活動</button>`);
   DATA.events(addDays(S.today, -30), addDays(S.today, 180)).then(res => {
     CACHE.events = res.items;
-    const up = res.items.filter(e => String(e.end).slice(0, 10) >= S.today), past = res.items.filter(e => String(e.end).slice(0, 10) < S.today).reverse();
     const comp = e => e.source === '競演團';
     const when = e => e.allDay
       ? `${prettyDate(e.start)}${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? ' – ' + prettyDate(e.end) : ''}（全天）`
@@ -1202,8 +1210,27 @@ function viewEvents() {
         <h4 style="margin-top:8px">${esc(e.name)}</h4>
         <div class="meta">🕒 ${when(e)}${e.owner ? `　${comp(e) ? '👥' : '👤'} ${esc(e.owner)}` : ''}${e.notes ? `<br>💬 ${esc(e.notes)}` : ''}</div></div>
         ${comp(e) ? `<a class="btn btn-ghost btn-sm" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">到競演團修改 ↗</a>` : `<button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button>`}</div></div>`;
-    $('#view').innerHTML = `<div class="card-title" style="margin-bottom:10px">即將舉行</div>${up.length ? up.map(card).join('') : '<div class="card empty">沒有即將舉行的活動</div>'}
-      ${past.length ? `<div class="card-title" style="margin:24px 0 10px;color:var(--muted)">近 30 天已結束</div>${past.map(card).join('')}` : ''}`;
+    const byMonth = list => {
+      const out = []; let cur = '';
+      list.forEach(e => { const m = String(e.start).slice(0, 7); if (m !== cur) { cur = m; out.push(`<div class="ev-month">${+m.slice(0, 4) !== +S.today.slice(0, 4) ? m.slice(0, 4) + ' 年 ' : ''}${+m.slice(5, 7)} 月</div>`); } out.push(card(e)); });
+      return out.join('');
+    };
+    const column = (key, title, items, extra) => {
+      const upc = items.filter(e => String(e.end).slice(0, 10) >= S.today);
+      const old = items.filter(e => String(e.end).slice(0, 10) < S.today).reverse();
+      const open = EV_UI.open.includes(key);
+      return `<div class="ev-col">
+        <div class="ev-col-head"><b>${title}</b><span class="chip chip-gray">${upc.length} 筆即將舉行</span>${extra || ''}</div>
+        ${upc.length ? byMonth(upc) : '<div class="card empty" style="padding:22px">沒有即將舉行的活動</div>'}
+        ${old.length ? `<button class="ev-past-toggle" data-act="toggleEvPast" data-id="${key}">${open ? '▾' : '▸'} 已結束（近 30 天 ${old.length} 筆）</button>
+          ${open ? `<div class="ev-past">${byMonth(old)}</div>` : ''}` : ''}
+      </div>`;
+    };
+    const mine = res.items.filter(e => !comp(e)), theirs = res.items.filter(comp);
+    $('#view').innerHTML = `<div class="ev-cols">
+      ${column('mine', 'MIXCIN 活動', mine)}
+      ${column('comp', '🏆 競演團活動', theirs, `<a class="btn btn-ghost btn-sm" style="margin-left:auto;text-decoration:none" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">開啟競演團系統 ↗</a>`)}
+    </div>`;
   });
 }
 
@@ -1454,6 +1481,7 @@ document.addEventListener('click', e => {
     moveCoursesClear: () => renderCourses(),
     delCourse: () => confirmBox('刪除這堂常態課程？', '<p>教室日曆上這堂課的所有時段都會移除，時段會開放租借。</p>', '刪除').then(ok => ok && api('adminDeleteCourse', id).then(() => { afterWrite('courses', 'rooms'); closeModal(); toast('已刪除', 'ok'); viewCourses(); })),
     editEvent: () => editEvent(id),
+    toggleEvPast: () => { const i = EV_UI.open.indexOf(id); if (i >= 0) EV_UI.open.splice(i, 1); else EV_UI.open.push(id); viewEvents(); },
     delEvent: () => confirmBox('刪除這個活動？', '<p>日曆上的活動也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteEvent', id).then(() => { afterWrite('events', 'rooms'); closeModal(); toast('已刪除', 'ok'); viewEvents(); })),
     editAdmin: () => editAdmin(id),
     delAdmin: () => confirmBox('移除這位成員？', `<p><b>${esc(id)}</b> 將無法再登入後台。之後要恢復可以重新新增。</p>`, '移除').then(ok => ok && api('adminDeleteAdmin', id).then(() => { afterWrite('meta'); toast('已移除', 'ok'); loadAdmins(); }))
