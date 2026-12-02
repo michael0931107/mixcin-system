@@ -1201,15 +1201,15 @@ function viewEvents() {
   setHead('演出、比賽、工作坊…佔用教室時會自動擋掉場租；競演團的活動也會一起列出（共用「MIXCIN 活動」日曆）', `<button class="btn btn-red" data-act="editEvent" data-id="">＋ 新增活動</button>`);
   DATA.events(addDays(S.today, -30), addDays(S.today, 180)).then(res => {
     CACHE.events = res.items;
-    const comp = e => e.source === '競演團';
+    const comp = e => e.source === '競演團', gcal = e => e.source === '日曆';
     const when = e => e.allDay
       ? `${prettyDate(e.start)}${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? ' – ' + prettyDate(e.end) : ''}（全天）`
       : `${prettyDate(e.start)} ${esc(String(e.start).slice(11, 16))} – ${String(e.end).slice(0, 10) !== String(e.start).slice(0, 10) ? prettyDate(e.end) + ' ' : ''}${esc(String(e.end).slice(11, 16))}`;
     const card = e => `<div class="item"><div class="item-head"><div>
-        <div class="row" style="gap:6px">${comp(e) ? '<span class="chip chip-yellow">🏆 競演團</span>' : ''}${e.type ? `<span class="chip chip-ink">${esc(e.type)}</span>` : ''}${e.place ? `<span class="chip chip-red">${esc(e.place)}</span>` : ''}</div>
+        <div class="row" style="gap:6px">${comp(e) ? '<span class="chip chip-yellow">🏆 競演團</span>' : ''}${gcal(e) ? '<span class="chip chip-gray">📅 日曆手動新增</span>' : ''}${e.type ? `<span class="chip chip-ink">${esc(e.type)}</span>` : ''}${e.place ? `<span class="chip chip-red">${esc(e.place)}</span>` : ''}</div>
         <h4 style="margin-top:8px">${esc(e.name)}</h4>
         <div class="meta">🕒 ${when(e)}${e.owner ? `　${comp(e) ? '👥' : '👤'} ${esc(e.owner)}` : ''}${e.notes ? `<br>💬 ${esc(e.notes)}` : ''}</div></div>
-        ${comp(e) ? `<a class="btn btn-ghost btn-sm" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">到競演團修改 ↗</a>` : `<button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button>`}</div></div>`;
+        ${comp(e) ? `<a class="btn btn-ghost btn-sm" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">到競演團修改 ↗</a>` : gcal(e) ? `<a class="btn btn-ghost btn-sm" href="https://calendar.google.com/calendar/r/day/${esc(String(e.start).slice(0, 10).replace(/-/g, '/'))}" target="_blank" rel="noopener">到日曆修改 ↗</a>` : `<button class="btn btn-ghost btn-sm" data-act="editEvent" data-id="${esc(e.id)}">編輯</button>`}</div></div>`;
     const byMonth = list => {
       const out = []; let cur = '';
       list.forEach(e => { const m = String(e.start).slice(0, 7); if (m !== cur) { cur = m; out.push(`<div class="ev-month">${+m.slice(0, 4) !== +S.today.slice(0, 4) ? m.slice(0, 4) + ' 年 ' : ''}${+m.slice(5, 7)} 月</div>`); } out.push(card(e)); });
