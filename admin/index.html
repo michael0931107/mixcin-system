@@ -399,7 +399,8 @@ const ICON = {
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  students: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
@@ -410,6 +411,7 @@ const VIEWS = [
   { id: 'shifts', name: '員工排班', icon: 'shifts' },
   { id: 'bookings', name: '場地租借', icon: 'bookings' },
   { id: 'courses', name: '常態課程', icon: 'courses' },
+  { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
 ];
@@ -631,7 +633,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -956,13 +958,15 @@ function renderCourses() {
       ${S.isManager ? `<td style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
       <td><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div></td>
       <td>${esc(c.venue)}・${esc(c.roomType)}</td>
-      <td>${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>` : `<b class="round">${esc(c.days)}</b>`}</td>
+      <td>${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : `<b class="round">${esc(c.days)}</b>`}</td>
       <td class="num">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
       <td class="muted">${esc(c.fromDate)}<br>至 ${c.toDate ? esc(c.toDate) : '（未設定）'}${courseExpiry(c) === 'over' ? '<br><span class="chip chip-red">已到期</span>' : courseExpiry(c) === 'soon' ? '<br><span class="chip chip-yellow">即將到期</span>' : ''}</td>
-      <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}</td>
+      <td>${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}${termHoldChip(c)}</td>
       <td style="text-align:right;white-space:nowrap">${c.folderUrl
         ? `<a class="btn btn-ghost btn-sm" style="text-decoration:none" href="${esc(c.folderUrl)}" target="_blank" rel="noopener" title="開啟雲端資料夾">📁 影片</a><button class="btn btn-ghost btn-sm" data-act="copyFolder" data-id="${esc(c.id)}" title="複製連結給家長">複製連結</button>`
         : (c.type === '期課' && S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="mkFolder" data-id="${esc(c.id)}">＋ 雲端資料夾</button>` : '')}
+        ${S.isManager && c.type === '期課' && c.holdState !== '已接續' ? `<button class="btn btn-ghost btn-sm" data-act="continueCourse" data-id="${esc(c.id)}" title="用同樣設定建立下一期">接續下一期</button>` : ''}
+        ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
         ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
@@ -997,6 +1001,31 @@ function renderCourses() {
     if (box) { box.hidden = !n; $('#crsPicked').textContent = `已勾選 ${n} 堂，移到`; }
   };
   $$('.crs-pick').forEach(x => x.addEventListener('change', updatePicked));
+}
+
+function termHoldChip(c) {
+  if (c.type !== '期課') return '';
+  if (c.holdState === '已接續') return '<br><span class="chip chip-gray" style="margin-top:4px">已接續下一期</span>';
+  if (c.holdUntil) return `<br><span class="chip chip-ink" style="margin-top:4px" title="最後一堂之後每週同時段先卡著，避免被場租借走">🔒 卡位至 ${esc(c.holdUntil)}</span>`;
+  if (c.holdState === '否') return '<br><span class="chip chip-gray" style="margin-top:4px">不續開</span>';
+  return '';
+}
+
+function continueCourse(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const ss = c.sessions || [], n = ss.length || 6;
+  const last = ss[ss.length - 1] || { date: S.today, start: c.start, end: c.end };
+  // 下一期：從上一期最後一堂的下一週開始，每週同時段，堂數一樣
+  const next = Array.from({ length: n }, (_, i) => ({ date: addDays(last.date, 7 * (i + 1)), start: last.start, end: last.end }));
+  editCourse('', Object.assign({}, c, { id: '', sessions: next, folderUrl: '', status: '進行中', continueFrom: c.id, hold: true }));
+}
+
+function endCourse(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const last = (c.sessions || []).slice(-1)[0] || {};
+  confirmBox('這門期課不再續開？', `<p><b>${esc(c.name)}</b>（${esc(c.venue)}・${esc(c.roomType)}）</p>
+    <p>本期的課照常上到 <b>${esc(last.date || c.toDate)}</b>，之後每週卡住的時段（卡位至 ${esc(c.holdUntil)}）會<b>全部釋放</b>，開放場租。</p>`, '課程結束，釋放時段')
+    .then(ok => ok && api('adminEndCourse', id).then(() => { afterWrite('courses', 'rooms'); toast('已釋放後面的卡位時段', 'ok'); viewCourses(); }));
 }
 
 function renderCourseExpiry() {
@@ -1082,10 +1111,11 @@ function renameCourseCat(oldName) {
   });
 }
 
-function editCourse(id) {
-  const c = (CACHE.courses || []).find(x => x.id === id) || { type: '每週', venue: S.venues[0], roomType: '大教室', days: '', start: '19:00', end: '20:30', status: '進行中', fromDate: S.today };
+function editCourse(id, tpl) {
+  const c = tpl || (CACHE.courses || []).find(x => x.id === id) || { type: '每週', venue: S.venues[0], roomType: '大教室', days: '', start: '19:00', end: '20:30', status: '進行中', fromDate: S.today };
   const isTerm = c.type === '期課';
-  openModal(id ? '編輯常態課程' : '新增常態課程', `
+  openModal(tpl && tpl.continueFrom ? '接續下一期' : id ? '編輯常態課程' : '新增常態課程', `
+    ${tpl && tpl.continueFrom ? `<div class="card" style="background:var(--soft,#f6f6f6);padding:10px 12px;margin-bottom:12px">已幫你排好下一期 ${(tpl.sessions || []).length} 堂（接在上一期最後一堂之後）。儲存後上一期的卡位會釋放，改由這一期往後卡位。</div>` : ''}
     <div class="field"><label>課程類型</label><div class="seg">
       <label><input type="radio" name="ctype" value="每週" ${isTerm ? '' : 'checked'}><span>每週固定</span></label>
       <label><input type="radio" name="ctype" value="期課" ${isTerm ? 'checked' : ''}><span>期課（指定日期）</span></label>
@@ -1118,6 +1148,16 @@ function editCourse(id) {
           <button type="button" class="btn btn-ghost btn-sm" id="sessGen">產生</button>
         </div>
       </div>
+      <label class="row" style="gap:8px;margin:4px 0 14px;align-items:flex-start"><input type="checkbox" name="hold" ${c.hold === false ? '' : 'checked'} style="margin-top:3px">
+        <span><b>下一期自動卡位</b><br><span class="muted">最後一堂之後，每週同時段先卡著教室（預設 1 年），避免被場租借走。不續開時按「課程結束」就會釋放。</span></span></label>
+      <div class="card" style="padding:12px 14px;margin-bottom:12px">
+        <label class="row" style="gap:8px"><input type="checkbox" name="isPublic" ${c.isPublic ? 'checked' : ''}><b>公開到客戶課表</b><span class="muted">（rent.mixcin.group/courses）</span></label>
+        <div class="field" style="margin-top:10px"><label>課程介紹（家長會看到）</label><textarea class="input" name="intro" rows="4" maxlength="2000" placeholder="例如：六堂課完成一支 MV 作品，最後一堂拍攝，影片會放在雲端給家長觀看。">${esc(c.intro || '')}</textarea></div>
+        <div class="grid g2">
+          <div class="field"><label>適合對象</label><input class="input" name="audience" maxlength="100" value="${esc(c.audience || '')}" placeholder="例如：6–12 歲、零基礎可"></div>
+          <div class="field"><label>費用說明</label><input class="input" name="price" maxlength="200" value="${esc(c.price || '')}" placeholder="例如：NT$4,800／期（6 堂）"></div>
+        </div>
+      </div>
     </div>
     <div class="grid g2">
       <div class="field"><label>狀態</label><select class="input" name="status">${['進行中', '暫停', '已結束'].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
@@ -1134,8 +1174,10 @@ function editCourse(id) {
           const bad = sessions.findIndex(x => !x.date || x.end <= x.start);
           if (!sessions.length) { toast('請至少新增一堂課', 'err'); return Promise.reject(); }
           if (bad >= 0) { toast(`第 ${bad + 1} 堂的日期或時間不正確`, 'err'); return Promise.reject(); }
-          return api('adminSaveCourse', Object.assign(base, { type: '期課', sessions }))
-            .then(() => { afterWrite('courses', 'rooms'); toast(`期課 ${sessions.length} 堂已同步到教室日曆`, 'ok'); viewCourses(); });
+          const extra = { type: '期課', sessions, hold: !!form.querySelector('[name=hold]').checked, isPublic: !!form.querySelector('[name=isPublic]').checked,
+            intro: f.intro || '', audience: f.audience || '', price: f.price || '', continueFrom: (tpl && tpl.continueFrom) || '' };
+          return api('adminSaveCourse', Object.assign(base, extra))
+            .then(() => { afterWrite('courses', 'rooms'); toast(`期課 ${sessions.length} 堂已同步到教室日曆${extra.hold ? '，後面時段已卡位' : ''}`, 'ok'); viewCourses(); });
         }
         const days = [...form.querySelectorAll('input[name=wd]:checked')].map(x => x.value).join('');
         return api('adminSaveCourse', Object.assign(base, { type: '每週', days, start: f.start, end: f.end, fromDate: f.fromDate, toDate: f.toDate }))
@@ -1162,6 +1204,7 @@ function editCourse(id) {
 
   if (isTerm && (c.sessions || []).length) setRows(c.sessions);
   else setRows(weekly(S.today, 6, { start: c.start || '19:00', end: c.end || '20:30' }));
+  if (tpl && tpl.continueFrom) { const g = form.querySelector('#genFrom'); if (g && c.sessions[0]) g.value = c.sessions[0].date; }
 
   form.querySelectorAll('input[name=ctype]').forEach(r => r.addEventListener('change', () => {
     const term = form.querySelector('input[name=ctype]:checked').value === '期課';
@@ -1231,6 +1274,72 @@ function viewEvents() {
       ${column('mine', 'MIXCIN 活動', mine)}
       ${column('comp', '🏆 競演團活動', theirs, `<a class="btn btn-ghost btn-sm" style="margin-left:auto;text-decoration:none" href="${esc((S.links || {}).competition || '#')}" target="_blank" rel="noopener">開啟競演團系統 ↗</a>`)}
     </div>`;
+  });
+}
+
+/* ================================================================
+ *  學員資料（家長在 rent.mixcin.group/courses 用 Google 登入填寫）
+ * ================================================================ */
+const STU_UI = { q: '' };
+const COURSES_FRONT = 'https://rent.mixcin.group/courses';
+function viewStudents() {
+  setHead('家長在客戶課表頁用 Google 登入後自己填學員資料；櫃台推薦課程後，在這裡幫學員「排課」，家長登入就看得到課表與影片資料夾',
+    `<a class="btn btn-ghost" style="text-decoration:none" href="${COURSES_FRONT}" target="_blank" rel="noopener">開啟客戶課表 ↗</a>`);
+  $('#view').innerHTML = '<div class="card empty">讀取中…</div>';
+  Promise.all([api('adminListStudents'), DATA.courses()]).then(([r, c]) => { CACHE.students = r.items; CACHE.courses = c.items; renderStudents(); });
+}
+
+function ageOf(b) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return '';
+  const [y, m, d] = b.split('-').map(Number), [ty, tm, td] = S.today.split('-').map(Number);
+  return (ty - y - ((tm < m || (tm === m && td < d)) ? 1 : 0)) + ' 歲';
+}
+
+function renderStudents() {
+  const all = CACHE.students || [], cs = CACHE.courses || [];
+  const cname = id => (cs.find(c => c.id === id) || {}).name || '（課程已刪除）';
+  const q = STU_UI.q.trim().toLowerCase();
+  const hit = st => !q || [st.name, st.parentName, st.parentPhone, st.email, st.school].concat(st.courses.map(cname)).join(' ').toLowerCase().includes(q);
+  const fams = {};
+  all.filter(hit).forEach(st => { (fams[st.email] = fams[st.email] || []).push(st); });
+  const keys = Object.keys(fams).sort((a, b) => String(fams[b][0].updated).localeCompare(String(fams[a][0].updated)));
+  const stRow = st => `<div class="row" style="gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap;align-items:flex-start">
+      <div style="min-width:150px"><b>${esc(st.name)}</b> <span class="muted">${esc([st.gender, ageOf(st.birthday)].filter(Boolean).join('・'))}</span>
+        ${st.birthday ? `<div class="muted">🎂 ${esc(st.birthday)}</div>` : ''}${st.school ? `<div class="muted">🏫 ${esc(st.school)}</div>` : ''}</div>
+      <div style="flex:1;min-width:180px">${st.experience ? `<div class="muted">💃 ${esc(st.experience)}</div>` : ''}${st.notes ? `<div class="muted">💬 ${esc(st.notes)}</div>` : ''}
+        <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${st.courses.length ? st.courses.map(id => `<span class="chip chip-yellow">${esc(cname(id))}</span>`).join('') : '<span class="chip chip-gray">尚未排課</span>'}</div></div>
+      <button class="btn btn-red btn-sm" data-act="enrollStudent" data-id="${esc(st.id)}">排課</button>
+    </div>`;
+  $('#view').innerHTML = `
+    <div class="row" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <input class="input" id="stuQ" placeholder="搜尋學員、家長、電話、課程…" value="${esc(STU_UI.q)}" style="max-width:320px">
+      <span class="muted">${keys.length} 個家庭・${all.filter(hit).length} 位學員</span>
+    </div>
+    ${keys.length ? keys.map(k => { const f = fams[k], p = f[0]; return `<div class="card" style="margin-bottom:12px">
+      <div class="row" style="gap:10px;flex-wrap:wrap"><b>👪 ${esc(p.parentName || '（未填家長姓名）')}</b>
+        ${p.parentPhone ? `<a href="tel:${esc(p.parentPhone)}">${esc(p.parentPhone)}</a>` : ''}<span class="muted">${esc(k)}</span>
+        <span class="spacer"></span><span class="muted">更新 ${esc(String(p.updated).slice(0, 16))}</span></div>
+      ${f.map(stRow).join('')}</div>`; }).join('')
+      : `<div class="card empty">${all.length ? '找不到符合的學員' : `還沒有家長填寫學員資料。<br>把 <a href="${COURSES_FRONT}" target="_blank" rel="noopener">${COURSES_FRONT}</a> 傳給家長，用 Google 登入就能填。`}</div>`}`;
+  const qi = $('#stuQ');
+  qi.addEventListener('input', () => { STU_UI.q = qi.value; const pos = qi.selectionStart; renderStudents(); const n = $('#stuQ'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+
+function enrollStudent(id) {
+  const st = (CACHE.students || []).find(x => x.id === id); if (!st) return;
+  const cs = (CACHE.courses || []).slice().sort((a, b) => (a.type === '期課' ? 0 : 1) - (b.type === '期課' ? 0 : 1) || String(b.fromDate).localeCompare(String(a.fromDate)));
+  const live = c => c.status === '進行中' && (c.type !== '期課' || ((c.sessions || []).slice(-1)[0] || {}).date >= S.today);
+  const item = c => `<label><input type="checkbox" name="pick" value="${esc(c.id)}" ${st.courses.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}<span class="muted">　${esc(c.venue)}・${esc(c.roomType)}　${c.type === '期課' ? `期課 ${esc(c.fromDate)}～${esc(c.toDate)}` : '每週' + esc(c.days) + ' ' + esc(c.start)}</span></label>`;
+  const now = cs.filter(c => live(c) || st.courses.includes(c.id)), old = cs.filter(c => !now.includes(c));
+  openModal(`幫 ${st.name} 排課`, `
+    <p class="muted" style="margin-top:0">家長：${esc(st.parentName)} ${esc(st.parentPhone)}。勾選後，家長登入客戶課表就會看到這些課的上課日期${cs.some(c => c.folderUrl) ? '與影片資料夾' : ''}。</p>
+    <div class="crs-checklist">${now.map(item).join('') || '<div class="muted">目前沒有進行中的課程</div>'}</div>
+    ${old.length ? `<details style="margin-top:10px"><summary class="muted">已結束的課程（${old.length}）</summary><div class="crs-checklist">${old.map(item).join('')}</div></details>` : ''}`, {
+    submit: '儲存',
+    onSubmit: (f, form) => {
+      const ids = [...form.querySelectorAll('input[name=pick]:checked')].map(x => x.value);
+      return api('adminSetEnrollment', id, ids).then(() => { st.courses = ids; toast(`已更新 ${st.name} 的課程`, 'ok'); renderStudents(); });
+    }
   });
 }
 
@@ -1466,6 +1575,9 @@ document.addEventListener('click', e => {
     delBk: () => confirmBox('⚠️ 永久刪除？', `<p>單號 <b>${esc(id)}</b> 會從試算表移除，日曆事件也會刪除，無法復原。<br>一般情況建議用「取消」。</p>`, '永久刪除')
       .then(ok => ok && api('adminDeleteBooking', id).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); })),
     editCourse: () => editCourse(id),
+    continueCourse: () => continueCourse(id),
+    endCourse: () => endCourse(id),
+    enrollStudent: () => enrollStudent(id),
     newCourseCat: () => newCourseCat(),
     extendCourse: () => extendCourse(id),
     mkFolder: () => makeCourseFolder(id, el),
