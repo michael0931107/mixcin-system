@@ -229,6 +229,24 @@
     .shift .t { font-family: var(--num); font-size: .74rem; color: var(--muted); }
     .day .add { margin-top: auto; border: 1.5px dashed var(--line); border-radius: 10px; height: 30px; color: var(--muted); font-size: .8rem; }
     .day .add:hover { border-color: var(--red); color: var(--red); }
+    .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .month .mh { text-align: center; font-size: .78rem; font-weight: 900; color: var(--muted); padding: 2px 0; }
+    .mday { background: #fff; border: 1px solid var(--line); border-radius: 12px; min-height: 96px; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+    .mday.out { background: transparent; border-style: dashed; opacity: .45; }
+    .mday.today { border: 2px solid var(--red); }
+    .mday .d { display: flex; justify-content: space-between; align-items: center; font-family: var(--num); font-weight: 900; font-size: .95rem; }
+    .mday.today .d { color: var(--red); }
+    .mday .d button { color: var(--muted); font-size: .9rem; padding: 0 4px; }
+    .mday .d button:hover { color: var(--red); }
+    .ms { background: var(--yellow-soft); border-left: 3px solid var(--yellow); border-radius: 6px; padding: 2px 5px; font-size: .72rem; line-height: 1.35; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ms:hover { background: var(--yellow); }
+    .ms b { font-weight: 900; } .ms .v { color: var(--red); font-weight: 700; }
+    .hours { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .hours th, .hours td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    .hours th:first-child, .hours td:first-child { text-align: left; }
+    .hours th { font-size: .76rem; color: var(--muted); font-weight: 900; }
+    .hours td.h { font-family: var(--num); font-weight: 900; font-size: 1rem; color: var(--red); }
+    .hours tfoot td { font-weight: 900; border-bottom: 0; }
 
     .banner { background: var(--yellow-soft); border: 1.5px solid var(--yellow); border-radius: 14px; padding: 12px 16px; font-size: .86rem; line-height: 1.65; margin-bottom: 16px; }
     .banner b { color: var(--red-dark); }
@@ -271,6 +289,7 @@
       .g2, .g3, .g4, .rooms { grid-template-columns: 1fr; }
       .stats { grid-template-columns: repeat(2, 1fr); }
       .week { grid-template-columns: 1fr; }
+      .month { gap: 3px; } .mday { min-height: 64px; padding: 4px; } .ms { font-size: .62rem; padding: 1px 3px; } .ms .v, .ms .tm { display: none; }
       .day { min-height: auto; }
       .topbar h2 { font-size: 1.4rem; }
     }
@@ -334,6 +353,8 @@ const CONFIG = {
   firebase: { apiKey: 'AIzaSyCpsZG8X_Q7cnr5sXZuVIAwaV8Q2yeiGOA', authDomain: 'mixcin-rep.firebaseapp.com', projectId: 'mixcin-rep' },
   gsiClientId: '53536119728-1b1r6dqhth33901hdojo6k3rlnfq64op.apps.googleusercontent.com'
 };
+const ROOM_ORDER = ['SHUANGXING_BIG', 'XIMEN_BIG', 'ZHONGXIAO_BIG', 'SHUANGXING_SMALL', 'XIMEN_SMALL', 'ZHONGXIAO_SMALL'];   // 三欄：左雙星、中西門、右忠孝；上大下小
+function sortRooms(list) { const ix = r => { const k = r.key || Object.keys(ROOM_NAMES).find(x => ROOM_NAMES[x] === r.label); const i = ROOM_ORDER.indexOf(k); return i < 0 ? 99 : i; }; return (list || []).slice().sort((a, b) => ix(a) - ix(b)); }
 const ROOM_NAMES = { SHUANGXING_BIG: '雙星館・大教室', SHUANGXING_SMALL: '雙星館・小教室', ZHONGXIAO_BIG: '忠孝館・大教室', ZHONGXIAO_SMALL: '忠孝館・小教室', XIMEN_BIG: '西門館・大教室', XIMEN_SMALL: '西門館・小教室' };
 
 const store = {
@@ -683,7 +704,7 @@ function viewDashboard() {
             <span><i style="border:1.5px dashed var(--red-line)"></i>待核款</span>
             <span><i style="background:var(--ink)"></i>活動</span></span></div>
           <div class="rooms">
-            ${d.rooms.map(r => `<div class="room"><h4>${esc(r.label)}</h4>
+            ${sortRooms(d.rooms).map(r => `<div class="room"><h4>${esc(r.label)}</h4>
               ${r.events.length ? r.events.map(e => `<div class="slot ${e.kind}" title="${esc(kinds[e.kind])}"><span class="t">${esc(e.start)}–${esc(e.end)}</span><span>${esc(slotLabel(e))}</span></div>`).join('') : '<div class="muted" style="font-size:.8rem">今日無人使用</div>'}
             </div>`).join('')}
           </div>
@@ -849,17 +870,57 @@ function editWorklog(id) {
  *  員工排班
  * ================================================================ */
 function viewShifts() {
+  S.shiftMode = S.shiftMode || 'week';
+  if (!S.monthStart) S.monthStart = S.today.slice(0, 8) + '01';
   setHead('班表會同步到「MIXCIN 員工排班」Google 日曆', S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : '');
   $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
-      <button class="btn btn-ghost btn-sm" data-act="week" data-id="-7">‹ 上週</button>
+      <div class="seg">${[['week', '週表'], ['month', '月表']].map(([k, n]) => `<button data-act="shiftMode" data-id="${k}" class="${S.shiftMode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <button class="btn btn-ghost btn-sm" data-act="shiftNav" data-id="-1" id="navPrev"></button>
       <b class="round" id="weekLabel" style="font-size:1.05rem"></b>
-      <button class="btn btn-ghost btn-sm" data-act="week" data-id="7">下週 ›</button>
-      <button class="btn btn-yellow btn-sm" data-act="week" data-id="0">本週</button></div>
-    <div id="weekBody"><div class="loading">載入中…</div></div>`;
+      <button class="btn btn-ghost btn-sm" data-act="shiftNav" data-id="1" id="navNext"></button>
+      <button class="btn btn-yellow btn-sm" data-act="shiftNav" data-id="0" id="navNow"></button></div>
+    <div id="weekBody"><div class="loading">載入中…</div></div>
+    <div class="card" style="margin-top:16px"><div class="card-title" id="hoursTitle">時數統計</div><div id="hoursBody"></div></div>`;
   loadShifts();
 }
 
+function shiftHours(s) {
+  const m = t => { const p = String(t || '0:0').split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+  let d = m(s.end) - m(s.start);
+  if (d <= 0) d += 24 * 60;
+  return d / 60;
+}
+const fmtH = h => (Math.round(h * 10) / 10).toString();
+
+function renderHours(items, title) {
+  $('#hoursTitle').textContent = title;
+  const venues = S.venues;
+  const by = {};
+  items.forEach(s => {
+    const k = String(s.name || '').trim() || '（未填）';
+    const r = by[k] || (by[k] = { name: k, n: 0, h: 0, v: {} });
+    const h = shiftHours(s);
+    r.n++; r.h += h; r.v[s.venue] = (r.v[s.venue] || 0) + h;
+  });
+  const rows = Object.values(by).sort((a, b) => b.h - a.h);
+  if (!rows.length) { $('#hoursBody').innerHTML = '<div class="muted">這段期間沒有排班</div>'; return; }
+  const tot = rows.reduce((a, r) => a + r.h, 0), totN = rows.reduce((a, r) => a + r.n, 0);
+  $('#hoursBody').innerHTML = `<div style="overflow-x:auto"><table class="hours">
+    <thead><tr><th>員工</th><th>班數</th><th>總時數</th>${venues.map(v => `<th>${esc(v)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${r.n}</td><td class="h">${fmtH(r.h)} hr</td>${venues.map(v => `<td>${r.v[v] ? fmtH(r.v[v]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>合計</td><td>${totN}</td><td class="h">${fmtH(tot)} hr</td>${venues.map(v => { const x = rows.reduce((a, r) => a + (r.v[v] || 0), 0); return `<td>${x ? fmtH(x) : '–'}</td>`; }).join('')}</tr></tfoot>
+  </table></div>`;
+}
+
 function loadShifts() {
+  const month = S.shiftMode === 'month';
+  $('#navPrev').textContent = month ? '‹ 上個月' : '‹ 上週';
+  $('#navNext').textContent = month ? '下個月 ›' : '下週 ›';
+  $('#navNow').textContent = month ? '本月' : '本週';
+  return month ? loadMonth() : loadWeek();
+}
+
+function loadWeek() {
   const from = S.weekStart, to = addDays(S.weekStart, 6);
   $('#weekLabel').textContent = `${prettyDate(from)} – ${prettyDate(to)}`;
   DATA.shifts(from, to).then(res => {
@@ -869,10 +930,30 @@ function loadShifts() {
       const d = addDays(from, i);
       const list = res.items.filter(s => s.date === d);
       html += `<div class="day ${d === S.today ? 'today' : ''}"><div class="day-h"><b>${+d.slice(8)}</b><span>週${WEEK[dow(d)]}</span></div>
-        ${list.map(s => `<div class="shift" data-act="editShift" data-id="${esc(s.id)}"><div class="n">${esc(s.name)}</div><div class="t">${esc(s.start)}–${esc(s.end)}</div><div class="t" style="color:var(--red);font-weight:700">${esc(s.venue)}</div></div>`).join('')}
+        ${list.map(s => `<div class="shift" data-act="editShift" data-id="${esc(s.id)}"><div class="n">${esc(s.name)}</div><div class="t">${esc(s.start)}–${esc(s.end)}（${fmtH(shiftHours(s))}h）</div><div class="t" style="color:var(--red);font-weight:700">${esc(s.venue)}</div></div>`).join('')}
         ${S.isManager ? `<button class="add" data-act="newShiftOn" data-id="${d}">＋</button>` : ''}</div>`;
     }
     $('#weekBody').innerHTML = html + '</div>';
+    renderHours(res.items, '本週時數統計');
+  });
+}
+
+function loadMonth() {
+  const first = S.monthStart, y = +first.slice(0, 4), m = +first.slice(5, 7);
+  const last = first.slice(0, 8) + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+  $('#weekLabel').textContent = `${y} 年 ${m} 月`;
+  const gridFrom = weekStartOf(first), gridTo = addDays(weekStartOf(last), 6);
+  DATA.shifts(gridFrom, gridTo).then(res => {
+    CACHE.shifts = res.items;
+    let html = '<div class="month">' + ['一', '二', '三', '四', '五', '六', '日'].map(w => `<div class="mh">週${w}</div>`).join('');
+    for (let d = gridFrom; d <= gridTo; d = addDays(d, 1)) {
+      const inMonth = d >= first && d <= last;
+      const list = res.items.filter(s => s.date === d);
+      html += `<div class="mday ${inMonth ? '' : 'out'} ${d === S.today ? 'today' : ''}"><div class="d"><span>${+d.slice(8)}</span>${S.isManager && inMonth ? `<button data-act="newShiftOn" data-id="${d}" title="新增班表">＋</button>` : ''}</div>
+        ${list.map(s => `<div class="ms" data-act="editShift" data-id="${esc(s.id)}" title="${esc(s.name)}｜${esc(s.venue)}｜${esc(s.start)}–${esc(s.end)}"><b>${esc(s.name)}</b> <span class="tm">${esc(s.start)}–${esc(s.end)}</span> <span class="v">${esc(String(s.venue).replace('館', ''))}</span></div>`).join('')}</div>`;
+    }
+    $('#weekBody').innerHTML = html + '</div>';
+    renderHours(res.items.filter(s => s.date >= first && s.date <= last), `${m} 月時數統計`);
   });
 }
 
@@ -1615,6 +1696,14 @@ document.addEventListener('click', e => {
     editLog: () => editWorklog(id),
     delLog: () => confirmBox('刪除這篇日誌？', '<p>刪除後無法復原。</p>', '刪除').then(ok => ok && api('adminDeleteWorklog', id).then(() => { afterWrite('worklogs'); closeModal(); toast('已刪除', 'ok'); loadWorklogs(); })),
     week: () => { S.weekStart = +id === 0 ? weekStartOf(S.today) : addDays(S.weekStart, +id); loadShifts(); },
+    shiftMode: () => { S.shiftMode = id; document.querySelectorAll('[data-act=shiftMode]').forEach(b => b.classList.toggle('on', b === el)); loadShifts(); },
+    shiftNav: () => {
+      if (S.shiftMode === 'month') {
+        if (+id === 0) S.monthStart = S.today.slice(0, 8) + '01';
+        else { const y = +S.monthStart.slice(0, 4), m = +S.monthStart.slice(5, 7) - 1 + (+id); const dt = new Date(y, m, 1); S.monthStart = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-01'; }
+      } else S.weekStart = +id === 0 ? weekStartOf(S.today) : addDays(S.weekStart, 7 * (+id));
+      loadShifts();
+    },
     editShift: () => editShift(id),
     newShiftOn: () => editShift('', id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
