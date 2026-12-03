@@ -110,7 +110,7 @@
     body.ro .tbl.m-cards.crs-tbl tr { padding-left: 2px; }
     .nav .ext.badge { opacity: 1; background: var(--yellow); color: var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 900; font-size: .75rem; }
     .vd-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .vd-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .vd-board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
     .vd-col { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px; min-height: 120px; }
     .vd-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .vd-h b { font-size: .95rem; }
@@ -341,7 +341,7 @@
     @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
 
     /* ---------- 手機 ---------- */
-    @media (max-width: 1100px) { .vd-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rooms { grid-template-columns: repeat(2, 1fr); } .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) { .vd-board { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rooms { grid-template-columns: repeat(2, 1fr); } .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 860px) {
       #app { flex-direction: column; }
       .side { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); transition: transform .25s; width: 260px; }
@@ -1325,13 +1325,14 @@ function endCourse(id) {
  * ================================================================ */
 const VIDEO_FLOW = [
   { key: '即將拍攝', hint: '14 天內要結業拍', color: 'gray' },
+  { key: '今日拍攝', hint: '今天結業拍，下課後移到待上傳', color: 'ink' },
   { key: '待上傳', hint: '已拍完，等素材上傳', color: 'red', next: '素材已上傳', nextLabel: '素材已上傳' },
   { key: '素材已上傳', hint: '等剪輯接手', color: 'yellow', next: '剪輯中', nextLabel: '開始剪輯' },
   { key: '剪輯中', hint: '剪輯製作中', color: 'yellow', next: '剪輯完成', nextLabel: '剪輯完成' },
   { key: '剪輯完成', hint: '等給家長檔案', color: 'green', next: '已交付', nextLabel: '已給出檔案' },
   { key: '已交付', hint: '檔案已給出', color: 'gray' }
 ];
-const VIDEO_TODO = ['待上傳', '素材已上傳', '剪輯中', '剪輯完成'];
+const VIDEO_TODO = ['今日拍攝', '待上傳', '素材已上傳', '剪輯中', '剪輯完成'];
 const VIDEO_UI = { showDone: false };
 
 function videoShootDate(c) {
@@ -1353,6 +1354,7 @@ function videoStage(c) {
   const d = videoShootDate(c);
   if (!d) return '';
   if (videoShot(c)) return '待上傳';
+  if (d === S.today) return '今日拍攝';
   return d <= addDays(S.today, 14) ? '即將拍攝' : '';
 }
 function videoTodoList(items) {
