@@ -158,6 +158,13 @@
     .sess-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     .sess-tools .input { width: auto; }
     .crs-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .crs-dow { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+    .crs-dow::-webkit-scrollbar { display: none; }
+    .crs-dow .lbl { font-size: .8rem; font-weight: 900; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+    .crs-dow button { flex: 0 0 auto; min-width: 42px; height: 36px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-weight: 900; font-size: .9rem; color: var(--ink); white-space: nowrap; }
+    .crs-dow button small { font-size: .68rem; font-weight: 700; color: var(--muted); margin-left: 3px; }
+    .crs-dow button.on { background: var(--yellow); border-color: var(--yellow); }
+    .crs-dow button.on small { color: var(--ink); }
     .crs-filter { display: flex; flex-wrap: wrap; gap: 6px; }
     .crs-filter button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: .82rem; color: #6b5a55; cursor: pointer; }
     .crs-filter button.on { background: var(--red); border-color: var(--red); color: #fff; }
@@ -321,6 +328,10 @@
       .vp-grid .big { font-size: 1.25rem; }
       .vp-grid .muted { font-size: .72rem; white-space: nowrap; margin: 2px 0 8px !important; }
       .vp-grid .vp-l { display: none; }
+      .crs-dow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+      .crs-dow .lbl { display: none; }
+      .crs-dow button { min-width: 0; height: 46px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-size: .92rem; }
+      .crs-dow button small { margin: 2px 0 0; }
       /* 表格在手機改成一筆一張小卡 */
       .tbl.m-cards thead { display: none; }
       .tbl.m-cards, .tbl.m-cards tbody { display: block; width: 100%; }
@@ -1129,7 +1140,7 @@ function newBooking() {
 /* ================================================================
  *  常態課程（可自訂分類）
  * ================================================================ */
-const COURSE_UI = { filter: '', collapsed: (() => { try { return JSON.parse(localStorage.getItem('mx_course_collapsed') || '[]'); } catch (e) { return []; } })() };
+const COURSE_UI = { dow: '', filter: '', collapsed: (() => { try { return JSON.parse(localStorage.getItem('mx_course_collapsed') || '[]'); } catch (e) { return []; } })() };
 const UNCAT = '未分類';
 function courseCats() { return [...new Set((CACHE.courses || []).map(c => c.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')); }
 
@@ -1138,11 +1149,18 @@ function viewCourses() {
   DATA.courses().then(res => { CACHE.courses = res.items; renderCourses(); });
 }
 
+function courseDays(c) {
+  if (c.type === '期課') return [...new Set((c.sessions || []).map(x => WEEK[dow(x.date)]))].join('');
+  return String(c.days || '');
+}
+
 function renderCourses() {
-  const items = CACHE.courses || [];
+  const allItems = CACHE.courses || [];
+  const items = COURSE_UI.dow ? allItems.filter(c => courseDays(c).includes(COURSE_UI.dow)) : allItems;
+  const dowCount = w => allItems.filter(c => courseDays(c).includes(w)).length;
   const cats = courseCats();
   const groups = cats.concat(items.some(c => !c.category) ? [UNCAT] : []);
-  const shown = COURSE_UI.filter && groups.includes(COURSE_UI.filter) ? [COURSE_UI.filter] : groups;
+  const shown = (COURSE_UI.filter && groups.includes(COURSE_UI.filter) ? [COURSE_UI.filter] : groups).filter(g => !COURSE_UI.dow || items.some(c => (c.category || UNCAT) === g));
   const count = g => items.filter(c => (c.category || UNCAT) === g).length;
   const row = c => `<tr>
       ${S.isManager ? `<td class="c-pick" style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
@@ -1169,7 +1187,9 @@ function renderCourses() {
       ${closed ? '' : `<div style="padding:0 12px 6px;overflow-x:auto"><table class="tbl m-cards crs-tbl"><thead><tr>${S.isManager ? '<th></th>' : ''}<th>課程</th><th>教室</th><th>上課日</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`}
     </div>`;
   };
-  $('#view').innerHTML = items.length ? `
+  const dowBar = `<div class="crs-dow"><span class="lbl">星期</span>${['', '一', '二', '三', '四', '五', '六', '日'].map(w => `<button class="${COURSE_UI.dow === w ? 'on' : ''}" data-act="filterCourseDow" data-id="${w}">${w ? w + '<small>' + dowCount(w) + '</small>' : '全部'}</button>`).join('')}</div>`;
+  $('#view').innerHTML = allItems.length ? `
+    ${dowBar}
     <div class="crs-bar">
       <div class="crs-filter">
         <button class="${!COURSE_UI.filter ? 'on' : ''}" data-act="filterCourseCat" data-id="">全部 ${items.length}</button>
@@ -1183,7 +1203,7 @@ function renderCourses() {
       </div>
       <datalist id="crsCatList">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}
     </div>
-    ${shown.map(group).join('')}
+    ${shown.length ? shown.map(group).join('') : `<div class="card empty">週${esc(COURSE_UI.dow)}沒有課程</div>`}
     <div class="muted" style="margin-top:6px">勾選課程後可以一次移到某個分類（輸入新名稱就會建立新分類）。遇到國定假日或單次停課：直接在 Google 日曆刪除那一堂，那個時段就會開放租借。</div>`
     : '<div class="card empty">還沒有登記常態課程</div>';
   const updatePicked = () => {
@@ -1792,6 +1812,7 @@ document.addEventListener('click', e => {
     copyFolder: () => { const c = (CACHE.courses || []).find(x => x.id === id); if (c && c.folderUrl) copyText(c.folderUrl).then(ok => toast(ok ? '連結已複製，可以直接貼給家長' : '複製失敗，請手動複製：' + c.folderUrl, ok ? 'ok' : 'err')); },
     renameCourseCat: () => renameCourseCat(id),
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
+    filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
     moveCourses: () => {
       const ids = $$('.crs-pick:checked').map(x => x.value), cat = ($('#crsMoveTo').value || '').trim();
