@@ -206,7 +206,9 @@
     .seg span { display: inline-block; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: .85rem; color: #6b5a55; }
     .seg input:checked + span { background: var(--red); color: #fff; }
     .sess-list { display: flex; flex-direction: column; gap: 8px; }
-    .sess-row { display: grid; grid-template-columns: 28px 1.3fr 1fr 1fr 36px; gap: 8px; align-items: center; }
+    .sess-row { display: grid; grid-template-columns: 28px 1.25fr .85fr .85fr 1.35fr 36px; gap: 8px; align-items: center; }
+    .sess-row .room.moved { background: #fff4c2; border-color: #e8c440; font-weight: 700; }
+    @media (max-width: 640px) { .sess-row { grid-template-columns: 24px 1.3fr 1fr 1fr 28px; } .sess-row .room { grid-column: 2 / 5; grid-row: 2; } .sess-row .x { grid-column: 5; grid-row: 1; } }
     .sess-row .idx { font-weight: 900; color: var(--red); text-align: center; }
     .sess-row .x { border: 0; background: transparent; font-size: 1.2rem; color: #a08f8a; cursor: pointer; }
     .sess-row .x:hover { color: var(--red); }
@@ -1734,7 +1736,7 @@ function editCourse(id, tpl) {
       </div>
     </div>
     <div id="termBox" ${isTerm ? '' : 'hidden'}>
-      <div class="field"><label>上課日期與時間（每一堂都可以單獨修改）</label>
+      <div class="field"><label>上課日期、時間與地點（每一堂都可以單獨修改；地點預設跟上面的教室一樣，換教室的那堂再改）</label>
         <div class="sess-list" id="sessList"></div>
         <div class="sess-tools">
           <button type="button" class="btn btn-ghost btn-sm" id="sessAdd">＋ 新增一堂</button>
@@ -1763,7 +1765,7 @@ function editCourse(id, tpl) {
     </div>
     <div class="muted">狀態改成「暫停／已結束」會從日曆移除這堂課的所有時段。</div>`,
     {
-      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
+      wide: true, submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
       onSubmit: (f, form) => {
         const [venue, roomType] = f.room.split('|');
         const base = { id, name: f.name, teacher: f.teacher, category: (f.category || '').trim(), venue, roomType, status: f.status, notes: f.notes };
@@ -1794,6 +1796,7 @@ function editCourse(id, tpl) {
       <input class="input" type="date" data-k="date" value="${esc(x.date || '')}">
       <select class="input" data-k="start">${timeOpts(x.start || '19:00')}</select>
       <select class="input" data-k="end">${timeOpts(x.end || '20:30')}</select>
+      <select class="input room${x.venue ? ' moved' : ''}" data-k="room" title="這一堂的上課地點；預設跟課程教室一樣"><option value="">同課程教室</option>${ROOMS.map(([v, r]) => `<option value="${v}|${r}" ${v === x.venue && r === x.room ? 'selected' : ''}>${v.replace('館', '')}・${r}</option>`).join('')}</select>
       <button type="button" class="x" title="刪除這一堂">×</button></div>`;
   const renumber = () => list.querySelectorAll('.sess-row').forEach((r, i) => { r.querySelector('.idx').textContent = i + 1; });
   const setRows = arr => { list.innerHTML = arr.map(rowHtml).join(''); renumber(); };
@@ -1810,6 +1813,7 @@ function editCourse(id, tpl) {
   }));
   list.addEventListener('click', e => { if (e.target.classList.contains('x')) { e.target.closest('.sess-row').remove(); renumber(); } });
   list.addEventListener('change', e => {   // 改了開始時間，結束時間自動維持原本的長度
+    if (e.target.dataset.k === 'room') { e.target.classList.toggle('moved', !!e.target.value); return; }
     if (e.target.dataset.k !== 'start') return;
     const row = e.target.closest('.sess-row'), endSel = row.querySelector('[data-k=end]');
     if (endSel.value <= e.target.value) endSel.value = TIMES.find(t => t > e.target.value) || endSel.value;
@@ -1829,9 +1833,12 @@ function editCourse(id, tpl) {
 }
 
 function readSessions(form) {
-  return [...form.querySelectorAll('#sessList .sess-row')].map(r => ({
-    date: r.querySelector('[data-k=date]').value, start: r.querySelector('[data-k=start]').value, end: r.querySelector('[data-k=end]').value
-  }));
+  return [...form.querySelectorAll('#sessList .sess-row')].map(r => {
+    const o = { date: r.querySelector('[data-k=date]').value, start: r.querySelector('[data-k=start]').value, end: r.querySelector('[data-k=end]').value };
+    const rm = (r.querySelector('[data-k=room]') || {}).value;
+    if (rm) { const [venue, room] = rm.split('|'); o.venue = venue; o.room = room; }
+    return o;
+  });
 }
 
 /* ================================================================
