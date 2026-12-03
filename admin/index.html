@@ -115,6 +115,26 @@
     .vd-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .vd-h b { font-size: .95rem; }
     .vd-h .muted { flex-basis: 100%; font-size: .72rem; }
+    .pt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .pt-cats { margin-bottom: 14px; }
+    .pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .pt-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+    .pt-img { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: #faf8f4; overflow: hidden; color: var(--muted); font-size: .8rem; text-decoration: none; }
+    .pt-img img { width: 100%; height: 100%; object-fit: cover; }
+    .pt-img span { display: none; } .pt-img.noimg span { display: block; }
+    .pt-b { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .pt-name { font-weight: 900; font-size: 1.05rem; }
+    .pt-meta { font-size: .8rem; color: var(--muted); }
+    .pt-note { font-size: .82rem; background: #fffbea; border-radius: 8px; padding: 6px 8px; }
+    .pt-parts { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pt-issues { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; }
+    .pt-ok { font-size: .82rem; color: var(--green); font-weight: 700; }
+    .pt-act { margin-top: auto; display: flex; justify-content: flex-end; }
+    .pt-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 12px; }
+    .pt-form select + select { margin-top: 6px; }
+    .pt-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    @media (max-width: 560px) { .pt-2 { grid-template-columns: 1fr; } }
+    #ptLive { margin: 4px 0 12px; }
     .rp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     @media (max-width: 760px) { .rp-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
     @media (max-width: 420px) { .rp-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -539,13 +559,14 @@ const ICON = {
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   reports: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+  parts: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
   videos: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4"/>',
   students: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -555,6 +576,7 @@ const VIEWS = [
   { id: 'courses', name: '常態課程', icon: 'courses' },
   { id: 'videos', name: '結業影片', icon: 'videos' },
   { id: 'reports', name: '營業報表', icon: 'reports' },
+  { id: 'parts', name: '換裝配件', icon: 'parts' },
   { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
@@ -779,7 +801,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, reports: viewReports, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, reports: viewReports, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -1445,6 +1467,140 @@ function reportEdit(ym) {
     { submit: '儲存', onSubmit: f => api('adminSaveReport', ym, f.url).then(res => { S.reports = res.reports; saveSession(); renderReports(); toast('已更新報表連結', 'ok'); }) });
 }
 
+/* ===== 換裝配件：配件庫、衝突規則、造型組合 ===== */
+const PART_CATS = [['BODY', '底模', 1], ['SKIN', '膚色', 1], ['FACE', '表情', 1], ['HAIR', '髮型', 1], ['GLS', '眼鏡', 0], ['HAT', '帽飾', 0], ['RNG', '吊環五金', 0],
+  ['TOP', '上衣外套', 0], ['BTM', '下身', 0], ['SOX', '襪子', 0], ['SHO', '鞋子', 0], ['ACC', '其他飾品', 0], ['HND', '手持道具', 0]];
+const PART_FOLDER = 'https://drive.google.com/drive/folders/1vlp7-0GkW006IA4dPiLsMC6t3jFagT_u';
+const PART_UI = { tab: 'part', cat: '', data: null };
+const partPrefix = code => String(code || '').split('-')[0].toUpperCase();
+const partCatName = p => (PART_CATS.find(c => c[0] === p) || [p, p])[1];
+const driveId = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m ? (m[1] || m[2]) : ''; };
+const partThumb = u => { const id = driveId(u); return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w640` : ''; };
+const LEVEL_CHIP = { '禁止': 'red', '有條件': 'yellow', '注意': 'gray', '缺少': 'red', '重複': 'red' };
+
+function viewParts() {
+  setHead('換裝人偶的配件、衝突規則和每個人的造型組合', `<a class="btn btn-ghost" href="${PART_FOLDER}" target="_blank" rel="noopener">📁 三視圖資料夾</a>`);
+  $('#view').innerHTML = '<div class="loading">載入中…</div>';
+  api('adminListParts').then(res => { PART_UI.data = res; renderParts(); });
+}
+function renderParts() {
+  const D = PART_UI.data; if (!D) return;
+  const tabs = [['part', `配件庫（${D.parts.length}）`], ['rule', `衝突規則（${D.rules.length}）`], ['combo', `造型組合（${D.combos.length}）`]];
+  const add = { part: '＋ 新增配件', rule: '＋ 新增規則', combo: '＋ 新增組合' }[PART_UI.tab];
+  let html = `<div class="pt-bar"><div class="seg">${tabs.map(([k, n]) => `<button type="button" class="${PART_UI.tab === k ? 'on' : ''}" data-act="partTab" data-id="${k}">${n}</button>`).join('')}</div>
+    ${S.isManager ? `<button class="btn btn-red" data-act="partEdit" data-id="">${add}</button>` : ''}</div>`;
+  if (PART_UI.tab === 'part') html += renderPartLib(D);
+  else if (PART_UI.tab === 'rule') html += renderPartRules(D);
+  else html += renderPartCombos(D);
+  $('#view').innerHTML = html;
+}
+function renderPartLib(D) {
+  const cats = PART_CATS.filter(c => D.parts.some(p => partPrefix(p.code) === c[0]));
+  const list = D.parts.filter(p => !PART_UI.cat || partPrefix(p.code) === PART_UI.cat).sort((a, b) => PART_CATS.findIndex(c => c[0] === partPrefix(a.code)) - PART_CATS.findIndex(c => c[0] === partPrefix(b.code)) || a.code.localeCompare(b.code));
+  let h = `<div class="crs-dow pt-cats"><button type="button" class="${!PART_UI.cat ? 'on' : ''}" data-act="partCat" data-id="">全部 ${D.parts.length}</button>${cats.map(c => `<button type="button" class="${PART_UI.cat === c[0] ? 'on' : ''}" data-act="partCat" data-id="${c[0]}">${c[1]} ${D.parts.filter(p => partPrefix(p.code) === c[0]).length}</button>`).join('')}</div>`;
+  if (!list.length) return h + '<div class="empty">還沒有配件</div>';
+  h += '<div class="pt-grid">' + list.map(p => {
+    const th = partThumb(p.image), st = p.status === '已完成' ? 'green' : p.status === '停用' ? 'gray' : 'yellow';
+    return `<div class="pt-card">
+      ${th ? `<a class="pt-img" href="${esc(p.image)}" target="_blank" rel="noopener"><img src="${th}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>沒有預覽，點開看三視圖</span></a>` : `<div class="pt-img noimg"><span>尚無三視圖</span></div>`}
+      <div class="pt-b"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip chip-ink">${esc(p.code)}</span><span class="chip chip-${st}">${esc(p.status || '—')}</span></div>
+      <div class="pt-name">${esc(p.name)}</div>
+      <div class="pt-meta">${esc(partCatName(partPrefix(p.code)))}${p.layer ? '・層級 ' + esc(p.layer) : ''}${p.color ? '・' + esc(p.color) : ''}${p.material ? '・' + esc(p.material) : ''}</div>
+      ${p.mount && p.mount !== '—' ? `<div class="pt-meta">📌 ${esc(p.mount)}</div>` : ''}
+      ${p.note ? `<div class="pt-note">${esc(p.note)}</div>` : ''}
+      ${S.isManager ? `<div class="pt-act"><button class="btn btn-ghost btn-sm" data-act="partEdit" data-id="${esc(p.code)}">編輯</button></div>` : ''}</div></div>`;
+  }).join('') + '</div>';
+  return h;
+}
+function renderPartRules(D) {
+  if (!D.rules.length) return '<div class="empty">還沒有規則</div>';
+  return `<p class="muted" style="margin:0 0 10px;font-size:.85rem">配件 A／B 寫配件編號（HAT-001）、整個類別（GLS*）或「沒有某類別」（!HAT*）時，造型組合會自動檢查；寫成括號文字的是設計時要記得的提醒。</p>
+  <div class="card" style="padding:0"><table class="tbl m-cards"><thead><tr><th>規則</th><th>配件 A</th><th>配件 B</th><th>等級</th><th>原因</th><th>處理方式</th>${S.isManager ? '<th></th>' : ''}</tr></thead><tbody>` +
+  D.rules.slice().sort((a, b) => a.code.localeCompare(b.code)).map(r => `<tr><td data-label="規則"><b>${esc(r.code)}</b></td><td data-label="配件 A">${esc(r.a)}</td><td data-label="配件 B">${esc(r.b)}</td>
+    <td data-label="等級"><span class="chip chip-${LEVEL_CHIP[r.level] || 'gray'}">${esc(r.level)}</span></td><td data-label="原因">${esc(r.reason)}</td><td data-label="處理方式">${esc(r.fix)}</td>
+    ${S.isManager ? `<td><button class="btn btn-ghost btn-sm" data-act="partEdit" data-id="${esc(r.code)}">編輯</button></td>` : ''}</tr>`).join('') + '</tbody></table></div>';
+}
+function comboCodes(s) { return String(s || '').split(/[+,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean); }
+function comboCheck(codes, selfCode) {
+  const D = PART_UI.data || { parts: [], rules: [], combos: [] }, out = [];
+  PART_CATS.filter(c => c[2]).forEach(c => { if (!codes.some(x => partPrefix(x) === c[0])) out.push({ level: '缺少', text: `還沒選${c[1]}` }); });
+  const cnt = {}; codes.forEach(x => { const p = partPrefix(x); cnt[p] = (cnt[p] || 0) + 1; });
+  Object.keys(cnt).forEach(p => { if (cnt[p] > (p === 'ACC' ? 3 : 1)) out.push({ level: '禁止', text: `R09：${partCatName(p)}只能選 ${p === 'ACC' ? 3 : 1} 個` }); });
+  codes.forEach(x => { if (!D.parts.some(p => p.code.toUpperCase() === x)) out.push({ level: '注意', text: `${x} 不在配件庫裡` }); });
+  const tok = /^!?[A-Z]{2,5}(\*|-\d{3}[A-Z]?)$/;
+  const hit = t => { const neg = t[0] === '!', b = neg ? t.slice(1) : t; const has = b.slice(-1) === '*' ? codes.some(x => partPrefix(x) === b.slice(0, -1)) : codes.indexOf(b) >= 0; return neg ? !has : has; };
+  D.rules.forEach(r => { const a = String(r.a).trim().toUpperCase(), b = String(r.b).trim().toUpperCase(); if (tok.test(a) && tok.test(b) && hit(a) && hit(b)) out.push({ level: r.level || '注意', text: `${r.code}：${r.reason}${r.fix ? '（' + r.fix + '）' : ''}` }); });
+  const key = codes.slice().sort().join('+');
+  const dup = D.combos.filter(c => c.code !== selfCode && comboCodes(c.parts).sort().join('+') === key);
+  if (codes.length && dup.length) out.push({ level: '重複', text: `和 ${dup.map(c => c.code + (c.who ? '（' + c.who + '）' : '')).join('、')} 完全一樣` });
+  const rank = { '缺少': 0, '重複': 0, '禁止': 0, '有條件': 1, '注意': 2 };
+  return out.sort((x, y) => rank[x.level] - rank[y.level]);
+}
+function comboIssuesHtml(list) {
+  if (!list.length) return '<div class="pt-ok">✓ 沒有衝突</div>';
+  return '<div class="pt-issues">' + list.map(i => `<div><span class="chip chip-${LEVEL_CHIP[i.level] || 'gray'}">${esc(i.level)}</span> ${esc(i.text)}</div>`).join('') + '</div>';
+}
+function renderPartCombos(D) {
+  if (!D.combos.length) return '<div class="empty">還沒有造型組合</div>';
+  return '<div class="pt-grid">' + D.combos.slice().sort((a, b) => a.code.localeCompare(b.code)).map(c => {
+    const codes = comboCodes(c.parts), th = partThumb(c.image);
+    return `<div class="pt-card">
+      ${th ? `<a class="pt-img" href="${esc(c.image)}" target="_blank" rel="noopener"><img src="${th}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>沒有預覽，點開看組合圖</span></a>` : ''}
+      <div class="pt-b"><div class="row" style="gap:6px"><span class="chip chip-ink">${esc(c.code)}</span><b>${esc(c.who || '未指定對象')}</b></div>
+      <div class="pt-parts">${codes.map(x => `<span class="chip chip-gray" title="${esc(((D.parts.find(p => p.code.toUpperCase() === x) || {}).name) || '')}">${esc(x)}</span>`).join('')}</div>
+      ${comboIssuesHtml(comboCheck(codes, c.code))}
+      ${c.check ? `<div class="pt-note">📝 ${esc(c.check)}</div>` : ''}
+      <div class="pt-meta">${c.date ? '出圖 ' + esc(c.date) : ''}</div>
+      ${S.isManager ? `<div class="pt-act"><button class="btn btn-ghost btn-sm" data-act="partEdit" data-id="${esc(c.code)}">編輯</button></div>` : ''}</div></div>`;
+  }).join('') + '</div>';
+}
+function partSave(kind, obj, orig, msg) {
+  return api('adminSavePartData', kind, obj, orig || '').then(res => { PART_UI.data = res; renderParts(); toast(msg || '已儲存', 'ok'); });
+}
+function partDelete(kind, code) {
+  confirmBox(`刪除 ${code}？`, '<p class="muted">刪除後無法復原。</p>', '刪除').then(ok => ok && api('adminDeletePartData', kind, code).then(res => { closeModal(); PART_UI.data = res; renderParts(); toast('已刪除', 'ok'); }));
+}
+function partEdit(code) {
+  const D = PART_UI.data, tab = PART_UI.tab, F = (n, l, v, extra) => `<div class="field"><label>${l}</label><input class="input" name="${n}" value="${esc(v || '')}" ${extra || ''}></div>`;
+  const del = code ? `<button type="button" class="btn btn-danger" style="margin-right:auto" data-act="partDel" data-id="${esc(code)}">刪除</button>` : '';
+  if (tab === 'part') {
+    const p = D.parts.find(x => x.code === code) || {};
+    const cat = code ? partPrefix(code) : (PART_UI.cat || 'HAT');
+    const next = pre => { let n = 0; D.parts.forEach(x => { const m = x.code.match(new RegExp('^' + pre + '-(\\d{3})')); if (m) n = Math.max(n, +m[1]); }); return pre + '-' + String(n + 1).padStart(3, '0'); };
+    openModal(code ? '編輯配件 ' + code : '新增配件', `
+      <div class="pt-2"><div class="field"><label>類別</label><select class="input" name="cat" id="ptCat">${PART_CATS.map(c => `<option value="${c[0]}" ${c[0] === cat ? 'selected' : ''}>${c[1]}（${c[0]}）</option>`).join('')}</select></div>
+      ${F('code', '編號', p.code || next(cat), 'required id="ptCode" placeholder="HAT-002"')}</div>
+      ${F('name', '名稱', p.name, 'required maxlength="40"')}
+      <div class="pt-2"><div class="field"><label>狀態</label><select class="input" name="status">${['規劃中', '待補單件三視圖', '已完成', '停用'].map(s => `<option ${s === (p.status || '規劃中') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>${F('layer', '層級（例：頭部 4）', p.layer)}</div>
+      <div class="pt-2">${F('color', '主色', p.color)}${F('material', '材質', p.material)}</div>
+      ${F('mount', '掛點／需求', p.mount)}
+      ${F('image', '三視圖連結（雲端硬碟檔案的連結）', p.image, 'placeholder="https://drive.google.com/file/d/..."')}
+      ${F('note', '備註', p.note)}`, { submit: '儲存', left: del, onSubmit: f => partSave('part', Object.assign(f, { cat: partCatName(f.cat) }), code, '配件已儲存') });
+    if (!code) $('#ptCat').addEventListener('change', e => { $('#ptCode').value = next(e.target.value); });
+  } else if (tab === 'rule') {
+    const r = D.rules.find(x => x.code === code) || {};
+    let n = 0; D.rules.forEach(x => { const m = x.code.match(/^R(\d+)/); if (m) n = Math.max(n, +m[1]); });
+    openModal(code ? '編輯規則 ' + code : '新增規則', `
+      <div class="pt-2">${F('code', '規則編號', r.code || 'R' + String(n + 1).padStart(2, '0'), 'required')}<div class="field"><label>等級</label><select class="input" name="level">${['禁止', '有條件', '注意'].map(s => `<option ${s === (r.level || '注意') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+      <div class="pt-2">${F('a', '配件 A（HAT-001、GLS*、!HAT*）', r.a, 'required')}${F('b', '配件 B', r.b, 'required')}</div>
+      ${F('reason', '原因', r.reason)}${F('fix', '處理方式', r.fix)}`, { submit: '儲存', left: del, onSubmit: f => partSave('rule', f, code, '規則已儲存') });
+  } else {
+    const c = D.combos.find(x => x.code === code) || {}, cur = comboCodes(c.parts);
+    const sel = (pre, i) => { const opts = D.parts.filter(p => partPrefix(p.code) === pre && p.status !== '停用'); const v = cur.filter(x => partPrefix(x) === pre)[i || 0] || '';
+      return `<select class="input pt-pick" data-pre="${pre}"><option value="">（不選）</option>${opts.map(p => `<option value="${esc(p.code)}" ${p.code.toUpperCase() === v ? 'selected' : ''}>${esc(p.code)} ${esc(p.name)}</option>`).join('')}</select>`; };
+    const cats = PART_CATS.filter(x => x[2] || D.parts.some(p => partPrefix(p.code) === x[0]));
+    openModal(code ? '編輯造型 ' + code : '新增造型組合', `
+      <div class="pt-2">${F('code', '組合編號（空白＝自動編號）', c.code)}${F('who', '對象（學員／角色名稱）', c.who)}</div>
+      <div class="pt-form">${cats.map(x => `<div class="field"><label>${x[1]}${x[2] ? ' *' : ''}</label>${x[0] === 'ACC' ? [0, 1, 2].map(i => sel('ACC', i)).join('') : sel(x[0])}</div>`).join('')}</div>
+      <div id="ptLive"></div>
+      <div class="pt-2">${F('image', '組合圖連結', c.image)}${F('date', '出圖日期', c.date, 'type="date"')}</div>
+      ${F('check', '檢查結果／備註', c.check)}`, { wide: true, submit: '儲存', left: del,
+      onSubmit: f => { const parts = $$('.pt-pick').map(s => s.value).filter(Boolean); return partSave('combo', Object.assign(f, { parts: parts.join('+') }), code, '造型已儲存'); } });
+    const live = () => { $('#ptLive').innerHTML = comboIssuesHtml(comboCheck($$('.pt-pick').map(s => s.value).filter(Boolean), code)); };
+    $$('.pt-pick').forEach(s => s.addEventListener('change', live)); live();
+  }
+}
+
 function renderVideoTodo() {
   DATA.courses().then(res => {
     CACHE.courses = res.items;
@@ -2029,6 +2185,10 @@ document.addEventListener('click', e => {
     filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
     videoEdit: () => videoEdit(id),
     reportEdit: () => { e.preventDefault(); reportEdit(id); },
+    partTab: () => { PART_UI.tab = id; renderParts(); },
+    partCat: () => { PART_UI.cat = id; renderParts(); },
+    partEdit: () => partEdit(id),
+    partDel: () => partDelete(PART_UI.tab, id),
     reportYear: () => { REPORT_UI.year = +id; renderReports(); },
     videoNext: () => { const c = (CACHE.courses || []).find(x => x.id === id); const f = c && VIDEO_FLOW.find(x => x.key === videoStage(c)); if (f && f.next) setVideoStage(id, f.next, null, null); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
