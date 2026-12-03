@@ -104,6 +104,24 @@
     .nav button.on { background: var(--yellow); color: var(--red-dark); }
     .nav svg { width: 17px; height: 17px; flex-shrink: 0; }
     .nav .ext { margin-left: auto; opacity: .6; font-size: .72rem; }
+    .nav .ext.badge { opacity: 1; background: var(--yellow); color: var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 900; font-size: .75rem; }
+    .vd-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .vd-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .vd-col { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px; min-height: 120px; }
+    .vd-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .vd-h b { font-size: .95rem; }
+    .vd-h .muted { flex-basis: 100%; font-size: .72rem; }
+    .vd-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: #fffdf8; }
+    .vd-card.hot { border: 2px solid var(--red); background: var(--red-soft); }
+    .vd-name { font-weight: 900; font-size: .92rem; line-height: 1.35; }
+    .vd-meta { font-size: .76rem; color: var(--muted); margin-top: 3px; }
+    .vd-meta b { color: var(--ink); }
+    .vd-note { font-size: .78rem; margin-top: 6px; background: var(--yellow-soft); border-radius: 8px; padding: 4px 8px; }
+    .vd-upd { font-size: .7rem; color: var(--muted); margin-top: 4px; }
+    .vd-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .vd-actions .btn-sm { height: 28px; padding: 0 10px; font-size: .76rem; text-decoration: none; }
+    .vd-empty { font-size: .8rem; color: var(--muted); text-align: center; padding: 14px 0; }
+    .vd-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
     .nav a.featured { background: rgba(255, 216, 77, .16); border: 1.5px dashed rgba(255, 216, 77, .7); color: var(--yellow); }
     .nav a.featured:hover { background: rgba(255, 216, 77, .26); }
     .side-user { margin-top: auto; padding: 12px 14px 16px; border-top: 1px solid rgba(255, 255, 255, .15); }
@@ -286,7 +304,7 @@
     @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
 
     /* ---------- 手機 ---------- */
-    @media (max-width: 1100px) { .rooms { grid-template-columns: repeat(2, 1fr); } .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) { .vd-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rooms { grid-template-columns: repeat(2, 1fr); } .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 860px) {
       #app { flex-direction: column; }
       .side { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); transition: transform .25s; width: 260px; }
@@ -332,6 +350,11 @@
       .crs-dow .lbl { display: none; }
       .crs-dow button { min-width: 0; height: 46px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-size: .92rem; }
       .crs-dow button small { margin: 2px 0 0; }
+      .vd-board { grid-template-columns: 1fr; }
+      .vd-col { min-height: 0; }
+      .vd-h .muted { flex-basis: auto; }
+      .vd-row .spacer { display: none; }
+      .vd-row .btn { margin-left: auto; }
       /* 表格在手機改成一筆一張小卡 */
       .tbl.m-cards thead { display: none; }
       .tbl.m-cards, .tbl.m-cards tbody { display: block; width: 100%; }
@@ -498,6 +521,7 @@ const ICON = {
   dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  videos: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4"/>',
   students: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
@@ -509,6 +533,7 @@ const VIEWS = [
   { id: 'shifts', name: '員工排班', icon: 'shifts' },
   { id: 'bookings', name: '場地租借', icon: 'bookings' },
   { id: 'courses', name: '常態課程', icon: 'courses' },
+  { id: 'videos', name: '結業影片', icon: 'videos' },
   { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
@@ -617,7 +642,7 @@ function signOutAll() {
 
 /* ---------- Firestore 即時同步 ---------- */
 const LIVE_PARTS = ['meta', 'tasks', 'worklogs', 'shifts', 'bookings', 'courses', 'events', 'rooms'];
-const VIEW_PARTS = { dashboard: ['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'], tasks: ['tasks'], worklog: ['worklogs'], shifts: ['shifts'], bookings: ['bookings'], courses: ['courses'], events: ['events'] };
+const VIEW_PARTS = { dashboard: ['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'], tasks: ['tasks'], worklog: ['worklogs'], shifts: ['shifts'], bookings: ['bookings'], courses: ['courses'], videos: ['courses'], events: ['events'] };
 let rerenderTimer = null;
 
 function startLive() {
@@ -626,6 +651,7 @@ function startLive() {
     UNSUBS.push(FB.db.collection('mgmt').doc(part).onSnapshot(doc => {
       if (!doc.exists) return;
       LIVE[part] = doc.data(); delete STALE[part];
+      if (part === 'courses') updateVideoBadge();
       if (part === 'meta') { S.staff = LIVE.meta.staff || S.staff; S.links = LIVE.meta.links || S.links; S.eventTypes = LIVE.meta.eventTypes || S.eventTypes; renderNav(); }
       syncState();
       if ((VIEW_PARTS[S.view] || []).indexOf(part) >= 0) {
@@ -718,7 +744,7 @@ function deriveTasks(date, venue) {
 }
 
 function refreshView() {
-  ({ dashboard: viewDashboard, tasks: loadTasks, worklog: loadWorklogs, shifts: loadShifts, bookings: () => DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); }), courses: viewCourses, events: viewEvents })[S.view]?.();
+  ({ dashboard: viewDashboard, tasks: loadTasks, worklog: loadWorklogs, shifts: loadShifts, bookings: () => DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); }), courses: viewCourses, videos: () => DATA.courses().then(res => { CACHE.courses = res.items; renderVideos(); updateVideoBadge(); }), events: viewEvents })[S.view]?.();
 }
 
 /* ================================================================
@@ -731,7 +757,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -756,6 +782,7 @@ function viewDashboard() {
           <div class="stat" data-act="go" data-id="worklog"><div class="v">${d.worklogs}</div><div class="l">今日工作日誌</div></div>
         </div>
       </div>
+      <div id="videoTodo"></div>
       <div id="crsExpiry"></div>
 
       <div class="grid g3 vp-grid" style="margin-top:16px">
@@ -789,6 +816,7 @@ function viewDashboard() {
       </div>`;
     if (window.innerWidth < 860) $('#dashRow').style.gridTemplateColumns = '1fr';
     renderCourseExpiry();
+    renderVideoTodo();
   }).catch(() => { $('#view').innerHTML = '<div class="empty">讀取失敗</div>'; });
 }
 
@@ -1246,6 +1274,137 @@ function endCourse(id) {
   confirmBox('這門期課不再續開？', `<p><b>${esc(c.name)}</b>（${esc(c.venue)}・${esc(c.roomType)}）</p>
     <p>本期的課照常上到 <b>${esc(last.date || c.toDate)}</b>，之後每週卡住的時段（卡位至 ${esc(c.holdUntil)}）會<b>全部釋放</b>，開放場租。</p>`, '課程結束，釋放時段')
     .then(ok => ok && api('adminEndCourse', id).then(() => { afterWrite('courses', 'rooms'); toast('已釋放後面的卡位時段', 'ok'); viewCourses(); }));
+}
+
+/* ================================================================
+ *  結業影片：拍完 → 素材已上傳 → 剪輯中 → 剪輯完成 → 已交付
+ * ================================================================ */
+const VIDEO_FLOW = [
+  { key: '即將拍攝', hint: '14 天內要結業拍', color: 'gray' },
+  { key: '待上傳', hint: '已拍完，等素材上傳', color: 'red', next: '素材已上傳', nextLabel: '素材已上傳' },
+  { key: '素材已上傳', hint: '等剪輯接手', color: 'yellow', next: '剪輯中', nextLabel: '開始剪輯' },
+  { key: '剪輯中', hint: '剪輯製作中', color: 'yellow', next: '剪輯完成', nextLabel: '剪輯完成' },
+  { key: '剪輯完成', hint: '等給家長檔案', color: 'green', next: '已交付', nextLabel: '已給出檔案' },
+  { key: '已交付', hint: '檔案已給出', color: 'gray' }
+];
+const VIDEO_TODO = ['待上傳', '素材已上傳', '剪輯中', '剪輯完成'];
+const VIDEO_UI = { showDone: false };
+
+function videoShootDate(c) {
+  const s = (c.sessions || []);
+  return s.length ? s[s.length - 1].date : '';
+}
+function videoStage(c) {
+  if (c.type !== '期課') return '';
+  const v = c.video || {};
+  if (v.stage) return v.stage;
+  const d = videoShootDate(c);
+  if (!d) return '';
+  if (d <= S.today) return '待上傳';
+  return d <= addDays(S.today, 14) ? '即將拍攝' : '';
+}
+function videoTodoList(items) {
+  return (items || []).filter(c => VIDEO_TODO.includes(videoStage(c)));
+}
+function daysAgo(d) {
+  const n = Math.round((new Date(S.today + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000);
+  return n === 0 ? '今天' : n > 0 ? `${n} 天前` : `${-n} 天後`;
+}
+function updateVideoBadge() {
+  const el = document.querySelector('[data-badge=videos]'); if (!el) return;
+  const items = (LIVE.courses && LIVE.courses.items) || CACHE.courses;
+  if (!items) return;
+  const n = videoTodoList(items).length;
+  el.textContent = n ? n : '';
+  el.classList.toggle('badge', !!n);
+}
+
+function viewVideos() {
+  setHead('結業拍拍完後，從這裡追蹤素材上傳、剪輯到交付', `<label class="row" style="gap:6px;font-size:.85rem;font-weight:700;color:var(--muted)"><input type="checkbox" id="vdDone" ${VIDEO_UI.showDone ? 'checked' : ''}> 顯示較早交付／不需影片</label>`);
+  $('#vdDone').addEventListener('change', e => { VIDEO_UI.showDone = e.target.checked; renderVideos(); });
+  $('#view').innerHTML = '<div class="loading">載入中…</div>';
+  DATA.courses().then(res => { CACHE.courses = res.items; renderVideos(); updateVideoBadge(); });
+}
+
+function videoCard(c) {
+  const st = videoStage(c), flow = VIDEO_FLOW.find(f => f.key === st) || {};
+  const d = videoShootDate(c), v = c.video || {};
+  return `<div class="vd-card ${st === '待上傳' ? 'hot' : ''}">
+    <div class="vd-name">${esc(c.name)}</div>
+    <div class="vd-meta">${esc(c.teacher || '')}${c.teacher ? '・' : ''}${esc(c.venue)}・${esc(c.roomType)}</div>
+    <div class="vd-meta">🎬 結業拍 <b>${d ? prettyDate(d) : '—'}</b>${d ? `（${daysAgo(d)}）` : ''}</div>
+    ${v.note ? `<div class="vd-note">💬 ${esc(v.note)}</div>` : ''}
+    ${v.updated ? `<div class="vd-upd">更新：${esc(v.updated)}</div>` : ''}
+    <div class="vd-actions">
+      ${flow.next ? `<button class="btn btn-red btn-sm" data-act="videoNext" data-id="${esc(c.id)}">✓ ${esc(flow.nextLabel)}</button>` : ''}
+      ${c.folderUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.folderUrl)}" target="_blank" rel="noopener">📁 資料夾</a>` : ''}
+      ${v.link ? `<a class="btn btn-ghost btn-sm" href="${esc(v.link)}" target="_blank" rel="noopener">🔗 檔案</a>` : ''}
+      <button class="btn btn-ghost btn-sm" data-act="videoEdit" data-id="${esc(c.id)}">更改</button>
+    </div>
+  </div>`;
+}
+
+function renderVideos() {
+  const items = (CACHE.courses || []).filter(c => c.type === '期課');
+  const old = addDays(S.today, -45);
+  const cols = VIDEO_FLOW.map(f => {
+    let list = items.filter(c => videoStage(c) === f.key);
+    if (f.key === '已交付' && !VIDEO_UI.showDone) list = list.filter(c => String((c.video || {}).updated).slice(0, 10) >= old);
+    list.sort((a, b) => videoShootDate(a).localeCompare(videoShootDate(b)));
+    return { f, list };
+  });
+  const skipped = items.filter(c => videoStage(c) === '不需影片');
+  const todo = videoTodoList(items).length;
+  $('#view').innerHTML = `
+    <div class="card row" style="margin-bottom:16px;gap:14px">
+      <div><div class="big num" style="color:${todo ? 'var(--red)' : 'var(--green)'};font-size:1.8rem;font-weight:800">${todo}</div><div class="muted">班待處理</div></div>
+      <div class="vd-steps">${VIDEO_FLOW.slice(1).map(f => `<span class="chip chip-${f.color}">${esc(f.key)} ${cols.find(x => x.f.key === f.key).list.length}</span>`).join('<span class="muted">→</span>')}</div>
+    </div>
+    <div class="vd-board">${cols.map(({ f, list }) => `
+      <div class="vd-col">
+        <div class="vd-h"><b>${esc(f.key)}</b><span class="chip chip-${f.color}">${list.length}</span><span class="muted">${esc(f.hint)}</span></div>
+        ${list.length ? list.map(videoCard).join('') : '<div class="vd-empty">目前沒有</div>'}
+      </div>`).join('')}
+    </div>
+    ${VIDEO_UI.showDone && skipped.length ? `<div class="card" style="margin-top:16px"><div class="card-title">不需影片（${skipped.length}）</div>${skipped.map(c => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(c.name)}</b><span class="muted">${esc(videoShootDate(c))}</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="videoEdit" data-id="${esc(c.id)}">更改</button></div>`).join('')}</div>` : ''}
+    <div class="muted" style="margin-top:10px">期課最後一堂就是結業拍：日期一過會自動出現在「待上傳」。不用拍影片的班（例如 1 對 1）按「更改」選「不需影片」就不會再提醒。</div>`;
+}
+
+function setVideoStage(id, stage, note, link) {
+  return api('adminSetVideoStage', id, stage, note, link).then(() => {
+    const c = (CACHE.courses || []).find(x => x.id === id);
+    if (c) { c.video = Object.assign({}, c.video, { stage, updated: S.today + ' ' + S.me.name }, note != null ? { note } : {}, link != null ? { link } : {}); }
+    afterWrite('courses'); toast(stage ? `已改成「${stage}」` : '已改回自動判斷', 'ok');
+    if (S.view === 'videos') renderVideos(); else if (S.view === 'dashboard') renderVideoTodo();
+    updateVideoBadge();
+  });
+}
+
+function videoEdit(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const v = c.video || {};
+  const opts = [['', `自動判斷（目前：${videoStage(Object.assign({}, c, { video: {} })) || '還沒到結業拍'}）`], ['待上傳', '已拍完・待上傳'], ['素材已上傳', '素材已上傳'], ['剪輯中', '剪輯中'], ['剪輯完成', '剪輯完成'], ['已交付', '已給出檔案（已交付）'], ['不需影片', '不需影片（不再提醒）']];
+  openModal('結業影片進度', `
+    <p style="margin-bottom:12px"><b>${esc(c.name)}</b><br><span class="muted">${esc(c.venue)}・${esc(c.roomType)}　結業拍 ${esc(videoShootDate(c) || '—')}</span></p>
+    <div class="field"><label>進度</label><select class="input" name="stage">${opts.map(([k, n]) => `<option value="${k}" ${k === (v.stage || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div class="field"><label>備註（例如：交給誰剪、預計哪天好）</label><input class="input" name="note" value="${esc(v.note || '')}" maxlength="500"></div>
+    <div class="field"><label>成品／檔案連結（選填）</label><input class="input" name="link" value="${esc(v.link || '')}" placeholder="https://"></div>`,
+    { submit: '儲存', onSubmit: f => setVideoStage(id, f.stage, f.note, f.link) });
+}
+
+function renderVideoTodo() {
+  DATA.courses().then(res => {
+    CACHE.courses = res.items;
+    updateVideoBadge();
+    const box = $('#videoTodo'); if (!box) return;
+    const list = videoTodoList(res.items).sort((a, b) => VIDEO_TODO.indexOf(videoStage(a)) - VIDEO_TODO.indexOf(videoStage(b)) || videoShootDate(a).localeCompare(videoShootDate(b)));
+    box.innerHTML = list.length ? `<div class="card" style="margin-top:16px;border:2px solid var(--red-line)">
+      <div class="card-title">🎬 結業影片待處理（${list.length}）<button class="btn btn-ghost btn-sm" data-act="go" data-id="videos">看全部</button></div>
+      ${list.map(c => { const st = videoStage(c), f = VIDEO_FLOW.find(x => x.key === st); return `<div class="vd-row">
+        <span class="chip chip-${f.color}">${esc(st)}</span><b>${esc(c.name)}</b><span class="muted nw">${esc(c.venue.replace('館', ''))}・結業拍 ${esc(videoShootDate(c).slice(5).replace('-', '/'))}</span>
+        <span class="spacer"></span>${f.next ? `<button class="btn btn-red btn-sm" data-act="videoNext" data-id="${esc(c.id)}">✓ ${esc(f.nextLabel)}</button>` : ''}</div>`; }).join('')}
+    </div>` : '';
+  }).catch(() => {});
 }
 
 function renderCourseExpiry() {
@@ -1814,6 +1973,8 @@ document.addEventListener('click', e => {
     renameCourseCat: () => renameCourseCat(id),
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
+    videoEdit: () => videoEdit(id),
+    videoNext: () => { const c = (CACHE.courses || []).find(x => x.id === id); const f = c && VIDEO_FLOW.find(x => x.key === videoStage(c)); if (f && f.next) setVideoStage(id, f.next, null, null); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
     moveCourses: () => {
       const ids = $$('.crs-pick:checked').map(x => x.value), cat = ($('#crsMoveTo').value || '').trim();
