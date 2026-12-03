@@ -348,8 +348,8 @@
       .crs-tbl .c-pick { position: absolute; left: 4px; top: 14px; width: auto !important; }
       .crs-tbl .c-name { flex-basis: 100%; font-size: 1rem; }
       .crs-tbl .c-name .muted { display: inline; margin-left: 6px; font-size: .82rem; }
-      .crs-tbl .c-room, .crs-tbl .c-day, .crs-tbl .c-time { font-size: .86rem; }
-      .crs-tbl .c-room, .crs-tbl .c-day, .crs-tbl .c-time { background: var(--bg); border-radius: 8px; padding: 2px 8px; }
+      .crs-tbl .c-room, .crs-tbl .c-dow, .crs-tbl .c-day, .crs-tbl .c-time { font-size: .86rem; }
+      .crs-tbl .c-room, .crs-tbl .c-dow, .crs-tbl .c-day, .crs-tbl .c-time { background: var(--bg); border-radius: 8px; padding: 2px 8px; }
       .crs-tbl .c-day:has(.chip) { background: none; padding: 0; }
       .crs-tbl .c-day .chip { margin: 0; }
       .crs-tbl .c-day br, .crs-tbl .c-status br, .crs-tbl .c-period br { display: none; }
@@ -1166,7 +1166,8 @@ function renderCourses() {
       ${S.isManager ? `<td class="c-pick" style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
       <td class="c-name"><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div></td>
       <td class="c-room nw">${esc(c.venue)}・${esc(c.roomType)}</td>
-      <td class="c-day"${c.type === '期課' ? '' : ' data-pre="每週"'}>${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : `<b class="round">${esc(c.days)}</b>`}</td>
+      <td class="c-dow nw"><b class="round">${courseDays(c) ? '週' + esc(courseDays(c)) : '—'}</b></td>
+      <td class="c-day">${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : '<span class="muted">每週固定</span>'}</td>
       <td class="num c-time nw">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
       <td class="muted c-period"><span class="nw">${esc(c.fromDate)}</span><br> 至 <span class="nw">${c.toDate ? esc(c.toDate) : '（未設定）'}</span>${courseExpiry(c) === 'over' ? '<br><span class="chip chip-red">已到期</span>' : courseExpiry(c) === 'soon' ? '<br><span class="chip chip-yellow">即將到期</span>' : ''}</td>
       <td class="c-status">${c.status === '進行中' ? (c.synced ? '<span class="chip chip-green">已包場</span>' : '<span class="chip chip-yellow">未同步</span>') : `<span class="chip chip-gray">${esc(c.status)}</span>`}${termHoldChip(c)}</td>
@@ -1184,7 +1185,7 @@ function renderCourses() {
         <span class="crs-arrow">${closed ? '▸' : '▾'}</span><b>${esc(g)}</b><span class="chip chip-gray">${list.length}</span>
         ${S.isManager && g !== UNCAT ? `<button class="btn btn-ghost btn-sm" style="margin-left:auto" data-act="renameCourseCat" data-id="${esc(g)}">改名</button>` : ''}
       </div>
-      ${closed ? '' : `<div style="padding:0 12px 6px;overflow-x:auto"><table class="tbl m-cards crs-tbl"><thead><tr>${S.isManager ? '<th></th>' : ''}<th>課程</th><th>教室</th><th>上課日</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`}
+      ${closed ? '' : `<div style="padding:0 12px 6px;overflow-x:auto"><table class="tbl m-cards crs-tbl"><thead><tr>${S.isManager ? '<th></th>' : ''}<th>課程</th><th>教室</th><th>星期</th><th>上課日</th><th>時間</th><th>期間</th><th>狀態</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`}
     </div>`;
   };
   const dowBar = `<div class="crs-dow"><span class="lbl">星期</span>${['', '一', '二', '三', '四', '五', '六', '日'].map(w => `<button class="${COURSE_UI.dow === w ? 'on' : ''}" data-act="filterCourseDow" data-id="${w}">${w ? w + '<small>' + dowCount(w) + '</small>' : '全部'}</button>`).join('')}</div>`;
