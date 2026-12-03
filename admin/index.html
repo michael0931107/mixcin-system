@@ -115,6 +115,19 @@
     .vd-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .vd-h b { font-size: .95rem; }
     .vd-h .muted { flex-basis: 100%; font-size: .72rem; }
+    .rp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 760px) { .rp-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
+    @media (max-width: 420px) { .rp-grid { grid-template-columns: repeat(2, 1fr); } }
+    .rp-m { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-decoration: none; color: inherit; padding: 12px 6px; transition: transform .1s, box-shadow .1s; }
+    a.rp-m:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); border-color: var(--red); }
+    .rp-m .n { font-size: 1.5rem; font-weight: 900; line-height: 1; }
+    .rp-m .s { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+    .rp-m.has .s { color: var(--red); font-weight: 700; }
+    .rp-m.none { background: #f6f4ef; color: #b5b0a6; border-style: dashed; }
+    .rp-m.now { border: 2px solid var(--red); }
+    .rp-m .ed { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; color: var(--muted); font-size: .75rem; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+    .rp-m .ed:hover { background: var(--red-soft); color: var(--red); }
+    .rp-years { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: nowrap; overflow-x: auto; }
     .vd-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: #fffdf8; }
     .vd-card.hot { border: 2px solid var(--red); background: var(--red-soft); }
     .vd-name { font-weight: 900; font-size: .92rem; line-height: 1.35; }
@@ -525,13 +538,14 @@ const ICON = {
   dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  reports: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
   videos: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4"/>',
   students: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -540,6 +554,7 @@ const VIEWS = [
   { id: 'bookings', name: '場地租借', icon: 'bookings' },
   { id: 'courses', name: '常態課程', icon: 'courses' },
   { id: 'videos', name: '結業影片', icon: 'videos' },
+  { id: 'reports', name: '營業報表', icon: 'reports' },
   { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
@@ -572,7 +587,7 @@ function initFirebase() {
     const saved = JSON.parse(store.get('mx_admin_session') || 'null');
     if (saved && saved.email === (user.email || '').toLowerCase() && saved.token) {
       applySession(saved); enterApp();
-      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, me: res.me, eventTypes: res.eventTypes || S.eventTypes }); saveSession(); renderNav(); }).catch(() => {});
+      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); }).catch(() => {});
     } else {
       loginMsg('驗證中…');
       exchangeToken(user);
@@ -620,10 +635,10 @@ function reloginSilently() {
 }
 
 function applySession(x) {
-  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues });
+  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues, reports: x.reports || S.reports });
 }
 function saveSession() {
-  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, links: S.links, staff: S.staff, venues: S.venues }));
+  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, links: S.links, staff: S.staff, venues: S.venues, reports: S.reports }));
 }
 
 function enterApp() {
@@ -764,7 +779,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, reports: viewReports, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -1399,6 +1414,37 @@ function videoEdit(id) {
     { submit: '儲存', onSubmit: f => setVideoStage(id, f.stage, f.note, f.link) });
 }
 
+/* ===== 營業報表：點月份直接開該月的收支報表 ===== */
+const REPORT_UI = { year: 0 };
+function viewReports() {
+  const R = S.reports || {};
+  setHead('點月份就會直接打開那個月的「每日收支報表」', `<a class="btn btn-ghost" href="${esc(R.folder || 'https://drive.google.com/drive/folders/1IbTGFfIwff4phumTpw2x_a7J57aE2d-J')}" target="_blank" rel="noopener">📁 開啟報表資料夾</a>`);
+  if (!REPORT_UI.year) REPORT_UI.year = +String(S.today || new Date().toISOString()).slice(0, 4);
+  renderReports();
+  api('adminBootstrap').then(res => { if (res.reports) { S.reports = res.reports; saveSession(); if (S.view === 'reports') renderReports(); } }).catch(() => {});
+}
+function renderReports() {
+  const R = S.reports || { months: {} }, M = R.months || {}, y = REPORT_UI.year;
+  const nowYm = String(S.today || '').slice(0, 7);
+  const years = Array.from(new Set(Object.keys(M).map(k => +k.slice(0, 4)).concat([+nowYm.slice(0, 4) || y, y]))).filter(Boolean).sort();
+  let html = `<div class="seg rp-years">${years.map(v => `<button type="button" class="${v === y ? 'on' : ''}" data-act="reportYear" data-id="${v}">${v} 年</button>`).join('')}</div><div class="rp-grid">`;
+  for (let m = 1; m <= 12; m++) {
+    const ym = y + '-' + String(m).padStart(2, '0'), url = M[ym], now = ym === nowYm ? ' now' : '';
+    const ed = S.isManager ? `<button type="button" class="ed" data-act="reportEdit" data-id="${ym}" title="設定這個月的報表連結">✎</button>` : '';
+    html += url
+      ? `<a class="rp-m has${now}" href="${esc(url)}" target="_blank" rel="noopener"><span class="n">${m}月</span><span class="s">開啟收支報表 ↗</span>${ed}</a>`
+      : `<div class="rp-m none${now}"><span class="n">${m}月</span><span class="s">${ym > nowYm ? '尚未到' : '尚無報表'}</span>${ed}</div>`;
+  }
+  html += '</div>' + (S.isManager ? '<p class="muted" style="margin-top:14px;font-size:.85rem">每月新增報表檔案後，按月份右上角的 ✎ 貼上檔案連結即可。</p>' : '');
+  $('#view').innerHTML = html;
+}
+function reportEdit(ym) {
+  const M = (S.reports || {}).months || {};
+  openModal(`${ym.replace('-', ' 年 ')} 月收支報表`, `
+    <div class="field"><label>報表連結（在雲端硬碟的檔案上按「共用 → 複製連結」後貼上；清空＝移除）</label><input class="input" name="url" value="${esc(M[ym] || '')}" placeholder="https://drive.google.com/..."></div>`,
+    { submit: '儲存', onSubmit: f => api('adminSaveReport', ym, f.url).then(res => { S.reports = res.reports; saveSession(); renderReports(); toast('已更新報表連結', 'ok'); }) });
+}
+
 function renderVideoTodo() {
   DATA.courses().then(res => {
     CACHE.courses = res.items;
@@ -1982,6 +2028,8 @@ document.addEventListener('click', e => {
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
     videoEdit: () => videoEdit(id),
+    reportEdit: () => { e.preventDefault(); reportEdit(id); },
+    reportYear: () => { REPORT_UI.year = +id; renderReports(); },
     videoNext: () => { const c = (CACHE.courses || []).find(x => x.id === id); const f = c && VIDEO_FLOW.find(x => x.key === videoStage(c)); if (f && f.next) setVideoStage(id, f.next, null, null); },
     toggleCourseCat: () => { const i = COURSE_UI.collapsed.indexOf(id); if (i >= 0) COURSE_UI.collapsed.splice(i, 1); else COURSE_UI.collapsed.push(id); saveCourseCollapsed(); renderCourses(); },
     moveCourses: () => {
