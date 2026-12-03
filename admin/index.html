@@ -1338,13 +1338,21 @@ function videoShootDate(c) {
   const s = (c.sessions || []);
   return s.length ? s[s.length - 1].date : '';
 }
+/* 結業拍要等最後一堂「下課後」才算拍完：當天還沒下課仍是即將拍攝 */
+function videoShot(c) {
+  const s = (c.sessions || []).slice(-1)[0];
+  if (!s || !s.date) return false;
+  if (s.date !== S.today) return s.date < S.today;
+  const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  return now >= String(s.end || '23:59').slice(0, 5);
+}
 function videoStage(c) {
   if (c.type !== '期課') return '';
   const v = c.video || {};
   if (v.stage) return v.stage;
   const d = videoShootDate(c);
   if (!d) return '';
-  if (d <= S.today) return '待上傳';
+  if (videoShot(c)) return '待上傳';
   return d <= addDays(S.today, 14) ? '即將拍攝' : '';
 }
 function videoTodoList(items) {
@@ -1411,7 +1419,7 @@ function renderVideos() {
       </div>`).join('')}
     </div>
     ${VIDEO_UI.showDone && skipped.length ? `<div class="card" style="margin-top:16px"><div class="card-title">不需影片（${skipped.length}）</div>${skipped.map(c => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(c.name)}</b><span class="muted">${esc(videoShootDate(c))}</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="videoEdit" data-id="${esc(c.id)}">更改</button></div>`).join('')}</div>` : ''}
-    <div class="muted" style="margin-top:10px">期課最後一堂就是結業拍：日期一過會自動出現在「待上傳」。不用拍影片的班（例如 1 對 1）按「更改」選「不需影片」就不會再提醒。</div>`;
+    <div class="muted" style="margin-top:10px">期課最後一堂就是結業拍：那堂下課後會自動移到「待上傳」。不用拍影片的班（例如 1 對 1）按「更改」選「不需影片」就不會再提醒。</div>`;
 }
 
 function setVideoStage(id, stage, note, link) {
