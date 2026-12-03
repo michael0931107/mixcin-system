@@ -1776,8 +1776,14 @@ function editCourse(id, tpl) {
           if (bad >= 0) { toast(`第 ${bad + 1} 堂的日期或時間不正確`, 'err'); return Promise.reject(); }
           const extra = { type: '期課', sessions, hold: !!form.querySelector('[name=hold]').checked, isPublic: !!form.querySelector('[name=isPublic]').checked,
             intro: f.intro || '', audience: f.audience || '', price: f.price || '', continueFrom: (tpl && tpl.continueFrom) || '' };
-          return api('adminSaveCourse', Object.assign(base, extra))
-            .then(() => { afterWrite('courses', 'rooms'); toast(`期課 ${sessions.length} 堂已同步到教室日曆${extra.hold ? '，後面時段已卡位' : ''}`, 'ok'); viewCourses(); });
+          const send = force => api('adminSaveCourse', Object.assign(base, extra, { force: !!force })).then(r => {
+            if (r && r.conflicts && r.conflicts.length) {
+              return confirmBox('有幾堂的教室已經有人用了', `<p>以下堂數在要上課的教室，跟日曆上的行程重疊：</p><ul style="margin:8px 0 0 18px">${r.conflicts.slice(0, 15).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.conflicts.length > 15 ? `<p class="muted">…還有 ${r.conflicts.length - 15} 個</p>` : ''}<p style="margin-top:10px">按「返回」回去換別間教室或時間；確定要排在一起再按「仍要儲存」。</p>`, '仍要儲存')
+                .then(ok => { if (!ok) throw new Error('cancel'); return send(true); });
+            }
+            afterWrite('courses', 'rooms'); toast(`期課 ${sessions.length} 堂已同步到教室日曆${extra.hold ? '，後面時段已卡位' : ''}`, 'ok'); viewCourses();
+          });
+          return send(false);
         }
         const days = [...form.querySelectorAll('input[name=wd]:checked')].map(x => x.value).join('');
         return api('adminSaveCourse', Object.assign(base, { type: '每週', days, start: f.start, end: f.end, fromDate: f.fromDate, toDate: f.toDate }))
