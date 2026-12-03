@@ -104,6 +104,10 @@
     .nav button.on { background: var(--yellow); color: var(--red-dark); }
     .nav svg { width: 17px; height: 17px; flex-shrink: 0; }
     .nav .ext { margin-left: auto; opacity: .6; font-size: .72rem; }
+    body.ro button[data-act=manageTpl], body.ro button[data-act=editTpl], body.ro button[data-act=delTpl], body.ro button[data-act=editLog], body.ro button[data-act=delLog], body.ro button[data-act=newShiftOn], body.ro button[data-act=delShift], body.ro button[data-act=copyWeek], body.ro button[data-act=newBooking], body.ro button[data-act=approve], body.ro button[data-act=cancelBk], body.ro button[data-act=delBk], body.ro button[data-act=editCourse], body.ro button[data-act=continueCourse], body.ro button[data-act=endCourse], body.ro button[data-act=enrollStudent], body.ro button[data-act=newCourseCat], body.ro button[data-act=extendCourse], body.ro button[data-act=mkFolder], body.ro button[data-act=renameCourseCat], body.ro button[data-act=videoEdit], body.ro button[data-act=videoNext], body.ro button[data-act=moveCourses], body.ro button[data-act=delCourse], body.ro button[data-act=editEvent], body.ro button[data-act=delEvent], body.ro button[data-act=editAdmin], body.ro button[data-act=delAdmin] { display: none !important; }
+    body.ro .crs-pick, body.ro .c-pick { display: none !important; }
+    body.ro .task { cursor: default; }
+    body.ro .tbl.m-cards.crs-tbl tr { padding-left: 2px; }
     .nav .ext.badge { opacity: 1; background: var(--yellow); color: var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 900; font-size: .75rem; }
     .vd-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .vd-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: start; }
@@ -526,6 +530,8 @@ const ICON = {
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
+const isViewer = () => !!(S.me && S.me.role === '僅觀看');
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -540,6 +546,7 @@ const VIEWS = [
 ];
 
 function renderNav() {
+  document.body.classList.toggle('ro', isViewer());
   $('#nav').innerHTML = VIEWS.map(v => `<button type="button" data-act="go" data-id="${v.id}" class="${S.view === v.id ? 'on' : ''}">${icon(v.icon)}${v.name}<span class="ext" data-badge="${v.id}"></span></button>`).join('');
   const L = S.links || {};
   $('#extNav').innerHTML = [
@@ -1801,7 +1808,7 @@ function viewSettings() {
       <form id="addMemberForm" class="member-add">
         <input class="input" type="email" name="email" required placeholder="員工的 Google 信箱，例如 name@gmail.com" autocomplete="off">
         <input class="input" name="name" placeholder="姓名（選填）" autocomplete="off">
-        <select class="input" name="role">${['行政櫃台', '主管', '最高管理員'].map(r => `<option>${r}</option>`).join('')}</select>
+        <select class="input" name="role">${['行政櫃台', '主管', '最高管理員', '僅觀看'].map(r => `<option>${r}</option>`).join('')}</select>
         <button class="btn btn-red" type="submit">＋ 新增成員</button>
       </form>
       <div id="adminList"><div class="loading">載入中…</div></div></div>` + html;
@@ -1849,7 +1856,7 @@ function loadAdmins() {
       ${res.items.map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="m-full m-order">${esc(a.email || '—')}</td><td><span class="chip chip-yellow">${esc(a.role)}</span></td>
       <td>${a.status === '啟用' ? '<span class="chip chip-green">啟用</span>' : '<span class="chip chip-gray">停用</span>'}</td><td class="muted m-hide">${esc(a.lastLogin || '')}</td>
       <td class="m-act" style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-act="editAdmin" data-id="${esc(a.name)}">編輯</button>${a.email !== S.me.email ? `<button class="btn btn-ghost btn-sm" data-act="delAdmin" data-id="${esc(a.name)}">移除</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-      <div class="muted" style="margin-top:10px">新增後，對方到這個後台網址按「使用 Google 帳號登入」就能進來，不需要密碼。<br>行政櫃台：可勾選工作、寫日誌、處理場租、登記活動。主管：另可排班、管理課程與工作項目、刪除訂單。最高管理員：另可管理帳號。</div>`;
+      <div class="muted" style="margin-top:10px">新增後，對方到這個後台網址按「使用 Google 帳號登入」就能進來，不需要密碼。<br>行政櫃台：可勾選工作、寫日誌、處理場租、登記活動。主管：另可排班、管理課程與工作項目、刪除訂單。最高管理員：另可管理帳號。僅觀看：所有頁面都能看，但不能勾選、新增或修改任何資料。</div>`;
   });
 }
 
@@ -1859,7 +1866,7 @@ function editAdmin(name) {
     <div class="grid g2">
       <div class="field"><label>姓名</label><input class="input" name="name" value="${esc(a.name || '')}" placeholder="選填"></div>
       <div class="field"><label>登入用的 Google 帳號</label><input class="input" type="email" name="email" value="${esc(a.email || '')}" required placeholder="name@gmail.com"></div>
-      <div class="field"><label>角色</label><select class="input" name="role">${['行政櫃台', '主管', '最高管理員'].map(r => `<option ${r === a.role ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+      <div class="field"><label>角色</label><select class="input" name="role">${['行政櫃台', '主管', '最高管理員', '僅觀看'].map(r => `<option ${r === a.role ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
       <div class="field"><label>狀態</label><select class="input" name="status">${['啟用', '停用'].map(r => `<option ${r === a.status ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
     </div>
 `,
@@ -1923,6 +1930,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+  if (isViewer() && RO_BLOCK.includes(act)) { toast('你的帳號是「僅觀看」，只能看不能修改', 'err'); return; }
   const A = {
     menu: () => $('#side').classList.toggle('open'),
     go: () => go(id),
