@@ -2158,6 +2158,35 @@
       };
     })();
     document.addEventListener('visibilitychange', () => { if (document.hidden && window.roPresenceActive) window.roPresence.leave(); });
+
+
+    // ---------- 工作人員自己選的角色造型（staffChar/{帳號代碼}：{ name, ch }）----------
+    window.staffChars = (function () {
+      let map = {}, unsub = null;
+      const fns = [];
+      const col = () => firebase.firestore().collection('staffChar');
+      return {
+        get: name => map[name] || '',
+        all: () => map,
+        onUpdate: fn => fns.push(fn),
+        start() {
+          if (unsub || !fbReady()) return;
+          unsub = col().onSnapshot(snap => {
+            const m = {};
+            snap.forEach(d => { const x = d.data(); if (x.name) m[x.name] = x.ch || ''; });
+            map = m;
+            fns.forEach(fn => { try { fn(map); } catch (e) { console.warn(e); } });
+          }, e => console.warn('[staffChar]', e.message));
+        },
+        save(name, ch) {
+          if (!fbReady()) return Promise.reject(new Error('目前無法連線，請重新整理後再試'));
+          return fsAcct().then(acct => {
+            if (!acct.key) throw new Error('找不到員工帳號');
+            return col().doc(acct.key).set({ name: name, ch: ch, ts: firebase.firestore.FieldValue.serverTimestamp() });
+          }).then(() => { map[name] = ch; fns.forEach(fn => { try { fn(map); } catch (e) {} }); });
+        }
+      };
+    })();
     // 組織架構：MIXCIN 競演團 MIXCIN Academy Repertory Company (MIXCIN Rep Co.)
     const DIVISIONS = [
       { name: '競技賽事部', abbr: 'COMP DIV', units: ['街舞組', 'K-POP組', '舞道修練組', 'Solo & Battle組'] },
@@ -2671,6 +2700,7 @@
     function loadAfterHome() {
       loadEvents();
       loadDirectory();
+      if (window.staffChars) window.staffChars.start();
       if (session.isStaff) api('getTeamsAndMembers', idToken).then(m => { globalTeamMap = m || {}; }).catch(() => {});
       const active = document.querySelector('#mainTab .nav-link.active');
       if (active && active.getAttribute('data-bs-target') === '#tab-staff') loadStaffArea();
@@ -3127,10 +3157,10 @@
       const m = me();
       const hc = document.getElementById('heroChar');
       if (hc) {
-        const ch = m && validChar(m.character) ? m.character : '';
+        const ch = m ? (validChar(m.character) ? m.character : '') : myStaffCh();
         document.getElementById('heroCharImg').src = charCard(ch || 'g1');
         document.getElementById('heroCharTip').textContent = ch ? '換造型' : '選我的角色';
-        hc.classList.toggle('d-none', !m);
+        hc.classList.toggle('d-none', !m && !(session && session.isStaff));
       }
       document.getElementById('heroSub').textContent = m
         ? `嗨，${m.name}${m.relation === '家長' ? ' 的家長' : ''}！今天也一起努力吧。`
@@ -3160,6 +3190,7 @@
       document.getElementById('profileTags').innerHTML = session.isStaff ? '<span class="small" style="color:var(--mx-mist)">從上方選單選擇要查看的團員</span>' : '';
       document.getElementById('profileAvatar').innerHTML = '<i class="bi bi-person-fill"></i>';
       document.getElementById('charPanel').classList.add('d-none');
+      if (session.isStaff) renderStaffCharPanel();
       document.getElementById('memberFieldset').disabled = true;
       document.getElementById('avatarBtn').classList.add('d-none');
       document.getElementById('accountsCard').classList.add('d-none');
@@ -3173,6 +3204,13 @@
       const cur = validChar(p.character) ? p.character : '';
       const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
       charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll };
+      document.getElementById('charPanel').classList.remove('d-none');
+      drawCharPicker();
+    }
+    // 工作人員自己的造型：全部解鎖，名字直接用員工名稱
+    function renderStaffCharPanel() {
+      const cur = myStaffCh();
+      charState = { no: '', staffSelf: true, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: 99, realLv: 99, all: true };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
@@ -3198,7 +3236,7 @@
         `<div class="char-sec">MIXCIN 團服款 <span>Lv.7 以上的資深團員限定</span></div>` + list.filter(x => x[0].startsWith('m')).map(cell).join('');
       const unlocked = CHAR_ALL.filter(x => x[2] <= charState.realLv).length;
       const nextLv = CHAR_ALL.map(x => x[2]).filter(n => n > charState.realLv).sort((a, b) => a - b)[0];
-      document.getElementById('charUnlockInfo').innerHTML = charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>24 款造型都可以自由選` : `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
+      document.getElementById('charUnlockInfo').innerHTML = charState.staffSelf ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>這是你自己（${esc(session.name || '工作人員')}）在討論區和大廳的角色，24 款都可以選` : charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>24 款造型都可以自由選` : `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
         (nextLv ? `・升到 Lv.${nextLv} 再解鎖 ${CHAR_ALL.filter(x => x[2] === nextLv).length} 款` : '・全部解鎖了！') +
         (session.isStaff ? '（員工可直接幫團員設定任何造型）' : '');
       document.getElementById('charPreview').src = charCard(charState.pick);
@@ -3209,6 +3247,15 @@
     }
     function saveCharacterPick() {
       const c = charState.pick, no = charState.no;
+      if (charState.staffSelf) {
+        busyOn('套用造型…');
+        return window.staffChars.save(session.name || 'MIXCIN', c).finally(busyOff).then(() => {
+          charState.saved = c; drawCharPicker(); updateHeroAndLabels();
+          if (window.roPresenceActive && window.roPresence) window.roPresence.update({ ch: c });
+          renderRoScene();
+          toast('你的角色造型已更新！');
+        }).catch(err => toast(errMsg(err), true));
+      }
       api('saveCharacter', no, c, idToken).then(() => {
         charState.saved = c;
         const m = myLinkedList.find(x => x.studentNo === no); if (m) m.character = c;
@@ -3630,8 +3677,13 @@
     const STAR_IMG = 'https://michael0931107.github.io/mixcin-system/star_front.png?v=2';
     let forumPosts = [], roSel = '', forumTimer = null;
     const roKey = p => p.staff ? 'staff:' + p.author : (p.studentNo || p.author);
+    function staffCh(name) { const c = window.staffChars ? window.staffChars.get(name) : ''; return validChar(c) ? c : ''; }
+    function myStaffCh() { return session && session.isStaff ? staffCh(session.name || 'MIXCIN') : ''; }
     function roFigure(p) {
-      if (p.staff) return `<img src="${STAR_IMG}" alt="">`;
+      if (p.staff) {
+        const c = validChar(p.character) ? p.character : staffCh(p.author);
+        return c ? `<img class="card" src="${charCard(c)}" alt="">` : `<img src="${STAR_IMG}" alt="">`;
+      }
       if (validChar(p.character)) return `<img class="card" src="${charCard(p.character)}" alt="">`;
       if (/^data:image\/(jpeg|png|webp);base64,/.test(p.avatar || '')) return `<img class="pic" src="${p.avatar}" alt="">`;
       return `<img src="${STAR_IMG}" alt="">`;
@@ -3661,7 +3713,7 @@
       const m = me(), k = roMeKey();
       const pos = roPos[k] || roLoadPos() || { x: 50, y: 0.3 };
       return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y }
-        : { no: '', k, name: session.name || 'MIXCIN', ch: '', staff: true, x: pos.x, y: pos.y };
+        : { no: '', k, name: session.name || 'MIXCIN', ch: myStaffCh(), staff: true, x: pos.x, y: pos.y };
     }
     function roJoinPresence() {
       if (!roLive() || !roMeKey()) return;
@@ -3671,6 +3723,10 @@
     function roLeavePresence() {
       if (window.roPresenceActive && window.roPresence) { window.roPresenceActive = false; window.roPresence.leave(); }
     }
+    if (window.staffChars) window.staffChars.onUpdate(() => {
+      renderRoScene(); updateHeroAndLabels();
+      if (charState.staffSelf && charState.saved !== myStaffCh() && charState.pick === charState.saved) { charState.saved = charState.pick = myStaffCh() || 'g1'; drawCharPicker(); }
+    });
     if (window.roPresence) window.roPresence.onUpdate(list => {
       const before = roOnline;
       roOnline = new Map(list.map(d => [d.k, d]));
@@ -3719,7 +3775,7 @@
       if (mk) {
         const m = me(), said = seen.get(mk);
         people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true }
-          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
+          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, character: myStaffCh(), content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
       }
       return { people, newest: all[0] ? roKey(all[0]) : '' };
     }
