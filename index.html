@@ -668,6 +668,11 @@
     /* ===== RO 式可走動地圖 ===== */
     .ro-scene { height: 470px; cursor: pointer; transition: opacity .25s; background-size: cover !important; background-position: center bottom !important; }
     .ro-scene.fade { opacity: 0; }
+    .ro-char.away { opacity: .55; }
+    .ro-char.away .ro-bubble { display: none; }
+    .ro-char.online .name::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3BD16F; margin-right: 4px; vertical-align: 1px; }
+    .ro-online { align-self: center; font-size: 12px; font-weight: 900; color: #fff; background: rgba(27,20,22,.7); border-radius: 999px; padding: 3px 10px; }
+    .ro-online i { color: #3BD16F; font-size: 8px; vertical-align: 1px; }
     .ro-char { transition-property: left, bottom; transition-timing-function: linear; }
     .ro-char .fig { width: var(--w, 72px); transform-origin: 50% 100%; }
     .ro-char.face-l .fig img { transform: scaleX(-1); }
@@ -2088,6 +2093,71 @@
       })
     };
 
+
+    // ---------- 討論區地圖：即時同步（誰在線上、站在哪裡）----------
+    // 每個人寫自己的 presence/{id}：{ map, k, name, ch, staff, x, y, ts }；同一張地圖的人用 onSnapshot 即時收到
+    window.roPresence = (function () {
+      let unsub = null, map = '', docId = '', me = null, beat = null, lastWrite = 0, pendingTimer = null;
+      const listeners = [];
+      const ONLINE_MS = 3 * 60 * 1000;
+      const col = () => firebase.firestore().collection('presence');
+      function write(extra) {
+        if (!docId || !me) return;
+        const d = Object.assign({ map: map, k: me.k, name: me.name, ch: me.ch || '', staff: !!me.staff, x: me.x, y: me.y,
+          ts: firebase.firestore.FieldValue.serverTimestamp() }, extra || {});
+        lastWrite = Date.now();
+        col().doc(docId).set(d).catch(e => console.warn('[presence]', e.message));
+      }
+      function emit(list) { listeners.forEach(fn => { try { fn(list); } catch (e) { console.warn(e); } }); }
+      return {
+        available: () => fbReady(),
+        onUpdate: fn => listeners.push(fn),
+        // 進入某張地圖（info: { no, k, name, ch, staff, x, y }）
+        join(newMap, info) {
+          if (!fbReady()) return Promise.resolve(false);
+          me = Object.assign({}, info);
+          return fsAcct().then(acct => {
+            docId = info.no && (acct.nos || []).indexOf(info.no) >= 0 ? info.no : acct.key;
+            if (!docId) return false;
+            if (map !== newMap || !unsub) {
+              if (unsub) unsub();
+              map = newMap;
+              unsub = col().where('map', '==', map).onSnapshot(snap => {
+                const now = Date.now();
+                const list = [];
+                snap.forEach(doc => {
+                  const d = doc.data();
+                  const t = d.ts ? d.ts.toMillis() : now;   // 剛寫入還沒回傳伺服器時間的，視為現在
+                  if (doc.id !== docId && now - t < ONLINE_MS) list.push(Object.assign({ id: doc.id }, d));
+                });
+                emit(list);
+              }, e => console.warn('[presence] listen', e.message));
+            }
+            write();
+            clearInterval(beat);
+            beat = setInterval(() => { if (!document.hidden) write(); }, 60000);   // 每分鐘報一次「我還在」
+            return true;
+          }).catch(() => false);
+        },
+        // 移動：最多每 0.4 秒寫一次，最後一個位置一定會送出
+        move(x, y) {
+          if (!me) return;
+          me.x = x; me.y = y;
+          clearTimeout(pendingTimer);
+          const wait = Math.max(0, 400 - (Date.now() - lastWrite));
+          pendingTimer = setTimeout(() => write(), wait);
+        },
+        update(info) { if (me) { Object.assign(me, info); write(); } },
+        leave() {
+          clearInterval(beat); clearTimeout(pendingTimer);
+          if (unsub) { unsub(); unsub = null; }
+          if (docId && me && fbReady()) col().doc(docId).set({ map: '', k: me.k, name: me.name, ch: me.ch || '', staff: !!me.staff, x: me.x, y: me.y,
+            ts: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+          map = ''; emit([]);
+        }
+      };
+    })();
+    document.addEventListener('visibilitychange', () => { if (document.hidden && window.roPresenceActive) window.roPresence.leave(); });
     // 組織架構：MIXCIN 競演團 MIXCIN Academy Repertory Company (MIXCIN Rep Co.)
     const DIVISIONS = [
       { name: '競技賽事部', abbr: 'COMP DIV', units: ['街舞組', 'K-POP組', '舞道修練組', 'Solo & Battle組'] },
@@ -2747,7 +2817,7 @@
       if (id === 'tab-rollcall') loadRollcallSessions();
       if (id === 'tab-tasks') loadTasks();
       if (id === 'tab-family') loadDirectory();
-      if (id === 'tab-forum') { loadPosts(); startForumAuto(); }
+      if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else roLeavePresence();
       if (id === 'tab-dm') loadDm();
       if (id === 'tab-shop') loadShop();
       if (id === 'tab-member') renderCurrentProfile();
@@ -3579,25 +3649,77 @@
     const roPos = {};          // k -> { x: 0-100 (%), y: 0-1 (0 = 最前面) }
     let roPendingPortal = null, roWanderTimer = null;
     const roFloorH = () => (window.innerWidth < 768 ? 64 : 110);   // 可走動的地板高度（px）
-    function roMeKey() { const m = me(); return m ? m.studentNo : ''; }
+    function roMeKey() {
+      const m = me();
+      if (m) return m.studentNo;
+      return session && session.isStaff ? 'staff:' + (session.name || 'MIXCIN') : '';
+    }
+    // ---------- 即時同步：線上的人 ----------
+    let roOnline = new Map();
+    const roLive = () => !!(window.roPresence && window.roPresence.available());
+    function roMeInfo() {
+      const m = me(), k = roMeKey();
+      const pos = roPos[k] || roLoadPos() || { x: 50, y: 0.3 };
+      return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y }
+        : { no: '', k, name: session.name || 'MIXCIN', ch: '', staff: true, x: pos.x, y: pos.y };
+    }
+    function roJoinPresence() {
+      if (!roLive() || !roMeKey()) return;
+      window.roPresenceActive = true;
+      window.roPresence.join(roMap, roMeInfo());
+    }
+    function roLeavePresence() {
+      if (window.roPresenceActive && window.roPresence) { window.roPresenceActive = false; window.roPresence.leave(); }
+    }
+    if (window.roPresence) window.roPresence.onUpdate(list => {
+      const before = roOnline;
+      roOnline = new Map(list.map(d => [d.k, d]));
+      const moved = [];
+      roOnline.forEach((d, k) => {
+        const p = roPos[k];
+        if (!p) roPos[k] = { x: d.x, y: d.y };
+        else if (Math.abs(p.x - d.x) > 0.2 || Math.abs(p.y - d.y) > 0.01) moved.push([k, d.x, d.y]);
+      });
+      renderRoScene();
+      moved.forEach(([k, x, y]) => roMove(k, x, y));
+    });
+    document.addEventListener('visibilitychange', () => {
+      const pane = document.getElementById('tab-forum');
+      if (!document.hidden && pane && pane.classList.contains('active')) roJoinPresence();
+    });
     function roSavePos() { try { const k = roMeKey(); if (k && roPos[k]) localStorage.setItem('mx_ro_pos_' + roMap, JSON.stringify(roPos[k])); } catch (e) {} }
     function roLoadPos() { try { return JSON.parse(localStorage.getItem('mx_ro_pos_' + roMap) || 'null'); } catch (e) { return null; } }
 
     function roPeople() {
       const mobile = window.innerWidth < 768;
-      const max = mobile ? 6 : 10;
+      const max = mobile ? 8 : 14;
       const all = [];
       forumPosts.forEach(p => { all.push(p); (p.replies || []).forEach(r => all.push(r)); });
       all.sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''));
       const seen = new Map();
       all.forEach(m => { const k = roKey(m); if (!seen.has(k)) seen.set(k, m); });
-      let people = [...seen.values()];
-      const mine = me();
-      if (mine) people = people.filter(p => p.studentNo !== mine.studentNo);
-      people = people.slice(0, mine ? max - 1 : max);
-      if (mine) {
-        const said = seen.get(mine.studentNo);
-        people.push({ studentNo: mine.studentNo, author: mine.name, character: mine.character, avatar: mine.avatar, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
+      const mk = roMeKey();
+      // 1) 線上的人（真的在這張地圖上）
+      const people = [];
+      roOnline.forEach((d, k) => {
+        if (k === mk) return;
+        const said = seen.get(k);
+        people.push({ studentNo: d.staff ? '' : k, author: d.name, character: d.ch, staff: d.staff, avatar: said ? said.avatar : '',
+          content: said ? said.content : '', createdAt: said ? said.createdAt : '', online: true });
+      });
+      // 2) 最近有發言、但不在線上的人：站在原地（半透明）
+      if (!roLive() || people.length < max - 1) {
+        [...seen.values()].forEach(p => {
+          const k = roKey(p);
+          if (k === mk || roOnline.has(k) || people.length >= max - 1) return;
+          people.push(Object.assign({}, p, { away: roLive() }));
+        });
+      }
+      // 3) 自己
+      if (mk) {
+        const m = me(), said = seen.get(mk);
+        people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true }
+          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
       }
       return { people, newest: all[0] ? roKey(all[0]) : '' };
     }
@@ -3619,7 +3741,8 @@
       const map = RO_MAPS[roMap];
       scene.style.background = `#EEECF1 url(${map.bg}) center bottom / cover no-repeat`;
       document.getElementById('roMapBar').innerHTML = Object.entries(RO_MAPS).map(([id, m]) =>
-        `<button type="button" class="${id === roMap ? 'on' : ''}" onclick="event.stopPropagation();roGoMap('${id}')"><i class="bi bi-geo-alt-fill me-1"></i>${m.name}</button>`).join('');
+        `<button type="button" class="${id === roMap ? 'on' : ''}" onclick="event.stopPropagation();roGoMap('${id}')"><i class="bi bi-geo-alt-fill me-1"></i>${m.name}</button>`).join('')
+        + (roLive() ? `<span class="ro-online"><i class="bi bi-circle-fill"></i> 線上 ${roOnline.size + (roMeKey() ? 1 : 0)} 人</span>` : '');
       const mobile = window.innerWidth < 768;
       const { people, newest } = roPeople();
       const keep = new Set();
@@ -3639,7 +3762,7 @@
           el.innerHTML = '<div class="fig" style="position:relative"></div><div class="name"></div>';
           roPlace(el, roPos[k], 0);
         }
-        el.className = `ro-char ${p.isMe ? 'me' : ''} ${roSel === k ? 'sel' : ''} ${el.classList.contains('walking') ? 'walking' : ''} ${el.classList.contains('face-l') ? 'face-l' : ''}`;
+        el.className = `ro-char ${p.isMe ? 'me' : ''} ${p.online ? 'online' : ''} ${p.away ? 'away' : ''} ${roSel === k ? 'sel' : ''} ${el.classList.contains('walking') ? 'walking' : ''} ${el.classList.contains('face-l') ? 'face-l' : ''}`;
         el.title = p.author;
         el.querySelector('.fig').style.setProperty('--d', '-' + (hashNum(k) % 20) / 10 + 's');
         el.querySelector('.fig').innerHTML = (p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '') + roFigure(p);
@@ -3684,6 +3807,7 @@
       const k = roMeKey();
       if (!k) return toast('登入團員帳號後就能在地圖上走動', true);
       roMove(k, x, y, () => { roSavePos(); if (portalTo) roGoMap(portalTo, true); });
+      if (roLive() && window.roPresenceActive) window.roPresence.move(x, y);
     }
 
     function roGoMap(id, viaDoor) {
@@ -3700,8 +3824,11 @@
         const k = roMeKey();
         const back = RO_MAPS[id].portals.find(p => p.to === from);
         if (k && viaDoor && back) roPos[k] = { x: back.x + (back.x > 50 ? -7 : 7), y: 0.7 };
+        roOnline = new Map();
+        if (k && !roPos[k]) roPos[k] = roLoadPos() || { x: 50, y: 0.3 };
         renderRoScene();
-        if (k && viaDoor) roSavePos();
+        if (k) roSavePos();
+        if (roLive()) roJoinPresence();
         scene.classList.remove('fade');
       }, 260);
     }
@@ -3711,7 +3838,7 @@
       if (roWanderTimer) return;
       roWanderTimer = setInterval(() => {
         const pane = document.getElementById('tab-forum');
-        if (!pane || !pane.classList.contains('active') || document.hidden) return;
+        if (!pane || !pane.classList.contains('active') || document.hidden || roLive()) return;
         const mk = roMeKey();
         const others = Object.keys(roPos).filter(k => k !== mk);
         if (!others.length) return;
