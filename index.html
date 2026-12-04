@@ -638,7 +638,7 @@
     @keyframes roIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
     @keyframes roHop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 100% { transform: translateY(0); } }
     @keyframes roPop { from { opacity: 0; transform: translate(-50%, 8px) scale(.8); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
-    .ro-hint { position: absolute; left: 14px; top: 12px; font-size: 12px; color: rgba(255,255,255,.6); }
+    .ro-hint { position: absolute; right: 14px; top: 14px; font-size: 12px; color: rgba(255,255,255,.6); }
     .ro-chatbar { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 3px solid var(--mx-line); border-top: 0; border-radius: 0 0 22px 22px; padding: 12px 14px; box-shadow: var(--mx-shadow); margin-bottom: 18px; }
     .ro-me { width: 56px; flex-shrink: 0; }
     .ro-me img { width: 100%; border-radius: 10px; border: 2px solid var(--mx-ink); display: block; }
@@ -665,6 +665,29 @@
       .ro-me { width: 42px; }
     }
     @media (prefers-reduced-motion: reduce) { .ro-char .fig, .ro-bubble { animation: none; } }
+    /* ===== RO 式可走動地圖 ===== */
+    .ro-scene { height: 470px; cursor: pointer; transition: opacity .25s; background-size: cover !important; background-position: center bottom !important; }
+    .ro-scene.fade { opacity: 0; }
+    .ro-char { transition-property: left, bottom; transition-timing-function: linear; }
+    .ro-char .fig { width: var(--w, 72px); transform-origin: 50% 100%; }
+    .ro-char.face-l .fig img { transform: scaleX(-1); }
+    .ro-char.walking .fig { animation: roWalk .32s ease-in-out infinite; }
+    @keyframes roWalk { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+    .ro-mapbar { position: absolute; left: 12px; top: 10px; z-index: 300; display: flex; gap: 6px; }
+    .ro-mapbar button { border: 2.5px solid var(--mx-ink); border-radius: 999px; background: #fff; font-weight: 900; font-size: 13px; padding: 3px 12px; box-shadow: 2px 2px 0 var(--mx-ink); }
+    .ro-mapbar button.on { background: var(--mx-yellow); }
+    .ro-portal { position: absolute; transform: translateX(-50%); z-index: 5; display: flex; flex-direction: column; align-items: center; border: 0; background: none; padding: 0; cursor: pointer; }
+    .ro-portal .door { width: 62px; height: 92px; border: 3px solid var(--mx-ink); border-radius: 10px 10px 4px 4px; background: linear-gradient(#FFF1B8, #FFD84D); box-shadow: 0 0 18px rgba(255, 216, 77, .9); position: relative; animation: roGlow 1.6s ease-in-out infinite; }
+    .ro-portal .door::after { content: ""; position: absolute; right: 9px; top: 46px; width: 7px; height: 7px; border-radius: 50%; background: var(--mx-ink); }
+    .ro-portal .lbl { margin-top: 4px; font-size: 12px; font-weight: 900; background: var(--mx-red); color: #fff; border: 2px solid var(--mx-ink); border-radius: 6px; padding: 0 8px; white-space: nowrap; }
+    @keyframes roGlow { 0%, 100% { box-shadow: 0 0 10px rgba(255, 216, 77, .6); } 50% { box-shadow: 0 0 24px rgba(255, 216, 77, 1); } }
+    .ro-ping { position: absolute; width: 26px; height: 10px; border: 3px solid var(--mx-red); border-radius: 50%; transform: translate(-50%, 50%); pointer-events: none; animation: roPing .6s ease-out forwards; z-index: 1; }
+    @keyframes roPing { from { opacity: 1; transform: translate(-50%, 50%) scale(.4); } to { opacity: 0; transform: translate(-50%, 50%) scale(1.6); } }
+    @media (max-width: 767.98px) {
+      .ro-scene { height: 340px; }
+      .ro-portal .door { width: 44px; height: 66px; } .ro-portal .door::after { top: 32px; }
+      .ro-mapbar button { font-size: 12px; padding: 2px 9px; }
+    }
     /* 背景：MIXCIN 教室卡通版 */
     .ro-scene { background: #EEECF1 url(https://michael0931107.github.io/mixcin-system/forum_bg.svg?v=5) center bottom / cover no-repeat; }
     .ro-scene::before, .ro-sign, .ro-beam, .ro-floor { display: none; }
@@ -779,10 +802,6 @@
 
   <!-- 入口：未登入 / 未註冊時只會看到這裡 -->
   <section class="gate" id="gate">
-    <div class="gate-chars" aria-hidden="true">
-      <img src="https://michael0931107.github.io/mixcin-system/char_b1.jpg" alt="" class="char-card gate-b">
-      <img src="https://michael0931107.github.io/mixcin-system/char_g1.jpg" alt="" class="char-card gate-g">
-    </div>
     <img src="https://michael0931107.github.io/mixcin-system/star_front.png?v=2" alt="" class="gate-star" aria-hidden="true">
     <div class="gate-card">
       <div class="gate-step on" id="gateLoading">
@@ -1113,8 +1132,9 @@
             <div class="ro-sign">MIXCIN <span>STREET</span></div>
             <div class="ro-beam b1"></div><div class="ro-beam b2"></div>
             <div class="ro-floor"></div>
+            <div class="ro-mapbar" id="roMapBar"></div>
             <div class="ro-stage" id="roStage"></div>
-            <div class="ro-hint" id="roHint">點角色可以看他的發言</div>
+            <div class="ro-hint" id="roHint">點地板走路・點門換地圖・點角色看他的發言</div>
           </div>
           <!-- 發言列 -->
           <div class="ro-chatbar">
@@ -3549,43 +3569,174 @@
     function roShort(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
     function hashNum(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
-    function renderRoScene() {
-      const stage = document.getElementById('roStage');
-      if (!stage) return;
+    // ---------- 可走動地圖（RO 式）----------
+    // 之後要新增團隊基地，只要在這裡加一張地圖＋一個門就好
+    const RO_MAPS = {
+      lobby:  { name: '教室大廳', bg: 'https://michael0931107.github.io/mixcin-system/forum_lobby.svg?v=1', portals: [{ x: 95, to: 'studio', label: '舞蹈教室' }] },
+      studio: { name: '舞蹈教室', bg: 'https://michael0931107.github.io/mixcin-system/forum_bg.svg?v=5', portals: [{ x: 5, to: 'lobby', label: '教室大廳' }] }
+    };
+    let roMap = (() => { try { return RO_MAPS[localStorage.getItem('mx_ro_map')] ? localStorage.getItem('mx_ro_map') : 'lobby'; } catch (e) { return 'lobby'; } })();
+    const roPos = {};          // k -> { x: 0-100 (%), y: 0-1 (0 = 最前面) }
+    let roPendingPortal = null, roWanderTimer = null;
+    const roFloorH = () => (window.innerWidth < 768 ? 64 : 110);   // 可走動的地板高度（px）
+    function roMeKey() { const m = me(); return m ? m.studentNo : ''; }
+    function roSavePos() { try { const k = roMeKey(); if (k && roPos[k]) localStorage.setItem('mx_ro_pos_' + roMap, JSON.stringify(roPos[k])); } catch (e) {} }
+    function roLoadPos() { try { return JSON.parse(localStorage.getItem('mx_ro_pos_' + roMap) || 'null'); } catch (e) { return null; } }
+
+    function roPeople() {
       const mobile = window.innerWidth < 768;
-      const max = mobile ? 4 : 7;
-      // 依時間排出每個人最新的一句（含回覆）
+      const max = mobile ? 6 : 10;
       const all = [];
       forumPosts.forEach(p => { all.push(p); (p.replies || []).forEach(r => all.push(r)); });
       all.sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''));
       const seen = new Map();
       all.forEach(m => { const k = roKey(m); if (!seen.has(k)) seen.set(k, m); });
-      let people = [...seen.values()].slice(0, max);
-      // 自己一定站在台上
+      let people = [...seen.values()];
       const mine = me();
-      if (mine && !people.some(p => p.studentNo === mine.studentNo)) {
-        people = people.slice(0, max - 1);
-        people.push({ studentNo: mine.studentNo, author: mine.name, character: mine.character, avatar: mine.avatar, content: '', createdAt: '' });
+      if (mine) people = people.filter(p => p.studentNo !== mine.studentNo);
+      people = people.slice(0, mine ? max - 1 : max);
+      if (mine) {
+        const said = seen.get(mine.studentNo);
+        people.push({ studentNo: mine.studentNo, author: mine.name, character: mine.character, avatar: mine.avatar, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
       }
-      const newest = all[0] ? roKey(all[0]) : '';
+      return { people, newest: all[0] ? roKey(all[0]) : '' };
+    }
+
+    function roPlace(el, pos, ms) {
+      const fh = roFloorH();
+      el.style.transitionDuration = (ms || 0) + 'ms';
+      el.style.left = pos.x + '%';
+      el.style.bottom = (8 + pos.y * fh) + 'px';
+      el.style.zIndex = 200 - Math.round(pos.y * 100);
+      const base = window.innerWidth < 768 ? 52 : 72;
+      el.querySelector('.fig').style.setProperty('--w', (base * (1 - 0.22 * pos.y)) + 'px');
+    }
+
+    function renderRoScene() {
+      const stage = document.getElementById('roStage');
+      if (!stage) return;
+      const scene = document.getElementById('roScene');
+      const map = RO_MAPS[roMap];
+      scene.style.background = `#EEECF1 url(${map.bg}) center bottom / cover no-repeat`;
+      document.getElementById('roMapBar').innerHTML = Object.entries(RO_MAPS).map(([id, m]) =>
+        `<button type="button" class="${id === roMap ? 'on' : ''}" onclick="event.stopPropagation();roGoMap('${id}')"><i class="bi bi-geo-alt-fill me-1"></i>${m.name}</button>`).join('');
+      const mobile = window.innerWidth < 768;
+      const { people, newest } = roPeople();
+      const keep = new Set();
       const n = people.length;
-      stage.innerHTML = people.map((p, i) => {
-        const k = roKey(p);
-        const x = n === 1 ? 50 : (mobile ? 14 : 9) + ((mobile ? 72 : 82) * i / (n - 1)) + ((hashNum(k) % 3) - 1);
-        const back = i % 2 === 1;
-        const bottom = back ? (mobile ? 30 : 40) : (mobile ? 8 : 14);
-        const w = (mobile ? 52 : 72) * (back ? 0.9 : 1);
-        const isMe = mine && p.studentNo === mine.studentNo;
-        const bubble = p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}" style="margin-bottom:${back ? (mobile ? 44 : 50) : 6}px">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '';
-        return `<button type="button" class="ro-char ${isMe ? 'me' : ''} ${roSel === k ? 'sel' : ''}" style="left:${x}%;bottom:${bottom}px;z-index:${back ? 1 : 2}" onclick="roFocus('${esc(k)}')" title="${esc(p.author)}">
-          <div class="fig" style="--w:${w}px;--d:-${(hashNum(k) % 20) / 10}s;position:relative">${bubble}${roFigure(p)}</div>
-          <div class="name ${p.staff ? 'staff' : ''}">${isMe ? '你' : esc(p.author)}</div></button>`;
-      }).join('') || '<div class="ro-hint" style="left:50%;right:auto;bottom:50%;transform:translateX(-50%);font-size:15px">廣場還很安靜，來說第一句話吧！</div>';
-      // 發言列左邊：自己的角色
+      people.forEach((p, i) => {
+        const k = roKey(p); keep.add(k);
+        if (!roPos[k]) {
+          const saved = p.isMe ? roLoadPos() : null;
+          roPos[k] = saved || { x: 12 + 76 * (n > 1 ? i / (n - 1) : 0.5) + (hashNum(k + roMap) % 7) - 3, y: (hashNum(roMap + k) % 90) / 100 };
+        }
+        let el = stage.querySelector(`.ro-char[data-k="${CSS.escape(k)}"]`);
+        if (!el) {
+          el = document.createElement('button');
+          el.type = 'button'; el.dataset.k = k;
+          el.addEventListener('click', ev => { ev.stopPropagation(); roFocus(k); });
+          stage.appendChild(el);
+          el.innerHTML = '<div class="fig" style="position:relative"></div><div class="name"></div>';
+          roPlace(el, roPos[k], 0);
+        }
+        el.className = `ro-char ${p.isMe ? 'me' : ''} ${roSel === k ? 'sel' : ''} ${el.classList.contains('walking') ? 'walking' : ''} ${el.classList.contains('face-l') ? 'face-l' : ''}`;
+        el.title = p.author;
+        el.querySelector('.fig').style.setProperty('--d', '-' + (hashNum(k) % 20) / 10 + 's');
+        el.querySelector('.fig').innerHTML = (p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '') + roFigure(p);
+        const nm = el.querySelector('.name');
+        nm.className = 'name ' + (p.staff ? 'staff' : '');
+        nm.textContent = p.isMe ? '你' : p.author;
+      });
+      stage.querySelectorAll('.ro-char').forEach(el => { if (!keep.has(el.dataset.k)) el.remove(); });
+      // 傳送門
+      stage.querySelectorAll('.ro-portal').forEach(el => el.remove());
+      map.portals.forEach(pt => {
+        const d = document.createElement('button');
+        d.type = 'button'; d.className = 'ro-portal'; d.style.left = pt.x + '%'; d.style.bottom = (8 + roFloorH() * 0.9) + 'px';
+        d.innerHTML = `<div class="door"></div><div class="lbl"><i class="bi bi-door-open-fill me-1"></i>${RO_MAPS[pt.to].name}</div>`;
+        d.addEventListener('click', ev => { ev.stopPropagation(); roWalkTo(pt.x, 0.9, pt.to); });
+        stage.appendChild(d);
+      });
       const meBox = document.getElementById('roMe');
+      const mine = me();
       if (meBox) meBox.innerHTML = mine ? (validChar(mine.character) ? `<img src="${charCard(mine.character)}" alt="">` : avatarHtml(mine.avatar, mine.name))
         : `<img src="${STAR_IMG}" alt="" style="border:0">`;
+      roStartWander();
     }
+
+    // 角色走到某個位置（x: %，y: 0–1）
+    function roMove(k, x, y, then) {
+      const el = document.querySelector(`#roStage .ro-char[data-k="${CSS.escape(k)}"]`);
+      if (!el) return;
+      const from = roPos[k] || { x, y };
+      const scene = document.getElementById('roScene');
+      const dx = (x - from.x) / 100 * scene.clientWidth, dy = (y - from.y) * roFloorH();
+      const ms = Math.min(4000, Math.max(250, Math.hypot(dx, dy) / 0.18));   // 每秒約 180px
+      roPos[k] = { x, y };
+      el.classList.toggle('face-l', x < from.x);
+      el.classList.add('walking');
+      roPlace(el, roPos[k], ms);
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.classList.remove('walking'); if (then) then(); }, ms);
+    }
+
+    function roWalkTo(x, y, portalTo) {
+      const k = roMeKey();
+      if (!k) return toast('登入團員帳號後就能在地圖上走動', true);
+      roMove(k, x, y, () => { roSavePos(); if (portalTo) roGoMap(portalTo, true); });
+    }
+
+    function roGoMap(id, viaDoor) {
+      if (!RO_MAPS[id] || id === roMap) return;
+      const scene = document.getElementById('roScene');
+      const from = roMap;
+      scene.classList.add('fade');
+      setTimeout(() => {
+        roMap = id;
+        try { localStorage.setItem('mx_ro_map', id); } catch (e) {}
+        Object.keys(roPos).forEach(k => delete roPos[k]);
+        document.getElementById('roStage').querySelectorAll('.ro-char').forEach(el => el.remove());
+        // 從門走進來：出現在對應的門旁邊
+        const k = roMeKey();
+        const back = RO_MAPS[id].portals.find(p => p.to === from);
+        if (k && viaDoor && back) roPos[k] = { x: back.x + (back.x > 50 ? -7 : 7), y: 0.7 };
+        renderRoScene();
+        if (k && viaDoor) roSavePos();
+        scene.classList.remove('fade');
+      }, 260);
+    }
+
+    // 其他人會在地圖上隨意走動
+    function roStartWander() {
+      if (roWanderTimer) return;
+      roWanderTimer = setInterval(() => {
+        const pane = document.getElementById('tab-forum');
+        if (!pane || !pane.classList.contains('active') || document.hidden) return;
+        const mk = roMeKey();
+        const others = Object.keys(roPos).filter(k => k !== mk);
+        if (!others.length) return;
+        const k = others[Math.floor(Math.random() * others.length)];
+        const p = roPos[k];
+        const nx = Math.min(92, Math.max(8, p.x + (Math.random() * 24 - 12)));
+        const ny = Math.min(0.9, Math.max(0, p.y + (Math.random() * 0.4 - 0.2)));
+        roMove(k, nx, ny);
+      }, 2200);
+    }
+
+    // 點地板 = 走過去
+    document.addEventListener('click', ev => {
+      const scene = document.getElementById('roScene');
+      if (!scene || !scene.contains(ev.target) || ev.target.closest('.ro-char,.ro-portal,.ro-mapbar')) return;
+      const r = scene.getBoundingClientRect();
+      const fromBottom = r.bottom - ev.clientY - 8;
+      const y = Math.min(1, Math.max(0, fromBottom / roFloorH()));
+      const x = Math.min(96, Math.max(4, (ev.clientX - r.left) / r.width * 100));
+      const ping = document.createElement('div');
+      ping.className = 'ro-ping'; ping.style.left = x + '%'; ping.style.bottom = (8 + y * roFloorH()) + 'px';
+      document.getElementById('roStage').appendChild(ping);
+      setTimeout(() => ping.remove(), 650);
+      roWalkTo(x, y);
+    });
 
     function roFocus(k) {
       roSel = roSel === k ? '' : k;
