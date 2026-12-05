@@ -568,7 +568,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin'];
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -579,6 +579,7 @@ const VIEWS = [
   { id: 'videos', name: '結業影片', icon: 'videos' },
   { id: 'reports', name: '營業報表', icon: 'reports' },
   { id: 'parts', name: '換裝配件', icon: 'parts' },
+  { id: 'enrolls', name: '期課報名', icon: 'bookings' },
   { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
@@ -803,7 +804,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, videos: viewVideos, reports: viewReports, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, enrolls: viewEnrolls, videos: viewVideos, reports: viewReports, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -1376,7 +1377,7 @@ function updateVideoBadge() {
 }
 
 function viewVideos() {
-  setHead('結業拍拍完後，從這裡追蹤素材上傳、剪輯到交付', `<label class="row" style="gap:6px;font-size:.85rem;font-weight:700;color:var(--muted)"><input type="checkbox" id="vdDone" ${VIDEO_UI.showDone ? 'checked' : ''}> 顯示較早交付／不需影片</label>`);
+  setHead('結業拍拍完後，從這裡追蹤素材上傳、剪輯到交付；成品上傳到 YouTube（標題放班級代號）會每小時自動配對', `<button class="btn btn-ghost btn-sm" data-act="ytSync" title="馬上掃一次 YouTube 頻道">▶ 同步 YouTube</button><label class="row" style="gap:6px;font-size:.85rem;font-weight:700;color:var(--muted)"><input type="checkbox" id="vdDone" ${VIDEO_UI.showDone ? 'checked' : ''}> 顯示較早交付／不需影片</label>`);
   $('#vdDone').addEventListener('change', e => { VIDEO_UI.showDone = e.target.checked; renderVideos(); });
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
   DATA.courses().then(res => { CACHE.courses = res.items; renderVideos(); updateVideoBadge(); });
@@ -1399,7 +1400,7 @@ function videoCard(c) {
       ${flow.next ? `<button class="btn btn-red btn-sm" data-act="videoNext" data-id="${esc(c.id)}">✓ ${esc(flow.nextLabel)}</button>` : ''}
       ${c.folderUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.folderUrl)}" target="_blank" rel="noopener">📁 資料夾</a>` : ''}
       ${baiduBtn(c)}
-      ${v.link ? `<a class="btn btn-ghost btn-sm" href="${esc(v.link)}" target="_blank" rel="noopener">🔗 檔案</a>` : ''}
+      ${v.link ? `<a class="btn btn-ghost btn-sm" href="${esc(v.link)}" target="_blank" rel="noopener">${/youtu\.?be/.test(v.link) ? '▶ YouTube' : '🔗 檔案'}</a>` : ''}
       <button class="btn btn-ghost btn-sm" data-act="videoEdit" data-id="${esc(c.id)}">更改</button>
     </div>
   </div>`;
@@ -1449,8 +1450,73 @@ function videoEdit(id) {
     <p style="margin-bottom:12px"><b>${esc(c.name)}</b><br><span class="muted">${esc(c.venue)}・${esc(c.roomType)}　結業拍 ${esc(videoShootDate(c) || '—')}</span></p>
     <div class="field"><label>進度</label><select class="input" name="stage">${opts.map(([k, n]) => `<option value="${k}" ${k === (v.stage || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
     <div class="field"><label>備註（例如：交給誰剪、預計哪天好）</label><input class="input" name="note" value="${esc(v.note || '')}" maxlength="500"></div>
-    <div class="field"><label>成品／檔案連結（選填）</label><input class="input" name="link" value="${esc(v.link || '')}" placeholder="https://"></div>`,
+    <div class="field"><label>成品連結（YouTube 網址會自動放到客戶的「作品影片」）</label><input class="input" name="link" value="${esc(v.link || '')}" placeholder="https://youtu.be/…"></div>`,
     { submit: '儲存', onSubmit: f => setVideoStage(id, f.stage, f.note, f.link) });
+}
+
+/* ===== 期課報名：家長在客戶課表頁線上報名（轉帳），櫃台對帳確認 ===== */
+const ENR_UI = { tab: '待對帳', q: '' };
+function viewEnrolls() {
+  setHead('家長在客戶課表頁按「我要報名」並轉帳；對完帳按「確認」，學員就會自動排進那門課',
+    `<button class="btn btn-ghost" data-act="payEdit">💳 匯款帳號設定</button><a class="btn btn-ghost" style="text-decoration:none" href="${COURSES_FRONT}" target="_blank" rel="noopener">開啟客戶課表 ↗</a>`);
+  $('#view').innerHTML = '<div class="card empty">讀取中…</div>';
+  api('adminListEnrolls').then(r => { CACHE.enrolls = r.items; CACHE.pay = r.pay; CACHE.terms = r.terms; renderEnrolls(); });
+}
+function updateEnrollBadge() {
+  const el = document.querySelector('[data-badge=enrolls]'); if (!el || !CACHE.enrolls) return;
+  const n = CACHE.enrolls.filter(e => e.status === '待對帳').length;
+  el.textContent = n ? n : ''; el.classList.toggle('badge', !!n);
+}
+function renderEnrolls() {
+  const all = CACHE.enrolls || [], pay = CACHE.pay || {};
+  const q = ENR_UI.q.trim().toLowerCase();
+  const list = all.filter(e => (ENR_UI.tab === '全部' || e.status === ENR_UI.tab) && (!q || [e.courseName, e.studentName, e.parentName, e.parentPhone, e.email, e.last5].join(' ').toLowerCase().includes(q)));
+  const cnt = k => k === '全部' ? all.length : all.filter(e => e.status === k).length;
+  const color = { '待對帳': 'yellow', '已確認': 'green', '已取消': 'gray' };
+  $('#view').innerHTML = `
+    ${pay.account ? '' : `<div class="card" style="margin-bottom:14px;border-color:var(--red)"><b style="color:var(--red)">⚠️ 還沒設定匯款帳號</b>　家長報名頁目前顯示「匯款帳號請洽櫃台」。<button class="btn btn-red btn-sm" data-act="payEdit" style="margin-left:8px">設定</button></div>`}
+    <div class="row" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      ${['待對帳', '已確認', '已取消', '全部'].map(k => `<button class="btn btn-sm ${ENR_UI.tab === k ? 'btn-red' : 'btn-ghost'}" data-act="enrollTab" data-id="${k}">${k} ${cnt(k)}</button>`).join('')}
+      <span class="spacer"></span><input class="input" id="enrQ" placeholder="搜尋課程、學員、家長、末五碼…" value="${esc(ENR_UI.q)}" style="max-width:280px">
+    </div>
+    ${list.length ? list.map(e => `<div class="card" style="margin-bottom:12px">
+      <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip chip-${color[e.status] || 'gray'}">${esc(e.status)}</span><b style="font-size:1.05rem">${esc(e.courseName)}</b>
+        <span class="spacer"></span><b class="num" style="font-size:1.15rem">NT$ ${Number(e.amount || 0).toLocaleString()}</b></div>
+      <div class="row" style="gap:18px;flex-wrap:wrap;margin-top:8px">
+        <div><div class="muted">學員</div><b>${esc(e.studentName)}</b></div>
+        <div><div class="muted">家長</div>${esc(e.parentName)} ${e.parentPhone ? `<a href="tel:${esc(e.parentPhone)}">${esc(e.parentPhone)}</a>` : ''}<div class="muted">${esc(e.email)}</div></div>
+        <div><div class="muted">轉帳</div>${esc(e.payDate)}・末五碼 <b class="num">${esc(e.last5)}</b>${e.payer ? `<div class="muted">戶名 ${esc(e.payer)}</div>` : ''}</div>
+        <div><div class="muted">報名時間</div>${esc(String(e.created).slice(0, 16))}</div>
+      </div>
+      ${e.notes ? `<div class="muted" style="margin-top:6px">💬 ${esc(e.notes)}</div>` : ''}
+      <div class="muted" style="margin-top:6px">${e.agreed ? `✓ 已勾選同意影像公開（${esc(String(e.agreedAt).split('｜')[0])}）` : '未勾選同意條款'}${e.by ? `　・　${esc(e.status)}：${esc(e.by)} ${esc(e.at)}` : ''}</div>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+        ${e.status !== '已確認' ? `<button class="btn btn-red btn-sm" data-act="enrollSet" data-id="${esc(e.id)}" data-st="已確認">✓ 確認（已入帳）</button>` : ''}
+        ${e.status !== '已取消' ? `<button class="btn btn-ghost btn-sm" data-act="enrollSet" data-id="${esc(e.id)}" data-st="已取消">取消報名</button>` : ''}
+        ${e.status !== '待對帳' ? `<button class="btn btn-ghost btn-sm" data-act="enrollSet" data-id="${esc(e.id)}" data-st="待對帳">改回待對帳</button>` : ''}
+      </div></div>`).join('')
+      : `<div class="card empty">${all.length ? '這裡沒有符合的報名' : `還沒有線上報名。家長在 <a href="${COURSES_FRONT}" target="_blank" rel="noopener">客戶課表頁</a> 點課程的「我要報名」就會出現在這裡。`}</div>`}`;
+  const qi = $('#enrQ');
+  qi.addEventListener('input', () => { ENR_UI.q = qi.value; const pos = qi.selectionStart; renderEnrolls(); const n = $('#enrQ'); n.focus(); n.setSelectionRange(pos, pos); });
+  updateEnrollBadge();
+}
+function enrollSet(id, st) {
+  const e = (CACHE.enrolls || []).find(x => x.id === id); if (!e) return;
+  const msg = st === '已確認' ? `<p>確認已收到 <b>NT$ ${Number(e.amount).toLocaleString()}</b>（末五碼 ${esc(e.last5)}）？<br><b>${esc(e.studentName)}</b> 會自動排進「${esc(e.courseName)}」，家長登入就看得到課表。</p>`
+    : st === '已取消' ? `<p>取消 <b>${esc(e.studentName)}</b> 的「${esc(e.courseName)}」報名？${e.status === '已確認' ? '<br>學員課表也會一起拿掉這門課。' : ''}<br>需要退款請另外處理。</p>`
+    : `<p>把這筆改回「待對帳」？${e.status === '已確認' ? '<br>學員課表會先拿掉這門課。' : ''}</p>`;
+  confirmBox(st === '已確認' ? '確認報名' : st === '已取消' ? '取消報名' : '改回待對帳', msg, st === '已確認' ? '確認' : '確定')
+    .then(ok => ok && api('adminSetEnrollStatus', id, st).then(() => { e.status = st; e.by = S.me.name; e.at = S.today; afterWrite('courses'); toast(st === '已確認' ? '已確認，學員已排進課程' : '已更新', 'ok'); renderEnrolls(); }));
+}
+function payEdit() {
+  const p = CACHE.pay || {};
+  openModal('匯款帳號設定', `
+    <p class="muted" style="margin-bottom:12px">顯示在家長報名頁，讓家長轉帳後回填末五碼。</p>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>銀行代碼</label><input class="input" name="bankCode" value="${esc(p.bankCode || '')}"></div>
+      <div class="field" style="flex:2"><label>銀行名稱</label><input class="input" name="bankName" value="${esc(p.bankName || '')}"></div></div>
+    <div class="field"><label>帳號</label><input class="input" name="account" value="${esc(p.account || '')}" placeholder="例如 123-456-789012"></div>
+    <div class="field"><label>戶名</label><input class="input" name="holder" value="${esc(p.holder || '')}"></div>`,
+    { submit: '儲存', onSubmit: f => api('adminSavePayInfo', f).then(r => { CACHE.pay = r.pay; toast('已儲存', 'ok'); if (S.view === 'enrolls') renderEnrolls(); }) });
 }
 
 /* ===== 營業報表：點月份直接開該月的收支報表 ===== */
@@ -2212,6 +2278,10 @@ document.addEventListener('click', e => {
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
     videoEdit: () => videoEdit(id),
+    enrollTab: () => { ENR_UI.tab = id; renderEnrolls(); },
+    enrollSet: () => enrollSet(id, el.getAttribute('data-st')),
+    payEdit: () => payEdit(),
+    ytSync: () => { el.disabled = true; el.textContent = '掃描中…'; api('adminYtSync').then(r => { toast(r.matched.length ? `已配對 ${r.matched.length} 支：${r.matched.map(m => m.course).join('、')}` : '沒有新的影片可以配對（標題要有班級代號，例如 J601）', r.matched.length ? 'ok' : ''); if (r.matched.length) afterWrite('courses'); viewVideos(); }).catch(() => viewVideos()); },
     reportEdit: () => { e.preventDefault(); reportEdit(id); },
     partTab: () => { PART_UI.tab = id; renderParts(); },
     partCat: () => { PART_UI.cat = id; renderParts(); },
