@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIXCIN DANCE ACADEMY | 教室場地租借系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- 引入 Google 官方身分驗證 SDK -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    :root {
+      --bg-deep: #0b0c0e;
+      --card-bg: rgba(18, 20, 26, 0.82);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --inner-panel: rgba(10, 12, 16, 0.7);
+      --brand-red: #c91f28;
+      --brand-red-glow: rgba(201, 31, 40, 0.4);
+      --brand-red-hover: #e02832;
+      --text-white: #f8f9fa;
+      --text-cream: #ece7de;
+      --text-muted: #9aa1b2;
+      --blue-accent: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+
+    body {
+      background-color: var(--bg-deep); color: var(--text-cream);
+      font-family: 'Noto Sans TC', sans-serif; min-height: 100vh;
+      display: flex; justify-content: center; align-items: flex-start;
+      padding: 32px 14px 60px; position: relative; overflow-x: hidden;
+    }
+
+    .dynamic-bg {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background-size: cover; background-position: center;
+      z-index: -2; transition: background-image 0.6s ease; transform: scale(1.02);
+    }
+
+    .bg-overlay {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: radial-gradient(circle at 10% 15%, rgba(201, 31, 40, 0.18) 0%, transparent 45%),
+                  linear-gradient(180deg, rgba(11, 12, 14, 0.78) 0%, rgba(11, 12, 14, 0.9) 100%),
+                  url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: -1;
+    }
+
+    .main-wrapper { max-width: 700px; width: 100%; z-index: 1; }
+    .brand-header { text-align: center; margin-bottom: 24px; }
+    .logo-container { display: inline-flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
+    .logo-text {
+      font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 2.9rem;
+      letter-spacing: -1.5px; color: var(--brand-red); line-height: 1;
+      position: relative; display: inline-block; text-shadow: 0 4px 20px rgba(201, 31, 40, 0.4);
+    }
+    .logo-text sup { font-size: 0.95rem; position: absolute; top: 2px; right: -16px; font-weight: 700; }
+    .logo-subtitle {
+      font-family: 'Montserrat', sans-serif; font-size: 0.72rem; letter-spacing: 7px;
+      font-weight: 600; color: var(--text-muted); margin-top: 6px; padding-left: 7px;
+    }
+
+    .glass-card {
+      background: var(--card-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border); border-radius: 20px; padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .member-auth-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 22px;
+    }
+
+    .member-portal-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .portal-nav-btn {
+      background: #151821;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      padding: 11px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: 0.2s;
+    }
+    .portal-nav-btn:hover { background: #202636; color: #fff; }
+    .portal-nav-btn.active { background: var(--brand-red); color: #fff; border-color: var(--brand-red); }
+
+    .form-group { margin-bottom: 20px; }
+    label { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.88rem; font-weight: 600; color: #d1d5db; }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; background: rgba(255, 255, 255, 0.08);
+      border-radius: 50%; font-size: 0.72rem; color: var(--brand-red);
+      font-family: 'Montserrat', sans-serif; font-weight: 700;
+    }
+
+    input, select, textarea {
+      width: 100%; padding: 13px 15px; background: var(--inner-panel);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+      color: var(--text-white); font-size: 0.95rem; outline: none; transition: 0.25s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--brand-red); box-shadow: 0 0 0 3px var(--brand-red-glow);
+    }
+    select option { background: #161922; color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .venue-info-card {
+      background: rgba(255, 255, 255, 0.03); border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 12px; padding: 14px 16px; margin-top: 10px; font-size: 0.82rem; line-height: 1.6;
+    }
+    .venue-actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .btn-link-action {
+      color: var(--text-cream); background: rgba(255, 255, 255, 0.06);
+      text-decoration: none; font-weight: 600; border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 6px 12px; border-radius: 7px; font-size: 0.78rem;
+    }
+    .btn-link-action.red { color: #ff8b92; border-color: rgba(201, 31, 40, 0.4); background: rgba(201, 31, 40, 0.1); }
+
+    .calendar-picker-box {
+      background: var(--inner-panel); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px; padding: 16px; margin-top: 6px;
+    }
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .cal-title { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 1.05rem; color: #fff; }
+    .cal-nav-btn {
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-cream); padding: 5px 12px; border-radius: 6px; cursor: pointer;
+    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .cal-weekday { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); padding-bottom: 6px; }
+    .cal-day {
+      padding: 10px 0; font-family: 'Montserrat', sans-serif; font-size: 0.9rem; font-weight: 600;
+      border-radius: 8px; cursor: pointer; color: var(--text-cream);
+      background: rgba(255, 255, 255, 0.03); transition: 0.2s;
+    }
+    .cal-day.active { background: var(--brand-red) !important; color: #fff !important; font-weight: 800; }
+    .cal-day.today { border: 1px solid rgba(255, 255, 255, 0.4); }
+    .cal-day.disabled { color: #4b5563; background: transparent; cursor: not-allowed; opacity: 0.35; }
+
+    .slot-queue-box {
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px; padding: 14px; margin-top: 14px; margin-bottom: 20px;
+    }
+    .slot-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #141720; border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 0.88rem;
+    }
+    .btn-add-slot {
+      background: #1f2533; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+      width: 100%; transition: 0.2s;
+    }
+    .btn-add-slot:hover { background: #2b3345; }
+
+    .invoice-card {
+      background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px; padding: 16px; margin-bottom: 20px;
+    }
+
+    .estimate-card {
+      background: linear-gradient(135deg, rgba(201, 31, 40, 0.18) 0%, rgba(20, 22, 28, 0.75) 100%);
+      border: 1px solid rgba(201, 31, 40, 0.35); border-radius: 12px; padding: 16px 18px;
+      margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .estimate-value { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 1.35rem; color: #fff; }
+
+    .btn-submit {
+      width: 100%; padding: 15px; background: var(--brand-red); color: #fff;
+      font-size: 1.05rem; font-weight: 700; border: none; border-radius: 12px;
+      cursor: pointer; box-shadow: 0 8px 24px var(--brand-red-glow); transition: 0.25s;
+    }
+    .btn-submit:hover { background: var(--brand-red-hover); transform: translateY(-1.5px); }
+
+    .info-card {
+      background: #141720;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(8px);
+      justify-content: center; align-items: center; padding: 20px; z-index: 999;
+    }
+    .modal-box {
+      background: #181b22; border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px; padding: 28px 24px; max-width: 460px; width: 100%; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div id="dynamicBg" class="dynamic-bg"></div>
+<div class="bg-overlay"></div>
+
+<div class="main-wrapper">
+  <header class="brand-header">
+    <div class="logo-container">
+      <div class="logo-text">MIXCIN<sup>&reg;</sup></div>
+      <div class="logo-subtitle">DANCE ACADEMY</div>
+    </div>
+  </header>
+
+  <main class="glass-card">
+    <div class="member-auth-card">
+      <div id="loggedOutView">
+        <div style="font-size: 0.92rem; font-weight: 700; color: #fff; margin-bottom: 4px;">👤 MIXCIN 會員快速登入</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 12px;">使用 Google 帳號一鍵授權登入，自動帶入聯絡資訊。</div>
+        
+        <!-- Google 官方一鍵登入容器 -->
+        <div id="g_id_onload"
+             data-client_id="53536119728-6qhqmmv3fj52aen9sfa4brjcpmq09rno.apps.googleusercontent.com"
+             data-callback="handleGoogleLoginCallback"
+             data-auto_prompt="false">
+        </div>
+        <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="filled_black" data-text="signin_with" data-size="large"></div>
+      </div>
+
+      <div id="loggedInView" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 0.95rem; font-weight: 700; color: #10b981;">✓ 歡迎回來，<span id="currentMemberDisplay"></span></div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;" id="currentMemberSub"></div>
+          </div>
+          <button type="button" onclick="handleMemberLogout()" style="background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;">登出</button>
+        </div>
+
+        <div class="member-portal-nav">
+          <button type="button" class="portal-nav-btn active" id="tabBooking" onclick="switchPortalTab('booking')">🏢 場地預約租借</button>
+          <button type="button" class="portal-nav-btn" id="tabMyOrders" onclick="switchPortalTab('orders')">📋 我的場租訂單</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 分頁 1：場地預約表單 -->
+    <div id="bookingSection">
+      <form id="bookingForm">
+        <div class="form-group">
+          <label><span class="step-num">1</span> 選擇租借場館</label>
+          <select id="venue" required onchange="handleVenueChange()">
+            <option value="雙星館">雙星館 (台北雙星特區)</option>
+            <option value="忠孝館">忠孝館 (東區商圈)</option>
+            <option value="西門館">西門館 (西門商圈)</option>
+          </select>
+          
+          <div class="venue-info-card">
+            <div id="venueAddressText">載入中...</div>
+            <div class="venue-actions-row">
+              <a href="#" id="venueMapLink" target="_blank" rel="noopener noreferrer" class="btn-link-action red">📍 Google 地圖導航 ↗</a>
+              <a href="https://drive.google.com/drive/folders/1dgzqhI2MnEvmsitQx5uwH_wxqe8cWt1M?usp=drive_link" target="_blank" rel="noopener noreferrer" class="btn-link-action">📷 觀看環境相簿 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label><span class="step-num">2</span> 選擇空間與坪數</label>
+          <select id="roomType" required onchange="updateVenueBackground(); fetchOccupiedSlots(); recalculateAll();"></select>
+        </div>
+
+        <div class="form-group">
+          <label><span class="step-num">3</span> 點選租借日期</label>
+          <input type="hidden" id="bookingDate" required>
+          <div class="calendar-picker-box">
+            <div class="cal-header">
+              <button type="button" class="cal-nav-btn" onclick="prevMonth()">&larr; 上個月</button>
+              <div class="cal-title" id="calMonthDisplay"></div>
+              <button type="button" class="cal-nav-btn" onclick="nextMonth()">下個月 &rarr;</button>
+            </div>
+            <div class="cal-grid">
+              <div class="cal-weekday">日</div><div class="cal-weekday">一</div><div class="cal-weekday">二</div>
+              <div class="cal-weekday">三</div><div class="cal-weekday">四</div><div class="cal-weekday">五</div><div class="cal-weekday">六</div>
+            </div>
+            <div class="cal-grid" id="calDaysGrid" style="margin-top: 4px;"></div>
+            <div style="font-size:0.85rem; color:var(--text-muted); text-align:center; margin-top:10px;">
+              已選定日期：<strong id="selectedDateText" style="color:#fff;">請點選日期</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label style="color: var(--text-muted); font-size: 0.82rem;">該空間當日已預約時段 (同步官方日曆)</label>
+          <div id="occupiedSlots" style="background:var(--inner-panel); padding:10px; border-radius:8px; min-height:45px;">
+            <span style="color:#6ee7b7; font-size:0.85rem;">請先選擇日期</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label><span class="step-num">4</span> 開始時間</label>
+            <select id="startTime" required onchange="onStartChange(); recalculateAll(); renderOccupied();"></select>
+          </div>
+          <div class="form-group">
+            <label><span class="step-num">5</span> 結束時間</label>
+            <select id="endTime" required onchange="recalculateAll(); renderOccupied();"></select>
+          </div>
+        </div>
+
+        <button type="button" class="btn-add-slot" onclick="addCurrentSlotToQueue()">＋ 將此時段加入預約清單 (商業合作多時段預約)</button>
+
+        <div class="slot-queue-box" id="slotQueueContainer" style="display: none;">
+          <div style="font-size:0.85rem; font-weight:700; margin-bottom:10px; color:#fff;">📋 本次預約時段清單：</div>
+          <div id="slotQueueList"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label><span class="step-num">6</span> 預約聯絡人 / 姓名</label>
+            <input type="text" id="custName" placeholder="姓名 / 單位" required>
+          </div>
+          <div class="form-group">
+            <label><span class="step-num">7</span> 聯絡電話</label>
+            <input type="tel" id="custPhone" placeholder="09xx-xxx-xxx" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label><span class="step-num">8</span> 聯絡與通知 Email</label>
+          <input type="email" id="custEmail" placeholder="example@email.com" required>
+        </div>
+
+        <div class="invoice-card">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <span style="font-size: 0.92rem; font-weight: 700; color: #fff;">🧾 需要開立統一發票 (電子發票)</span>
+              <div style="font-size: 0.75rem; color: #fbbf24; margin-top: 2px;">※ 開立統一發票需另計 5% 營業稅</div>
+            </div>
+            <input type="checkbox" id="needInvoice" onchange="toggleInvoiceFields(); recalculateAll();" style="width: 20px; height: 20px; cursor: pointer;">
+          </div>
+          <div id="invoiceFields" style="display: none; margin-top: 14px;">
+            <div class="grid-2">
+              <div class="form-group" style="margin-bottom: 10px;">
+                <input type="text" id="invTitle" placeholder="發票抬頭 (公司全名)">
+              </div>
+              <div class="form-group" style="margin-bottom: 10px;">
+                <input type="text" id="invTaxId" placeholder="統一編號 (8 碼數字)" maxlength="8">
+              </div>
+            </div>
+            <input type="email" id="invEmail" placeholder="發票寄送 Email (留空則預設同聯絡 Email)">
+          </div>
+        </div>
+
+        <div class="estimate-card">
+          <div>
+            <div style="font-size: 0.85rem; color:#d1d5db;">預計租借總額</div>
+            <div id="taxBreakdownText" style="font-size: 0.75rem; color: #9aa1b2; margin-top: 2px;"></div>
+          </div>
+          <div class="estimate-value" id="priceDisplay">NT$ 0</div>
+        </div>
+
+        <div class="form-group">
+          <label>活動備註需求 (選填)</label>
+          <textarea id="notes" rows="2" placeholder="特殊設備需求、長期租借配合請備註"></textarea>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-submit">確認並送出場租預約</button>
+      </form>
+    </div>
+
+    <!-- 分頁 2：我的場租訂單 -->
+    <div id="myOrdersSection" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">📋 我的場地預約紀錄</div>
+        <button type="button" onclick="loadUserOrders()" style="background: #1f2533; color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 0.82rem;">🔄 重新整理</button>
+      </div>
+      <div id="userOrdersContainer">
+        <div style="text-align: center; color: var(--text-muted); padding: 30px;">載入訂單中...</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 提交成功彈窗 -->
+<div id="successModal" class="modal-overlay">
+  <div class="modal-box">
+    <div style="color:#fff; font-size:1.35rem; font-weight:700; margin-bottom:12px;">✓ 預約時段已暫為您保留</div>
+    <div id="modalDesc" style="color:#9ca3af; font-size:0.92rem; line-height:1.7; margin-bottom:18px; text-align:left; background:rgba(255,255,255,0.03); padding:14px; border-radius:10px;"></div>
+
+    <div style="background:rgba(255,255,255,0.04); border:1px dashed rgba(255,255,255,0.18); border-radius:10px; padding:14px; margin-bottom:16px; text-align:left;">
+      <div style="font-size:0.85rem; color:#fff; font-weight:700; margin-bottom:8px;">💳 完成轉帳後回報末五碼：</div>
+      <input type="text" id="reportLastFive" placeholder="請輸入匯款末 5 碼" maxlength="5">
+      <button onclick="reportProof()" id="reportBtn" style="width:100%; padding:10px; background:var(--blue-accent); color:#fff; border:none; border-radius:8px; font-weight:700; margin-top:8px; cursor:pointer;">送出末五碼對帳</button>
+      <div id="reportResult" style="font-size:0.82rem; margin-top:8px; display:none;"></div>
+    </div>
+
+    <button onclick="closeModal()" style="width:100%; padding:10px; background:transparent; color:var(--text-muted); border:1px solid rgba(255,255,255,0.1); border-radius:10px; cursor:pointer;">完成並關閉</button>
+  </div>
+</div>
+
+<script>
+  // 請確認此處已填入您最新部署的 Apps Script 網頁應用程式網址（結尾為 /exec）
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyhE7TVmSx8KqDv-3QUCGj-HOWDTL6SkJ5tojjIbHKqSTncfSIyD9TF_MfiH0qFZONL/exec"; 
+
+  let currentBookingId = "";
+  let slotQueue = [];
+  let currentMember = null;
+
+  window.onload = function() {
+    initTimeDropdowns();
+    selectedDateStr = formatDate(new Date());
+    document.getElementById("bookingDate").value = selectedDateStr;
+    document.getElementById("selectedDateText").innerText = selectedDateStr;
+    renderCalendar(currentCalDate);
+    handleVenueChange();
+    checkStoredLogin();
+  };
+
+  function checkStoredLogin() {
+    try {
+      const saved = localStorage.getItem("mixcin_auth_member");
+      if (saved) {
+        const mem = JSON.parse(saved);
+        if (mem && mem.email && mem.session) applyLoggedInMember(mem); else localStorage.removeItem("mixcin_auth_member");
+      }
+    } catch(e) {}
+  }
+
+  // 安全解碼 Google JWT Token（支援 Base64URL 與 UTF-8 中文姓名）
+  function parseJwt(token) {
+    let base64Url = token.split('.')[1];
+    let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) {
+      base64 += '=';
+    }
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  }
+
+  // Google 官方一鍵登入回調函數
+  function handleGoogleLoginCallback(response) {
+    try {
+      const payload = parseJwt(response.credential);
+      const member = {
+        memberId: "MEM-" + payload.sub.substring(0, 6),
+        name: payload.name,
+        email: payload.email,
+        role: "一般會員"
+      };
+
+      // 送 Google 簽發的 ID Token 給伺服器驗證，驗證通過才登入
+      callGasApi("memberLogin", { idToken: response.credential, name: member.name, phone: "" }, function(res) {
+        if (!res || !res.success || !res.session) { alert((res && res.message) || "Google 登入驗證失敗，請再試一次"); return; }
+        const m = res.member || {};
+        member.memberId = m.memberId || member.memberId;
+        member.email = m.email || member.email;
+        member.name = m.name || member.name;
+        if (m.phone) member.phone = m.phone;
+        member.role = m.role || member.role;
+        member.session = res.session;
+        localStorage.setItem("mixcin_auth_member", JSON.stringify(member));
+        applyLoggedInMember(member);
+      }, function() { alert("連線失敗，請稍後再試"); });
+    } catch(err) {
+      alert("Google 登入處理異常：" + err.toString());
+    }
+  }
+
+  function applyLoggedInMember(member) {
+    currentMember = member;
+    document.getElementById("loggedOutView").style.display = "none";
+    document.getElementById("loggedInView").style.display = "block";
+    document.getElementById("currentMemberDisplay").innerText = `${member.name} (${member.role || '一般會員'})`;
+    document.getElementById("currentMemberSub").innerText = `帳號：${member.email} ｜ 會員編號：${member.memberId}`;
+
+    if (member.name) document.getElementById("custName").value = member.name;
+    if (member.phone) document.getElementById("custPhone").value = member.phone;
+    if (member.email) document.getElementById("custEmail").value = member.email;
+  }
+
+  function handleMemberLogout() {
+    if (!confirm("確定要登出目前會員帳號？")) return;
+    currentMember = null;
+    localStorage.removeItem("mixcin_auth_member");
+    document.getElementById("loggedOutView").style.display = "block";
+    document.getElementById("loggedInView").style.display = "none";
+    switchPortalTab('booking');
+  }
+
+  function switchPortalTab(tab) {
+    const tabBooking = document.getElementById("tabBooking");
+    const tabMyOrders = document.getElementById("tabMyOrders");
+    const bookingSec = document.getElementById("bookingSection");
+    const ordersSec = document.getElementById("myOrdersSection");
+
+    if (tab === 'booking') {
+      tabBooking.classList.add("active");
+      tabMyOrders.classList.remove("active");
+      bookingSec.style.display = "block";
+      ordersSec.style.display = "none";
+    } else if (tab === 'orders') {
+      tabMyOrders.classList.add("active");
+      tabBooking.classList.remove("active");
+      bookingSec.style.display = "none";
+      ordersSec.style.display = "block";
+      loadUserOrders();
+    }
+  }
+
+  /**
+   * 100% 穿透 CORS 的 JSONP 通訊器
+   */
+  let lastProofKey = "";
+  // 登入逾時（伺服器 session 6 小時）→ 清掉本機登入狀態，請會員重新以 Google 登入
+  function memberSessionExpired(msg) {
+    currentMember = null;
+    localStorage.removeItem("mixcin_auth_member");
+    document.getElementById("loggedOutView").style.display = "block";
+    document.getElementById("loggedInView").style.display = "none";
+    alert(msg || "登入已逾時，請重新以 Google 登入");
+  }
+
+  function callGasApi(action, data, onSuccess, onError) {
+    if (!GAS_API_URL || GAS_API_URL === "YOUR_GAS_WEB_APP_URL") {
+      console.warn("尚未填入正式 GAS_API_URL");
+      return;
+    }
+
+    const callbackName = "jsonp_cb_" + Math.round(100000 * Math.random());
+    window[callbackName] = function(res) {
+      delete window[callbackName];
+      document.body.removeChild(script);
+      if (onSuccess) onSuccess(res);
+    };
+
+    const script = document.createElement("script");
+    const encodedData = encodeURIComponent(JSON.stringify(data));
+    script.src = `${GAS_API_URL}?action=${action}&callback=${callbackName}&data=${encodedData}&_t=${Date.now()}`;
+    
+    script.onerror = function(err) {
+      delete window[callbackName];
+      document.body.removeChild(script);
+      console.error("跨域連線失敗：", err);
+      if (onError) onError(err);
+    };
+
+    document.body.appendChild(script);
+  }
+
+  function loadUserOrders() {
+    const container = document.getElementById("userOrdersContainer");
+    if (!currentMember || !currentMember.email) {
+      container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-muted);">請先登入會員帳號以檢視訂單紀錄</div>`;
+      return;
+    }
+
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-muted);">正在同步您的場租紀錄...</div>`;
+
+    callGasApi("getBookings", { session: currentMember.session }, function(res) {
+      if (res && res.needLogin) { memberSessionExpired(res.message); return; }
+      if (!res.success) {
+        container.innerHTML = `<div style="text-align:center; color:#ef4444; padding:20px;">${res.message}</div>`;
+        return;
+      }
+
+      const list = res.bookings || [];
+      if (list.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">尚無任何場租預約紀錄</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(b => {
+        let badgeColor = "#fbbf24";
+        if (b.orderStatus === "已確認") badgeColor = "#10b981";
+        if (b.orderStatus === "已取消") badgeColor = "#ef4444";
+
+        const proofSection = (b.payStatus !== "已付款" && b.orderStatus !== "已取消") ? `
+          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(255,255,255,0.1); display:flex; gap:8px;">
+            <input type="text" id="orderProof_${b.id}" placeholder="補填末五碼" maxlength="5" style="padding:6px 10px; font-size:0.8rem; width:120px;">
+            <button onclick="submitOrderProof('${b.id}')" style="background:var(--blue-accent); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700; cursor:pointer;">回報對帳</button>
+          </div>
+        ` : "";
+
+        return `
+          <div class="info-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <span style="background:rgba(201,31,40,0.2); color:#ffa4a8; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:700;">${b.venue} (${b.roomType})</span>
+                <div style="font-size:1.05rem; font-weight:700; margin-top:6px;">📅 ${b.dateText} ${b.start}~${b.end} (${b.hours}hr)</div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">單號：${b.id} ｜ 登記時間：${b.time}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:1.15rem; font-weight:800; font-family:'Montserrat';">NT$ ${(Number(b.totalAmount)||0).toLocaleString()}</div>
+                <span style="display:inline-block; margin-top:4px; font-size:0.78rem; font-weight:700; color:${badgeColor};">${b.orderStatus} / ${b.payStatus}</span>
+              </div>
+            </div>
+            ${proofSection}
+          </div>
+        `;
+      }).join("");
+    });
+  }
+
+  function submitOrderProof(bookingId) {
+    const input = document.getElementById(`orderProof_${bookingId}`);
+    const lastFive = input ? input.value.trim() : "";
+    if (!lastFive || lastFive.length < 5) { alert("請填寫 5 位數末五碼！"); return; }
+
+    callGasApi("submitProof", { bookingId: bookingId, lastFive: lastFive, session: currentMember && currentMember.session }, function(res) {
+      alert(res.message);
+      loadUserOrders();
+    });
+  }
+
+  const VENUE_METADATA = {
+    "雙星館": {
+      address: "台北市中正區忠孝西路一段21號2樓",
+      mapUrl: "https://maps.app.goo.gl/RJv9MfFLbUBb95kF7",
+      rooms: [
+        { label: "大教室 (28坪) — $1,200/hr", val: "大教室", img: "https://i.meee.com.tw/ZlXHQ9e.jpg" },
+        { label: "小教室 (13坪) — $800/hr", val: "小教室", img: "https://i.meee.com.tw/7MlB8dW.jpg" },
+        { label: "全開 (41坪) — $1,800/hr", val: "全開", img: "https://i.meee.com.tw/ZlXHQ9e.jpg" }
+      ]
+    },
+    "忠孝館": {
+      address: "台北市大安區忠孝東路四段216巷40弄16號",
+      mapUrl: "https://maps.app.goo.gl/8X3Uc37ap9gQL5uB7",
+      rooms: [
+        { label: "大教室 (13.5坪) — $800/hr", val: "大教室", img: "https://i.meee.com.tw/xKjyjJy.jpg" },
+        { label: "小教室 (6.5坪) — $700/hr", val: "小教室", img: "https://i.meee.com.tw/YMdFlu3.jpg" }
+      ]
+    },
+    "西門館": {
+      address: "台北市萬華區昆明街90號",
+      mapUrl: "https://maps.app.goo.gl/2gbNk5jne48gP3AFA",
+      rooms: [
+        { label: "大教室 (19坪) — $800/hr", val: "大教室", img: "https://i.meee.com.tw/wzneD3O.jpg" },
+        { label: "小教室 (8坪) — $700/hr", val: "小教室", img: "https://i.meee.com.tw/xgwBHS3.jpg" }
+      ]
+    }
+  };
+
+  const TIME_STEP = 10;   // 時間選單間隔（分鐘）
+  const DAY_START = "09:00", DAY_END = "22:00";
+  const TIME_OPTIONS = (function(){ const out=[]; const toM=t=>{const p=t.split(":");return +p[0]*60+ +p[1];}; for(let m=toM(DAY_START); m<=toM(DAY_END); m+=TIME_STEP) out.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")); return out; })();
+
+  let currentCalDate = new Date();
+  let selectedDateStr = "";
+
+  function formatDate(d) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function renderCalendar(dateObj) {
+    const year = dateObj.getFullYear();
+    const month = dateObj.getMonth();
+    document.getElementById("calMonthDisplay").innerText = `${year}年 ${month + 1}月`;
+
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const todayStr = formatDate(new Date());
+    const grid = document.getElementById("calDaysGrid");
+    grid.innerHTML = "";
+
+    for (let i = 0; i < firstDayIndex; i++) grid.appendChild(document.createElement("div"));
+
+    for (let day = 1; day <= lastDay; day++) {
+      const d = new Date(year, month, day);
+      const dStr = formatDate(d);
+      const dayEl = document.createElement("div");
+      dayEl.classList.add("cal-day");
+      dayEl.innerText = day;
+
+      if (dStr < todayStr) {
+        dayEl.classList.add("disabled");
+      } else {
+        if (dStr === todayStr) dayEl.classList.add("today");
+        if (dStr === selectedDateStr) dayEl.classList.add("active");
+        dayEl.onclick = function() { selectDate(dStr); };
+      }
+      grid.appendChild(dayEl);
+    }
+  }
+
+  function prevMonth() { currentCalDate.setMonth(currentCalDate.getMonth() - 1); renderCalendar(currentCalDate); }
+  function nextMonth() { currentCalDate.setMonth(currentCalDate.getMonth() + 1); renderCalendar(currentCalDate); }
+
+  function selectDate(dStr) {
+    selectedDateStr = dStr;
+    document.getElementById("bookingDate").value = dStr;
+    document.getElementById("selectedDateText").innerText = dStr;
+    renderCalendar(currentCalDate);
+    fetchOccupiedSlots();
+    recalculateAll();
+  }
+
+  function initTimeDropdowns() {
+    const sSelect = document.getElementById("startTime");
+    const eSelect = document.getElementById("endTime");
+    sSelect.innerHTML = ""; eSelect.innerHTML = "";
+    TIME_OPTIONS.forEach((t, idx) => {
+      if (idx < TIME_OPTIONS.length - 1) sSelect.add(new Option(t, t));
+      if (idx > 0) eSelect.add(new Option(t, t));
+    });
+    sSelect.value = "14:00"; eSelect.value = "16:00";
+  }
+
+  function handleVenueChange() {
+    const venue = document.getElementById("venue").value;
+    const roomSelect = document.getElementById("roomType");
+    const meta = VENUE_METADATA[venue];
+    document.getElementById("venueAddressText").innerText = meta.address;
+    document.getElementById("venueMapLink").href = meta.mapUrl;
+    roomSelect.innerHTML = "";
+    meta.rooms.forEach(r => roomSelect.add(new Option(r.label, r.val)));
+    updateVenueBackground();
+    fetchOccupiedSlots();
+    recalculateAll();
+  }
+
+  function updateVenueBackground() {
+    const venue = document.getElementById("venue").value;
+    const roomType = document.getElementById("roomType").value;
+    const meta = VENUE_METADATA[venue];
+    const roomInfo = meta.rooms.find(r => r.val === roomType) || meta.rooms[0];
+    if (roomInfo && roomInfo.img) document.getElementById("dynamicBg").style.backgroundImage = `url('${roomInfo.img}')`;
+  }
+
+  // ===== 當日時段時間軸 =====
+  function tMin(t) { const p = String(t).split(":"); return (+p[0]) * 60 + (+p[1]); }
+  function mStr(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+
+  function mergedBusy() {
+    const lo = tMin(DAY_START), hi = tMin(DAY_END);
+    const list = (window.__busySlots || []).map(b => [Math.max(lo, tMin(b.start)), Math.min(hi, tMin(b.end) || hi)])
+      .filter(b => b[1] > b[0]).sort((a, b) => a[0] - b[0]);
+    const out = [];
+    list.forEach(b => { const last = out[out.length - 1]; if (last && b[0] <= last[1]) last[1] = Math.max(last[1], b[1]); else out.push(b.slice()); });
+    return out;
+  }
+
+  function freeGaps(busy) {
+    const lo = tMin(DAY_START), hi = tMin(DAY_END); const gaps = []; let cur = lo;
+    busy.forEach(b => { if (b[0] > cur) gaps.push([cur, b[0]]); cur = Math.max(cur, b[1]); });
+    if (cur < hi) gaps.push([cur, hi]);
+    return gaps.filter(g => g[1] - g[0] >= 60);   // 至少 1 小時才列出
+  }
+
+  // 結束時間只能選在開始時間之後
+  function onStartChange() {
+    const s = document.getElementById("startTime"), e = document.getElementById("endTime");
+    if (tMin(e.value) <= tMin(s.value)) { const want = mStr(Math.min(tMin(DAY_END), tMin(s.value) + 60)); e.value = want; }
+  }
+
+  function pickFreeSlot(a, b) {
+    const s = document.getElementById("startTime"), e = document.getElementById("endTime");
+    s.value = mStr(a); e.value = mStr(Math.min(b, a + 120));
+    recalculateAll(); renderOccupied();
+  }
+
+  function renderOccupied() {
+    const container = document.getElementById("occupiedSlots");
+    if (!container || !selectedDateStr || !window.__busySlots) return;
+    const lo = tMin(DAY_START), hi = tMin(DAY_END), span = hi - lo;
+    const busy = mergedBusy(), gaps = freeGaps(busy);
+    const pct = m => ((m - lo) / span * 100).toFixed(3) + "%";
+    const sv = tMin(document.getElementById("startTime").value), ev = tMin(document.getElementById("endTime").value);
+    const clash = ev > sv && busy.some(b => sv < b[1] && ev > b[0]);
+
+    // 下拉選單：已借的時間標示為不可選
+    [["startTime", (m, b) => m >= b[0] && m < b[1]], ["endTime", (m, b) => m > b[0] && m <= b[1]]].forEach(([id, inside]) => {
+      Array.from(document.getElementById(id).options).forEach(o => {
+        const taken = busy.some(b => inside(tMin(o.value), b));
+        o.disabled = taken; o.textContent = o.value + (taken ? "（已借）" : "");
+      });
+    });
+
+    let ticks = "";
+    for (let m = lo; m <= hi; m += 60) {
+      ticks += `<span style="position:absolute; left:${pct(m)}; transform:translateX(-50%); font-size:0.68rem; color:var(--text-muted);">${m / 60}</span>`;
+    }
+    const blocks = busy.map(b => `<div title="${mStr(b[0])}~${mStr(b[1])} 已借" style="position:absolute; top:0; bottom:0; left:${pct(b[0])}; width:calc(${pct(b[1])} - ${pct(b[0])}); background:repeating-linear-gradient(45deg, rgba(201,31,40,.85) 0 6px, rgba(201,31,40,.6) 6px 12px);"></div>`).join("");
+    const sel = ev > sv ? `<div style="position:absolute; top:-3px; bottom:-3px; left:${pct(Math.max(lo, sv))}; width:calc(${pct(Math.min(hi, ev))} - ${pct(Math.max(lo, sv))}); border:2px solid ${clash ? "#ff6b6b" : "#FFD84D"}; border-radius:6px; box-shadow:0 0 10px ${clash ? "rgba(255,107,107,.6)" : "rgba(255,216,77,.5)"};"></div>` : "";
+
+    const chip = (txt, bg, fg, extra) => `<span ${extra || ""} style="display:inline-block; background:${bg}; color:${fg}; padding:4px 10px; border-radius:999px; font-size:0.78rem; margin:3px 4px 0 0; ${extra ? "cursor:pointer;" : ""}">${txt}</span>`;
+    const freeChips = gaps.length
+      ? gaps.map(g => chip(`✓ ${mStr(g[0])}–${mStr(g[1])}`, "rgba(110,231,183,.14)", "#6ee7b7", `onclick="pickFreeSlot(${g[0]},${g[1]})" title="點一下帶入這個時段"`)).join("")
+      : `<span style="color:var(--text-muted); font-size:0.8rem;">當日已無 1 小時以上的空檔</span>`;
+    const busyChips = busy.length ? busy.map(b => chip(`${mStr(b[0])}–${mStr(b[1])}`, "rgba(201,31,40,.18)", "#ffa4a8")).join("") : "";
+
+    container.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted); margin-bottom:6px;">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:rgba(110,231,183,.35);margin-right:4px;"></span>可預約　<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#c91f28;margin:0 4px 0 6px;"></span>已借　<span style="display:inline-block;width:10px;height:10px;border-radius:2px;border:2px solid #FFD84D;margin:0 4px 0 6px;"></span>你選的時段</span>
+        <span>${DAY_START}–${DAY_END}</span>
+      </div>
+      <div style="position:relative; height:30px; border-radius:6px; background:rgba(110,231,183,.18); overflow:visible;">${blocks}${sel}</div>
+      <div style="position:relative; height:16px; margin-top:4px;">${ticks}</div>
+      ${clash ? `<div style="color:#ff6b6b; font-size:0.82rem; margin-top:6px;">⚠ 你選的 ${mStr(sv)}–${mStr(ev)} 和已借時段重疊，請調整</div>` : ""}
+      <div style="margin-top:8px; font-size:0.78rem; color:var(--text-muted);">可預約空檔（點一下直接帶入）</div>
+      <div>${freeChips}</div>
+      ${busyChips ? `<div style="margin-top:6px; font-size:0.78rem; color:var(--text-muted);">已借時段</div><div>${busyChips}</div>` : ""}`;
+  }
+
+  function fetchOccupiedSlots() {
+    const venue = document.getElementById("venue").value;
+    const roomType = document.getElementById("roomType").value;
+    const date = document.getElementById("bookingDate").value;
+    const container = document.getElementById("occupiedSlots");
+    if (!date) return;
+    container.innerHTML = "查詢中...";
+
+    callGasApi("getAvailability", { venue: venue, roomType: roomType, date: date }, function(res) {
+      if (!res.success || !res.busySlots || res.busySlots.length === 0) {
+        window.__busySlots = []; renderOccupied();
+      } else {
+        window.__busySlots = res.busySlots; renderOccupied();
+      }
+    });
+  }
+
+  function toggleInvoiceFields() {
+    const checked = document.getElementById("needInvoice").checked;
+    document.getElementById("invoiceFields").style.display = checked ? "block" : "none";
+  }
+
+  function getRate(venue, roomType) {
+    if (venue === "雙星館") return roomType === "大教室" ? 1200 : (roomType === "小教室" ? 800 : 1800);
+    return roomType === "大教室" ? 800 : 700;
+  }
+
+  function recalculateAll() {
+    const needInvoice = document.getElementById("needInvoice").checked;
+    const breakdownEl = document.getElementById("taxBreakdownText");
+    const displayEl = document.getElementById("priceDisplay");
+
+    let subtotal = 0;
+    if (slotQueue.length > 0) {
+      subtotal = slotQueue.reduce((acc, cur) => acc + cur.subtotal, 0);
+    } else {
+      const venue = document.getElementById("venue").value;
+      const roomType = document.getElementById("roomType").value;
+      const [sh, sm] = document.getElementById("startTime").value.split(":").map(Number);
+      const [eh, em] = document.getElementById("endTime").value.split(":").map(Number);
+      const hours = (eh * 60 + em - (sh * 60 + sm)) / 60;
+      if (hours > 0) subtotal = Math.round(hours * getRate(venue, roomType));
+    }
+
+    if (subtotal <= 0) {
+      displayEl.innerText = "時段無效";
+      breakdownEl.innerText = "";
+      return;
+    }
+
+    if (needInvoice) {
+      const tax = Math.round(subtotal * 0.05);
+      const grandTotal = subtotal + tax;
+      displayEl.innerText = `NT$ ${grandTotal.toLocaleString()}`;
+      breakdownEl.innerText = `租金 NT$ ${subtotal.toLocaleString()} + 5% 營業稅 NT$ ${tax.toLocaleString()}`;
+    } else {
+      displayEl.innerText = `NT$ ${subtotal.toLocaleString()}`;
+      breakdownEl.innerText = "未開立發票 (免計 5% 稅金)";
+    }
+  }
+
+  function addCurrentSlotToQueue() {
+    const venue = document.getElementById("venue").value;
+    const roomType = document.getElementById("roomType").value;
+    const date = document.getElementById("bookingDate").value;
+    const sTime = document.getElementById("startTime").value;
+    const eTime = document.getElementById("endTime").value;
+
+    const [sh, sm] = sTime.split(":").map(Number);
+    const [eh, em] = eTime.split(":").map(Number);
+    const hours = (eh * 60 + em - (sh * 60 + sm)) / 60;
+    if (hours < 1) { alert("單次預約最少需租借 1 小時！"); return; }
+
+    const subtotal = Math.round(hours * getRate(venue, roomType));
+    slotQueue.push({ venue, roomType, date, startTime: sTime, endTime: eTime, hours, subtotal });
+    renderSlotQueue();
+    recalculateAll();
+  }
+
+  function removeSlotFromQueue(idx) {
+    slotQueue.splice(idx, 1);
+    renderSlotQueue();
+    recalculateAll();
+  }
+
+  function renderSlotQueue() {
+    const container = document.getElementById("slotQueueContainer");
+    const list = document.getElementById("slotQueueList");
+    if (slotQueue.length === 0) {
+      container.style.display = "none";
+      return;
+    }
+    container.style.display = "block";
+    list.innerHTML = slotQueue.map((s, idx) => `
+      <div class="slot-item">
+        <div><strong>${s.date}</strong> ${s.venue}(${s.roomType}) ${s.startTime}~${s.endTime} (${s.hours}hr) — NT$ ${s.subtotal.toLocaleString()}</div>
+        <button type="button" onclick="removeSlotFromQueue(${idx})" style="background:transparent; border:none; color:#ef4444; cursor:pointer;">✕ 刪除</button>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("bookingForm").onsubmit = function(e) {
+    e.preventDefault();
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.innerText = "驗證預約中...";
+
+    let finalSlots = slotQueue.length > 0 ? slotQueue : [{
+      venue: document.getElementById("venue").value,
+      roomType: document.getElementById("roomType").value,
+      date: document.getElementById("bookingDate").value,
+      startTime: document.getElementById("startTime").value,
+      endTime: document.getElementById("endTime").value
+    }];
+
+    const needInv = document.getElementById("needInvoice").checked;
+    const payload = {
+      slots: finalSlots,
+      name: document.getElementById("custName").value,
+      phone: document.getElementById("custPhone").value,
+      email: document.getElementById("custEmail").value,
+      notes: document.getElementById("notes").value,
+      needInvoice: needInv,
+      invTitle: needInv ? document.getElementById("invTitle").value : "",
+      invTaxId: needInv ? document.getElementById("invTaxId").value : "",
+      invEmail: needInv ? document.getElementById("invEmail").value : ""
+    };
+
+    callGasApi("submitBooking", payload, function(res) {
+      btn.disabled = false;
+      btn.innerText = "確認並送出場租預約";
+      if (res.success) {
+        currentBookingId = res.bookingIds[0];
+        lastProofKey = res.proofKey || "";
+        document.getElementById("modalDesc").innerHTML = 
+          `已收到您的預約申請 (共 ${res.bookingsCount} 筆時段)！<br>` +
+          `預約單號：<strong>${res.bookingIds.join(", ")}</strong><br>` +
+          `應繳金額：<strong>NT$ ${res.grandTotal.toLocaleString()}</strong> ${needInv ? '(含 5% 發票稅)' : ''}<br><br>` +
+          `系統已同步發送待確認信件至 <strong>${payload.email}</strong>。<br>` +
+          `您亦可至「我的場租訂單」隨時查看審核狀態與回報末五碼！`;
+        document.getElementById("successModal").style.display = "flex";
+        slotQueue = [];
+        renderSlotQueue();
+        fetchOccupiedSlots();
+      } else {
+        alert("預約失敗：" + res.message);
+      }
+    }, function(err) {
+      btn.disabled = false;
+      btn.innerText = "確認並送出場租預約";
+      alert("提交異常：" + err.toString());
+    });
+  };
+
+  function reportProof() {
+    const lastFive = document.getElementById("reportLastFive").value.trim();
+    if (!lastFive || lastFive.length < 5) { alert("請填寫 5 碼！"); return; }
+    document.getElementById("reportBtn").disabled = true;
+
+    callGasApi("submitProof", { bookingId: currentBookingId, lastFive: lastFive, proofKey: lastProofKey, session: currentMember && currentMember.session }, function(res) {
+      document.getElementById("reportBtn").disabled = false;
+      const resDiv = document.getElementById("reportResult");
+      resDiv.style.display = "block";
+      resDiv.innerText = res.message;
+      resDiv.style.color = res.success ? "#10b981" : "#ef4444";
+    });
+  }
+
+  function closeModal() { document.getElementById("successModal").style.display = "none"; }
+</script>
+</body>
+</html>
