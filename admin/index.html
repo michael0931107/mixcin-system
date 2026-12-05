@@ -206,9 +206,12 @@
     .seg span { display: inline-block; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: .85rem; color: #6b5a55; }
     .seg input:checked + span { background: var(--red); color: #fff; }
     .sess-list { display: flex; flex-direction: column; gap: 8px; }
-    .sess-row { display: grid; grid-template-columns: 28px 1.25fr .85fr .85fr 1.35fr 36px; gap: 8px; align-items: center; }
+    .sess-row { display: grid; grid-template-columns: 28px 1.2fr .8fr .8fr 1.25fr 1fr 36px; gap: 8px; align-items: center; }
+    .sess-row .tch.moved, .sub-row .tch.moved { background: #e9f3ff; border-color: #7fb0e8; font-weight: 700; }
+    .sub-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+    .sub-row.past { opacity: .5; }
     .sess-row .room.moved { background: #fff4c2; border-color: #e8c440; font-weight: 700; }
-    @media (max-width: 640px) { .sess-row { grid-template-columns: 24px 1.3fr 1fr 1fr 28px; } .sess-row .room { grid-column: 2 / 5; grid-row: 2; } .sess-row .x { grid-column: 5; grid-row: 1; } }
+    @media (max-width: 640px) { .sess-row { grid-template-columns: 24px 1.3fr 1fr 1fr 28px; } .sess-row .room { grid-column: 2 / 5; grid-row: 2; } .sess-row .tch { grid-column: 2 / 5; grid-row: 3; } .sess-row .x { grid-column: 5; grid-row: 1; } }
     .sess-row .idx { font-weight: 900; color: var(--red); text-align: center; }
     .sess-row .x { border: 0; background: transparent; font-size: 1.2rem; color: #a08f8a; cursor: pointer; }
     .sess-row .x:hover { color: var(--red); }
@@ -568,7 +571,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync'];
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -1239,7 +1242,7 @@ function renderCourses() {
   const count = g => items.filter(c => (c.category || UNCAT) === g).length;
   const row = c => `<tr>
       ${S.isManager ? `<td class="c-pick" style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
-      <td class="c-name"><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div></td>
+      <td class="c-name"><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div>${subsChip(c)}</td>
       <td class="c-room nw">${esc(c.venue)}・${esc(c.roomType)}</td>
       <td class="c-dow nw"><b class="round">${courseDays(c) ? '週' + esc(courseDays(c)) : '—'}</b></td>
       <td class="c-day">${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : '<span class="muted">每週固定</span>'}</td>
@@ -1251,6 +1254,7 @@ function renderCourses() {
         : (c.type === '期課' && S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="mkFolder" data-id="${esc(c.id)}">＋ 雲端資料夾</button>` : '')}${baiduBtn(c)}
         ${S.isManager && c.type === '期課' && c.holdState !== '已接續' ? `<button class="btn btn-ghost btn-sm" data-act="continueCourse" data-id="${esc(c.id)}" title="用同樣設定建立下一期">接續下一期</button>` : ''}
         ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
+        ${S.isManager && c.status === '進行中' ? `<button class="btn btn-ghost btn-sm" data-act="subsEdit" data-id="${esc(c.id)}" title="時段不變，某幾堂換老師">代課</button>` : ''}
         ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
@@ -1807,7 +1811,7 @@ function editCourse(id, tpl) {
       </div>
     </div>
     <div id="termBox" ${isTerm ? '' : 'hidden'}>
-      <div class="field"><label>上課日期、時間與地點（每一堂都可以單獨修改；地點預設跟上面的教室一樣，換教室的那堂再改）</label>
+      <div class="field"><label>上課日期、時間、地點與代課老師（每一堂都可以單獨修改；地點、老師預設跟上面一樣，換教室或代課的那堂再填）</label>
         <div class="sess-list" id="sessList"></div>
         <div class="sess-tools">
           <button type="button" class="btn btn-ghost btn-sm" id="sessAdd">＋ 新增一堂</button>
@@ -1874,6 +1878,7 @@ function editCourse(id, tpl) {
       <select class="input" data-k="start">${timeOpts(x.start || '19:00')}</select>
       <select class="input" data-k="end">${timeOpts(x.end || '20:30')}</select>
       <select class="input room${x.venue ? ' moved' : ''}" data-k="room" title="這一堂的上課地點；預設跟課程教室一樣"><option value="">同課程教室</option>${ROOMS.map(([v, r]) => `<option value="${v}|${r}" ${v === x.venue && r === x.room ? 'selected' : ''}>${v.replace('館', '')}・${r}</option>`).join('')}</select>
+      <input class="input tch${x.teacher ? ' moved' : ''}" data-k="teacher" value="${esc(x.teacher || '')}" maxlength="30" placeholder="代課老師（空白＝原老師）" title="這一堂換老師才填">
       <button type="button" class="x" title="刪除這一堂">×</button></div>`;
   const renumber = () => list.querySelectorAll('.sess-row').forEach((r, i) => { r.querySelector('.idx').textContent = i + 1; });
   const setRows = arr => { list.innerHTML = arr.map(rowHtml).join(''); renumber(); };
@@ -1891,6 +1896,7 @@ function editCourse(id, tpl) {
   list.addEventListener('click', e => { if (e.target.classList.contains('x')) { e.target.closest('.sess-row').remove(); renumber(); } });
   list.addEventListener('change', e => {   // 改了開始時間，結束時間自動維持原本的長度
     if (e.target.dataset.k === 'room') { e.target.classList.toggle('moved', !!e.target.value); return; }
+    if (e.target.dataset.k === 'teacher') { e.target.classList.toggle('moved', !!e.target.value.trim()); return; }
     if (e.target.dataset.k !== 'start') return;
     const row = e.target.closest('.sess-row'), endSel = row.querySelector('[data-k=end]');
     if (endSel.value <= e.target.value) endSel.value = TIMES.find(t => t > e.target.value) || endSel.value;
@@ -1909,11 +1915,71 @@ function editCourse(id, tpl) {
   });
 }
 
+/* ===== 代課：時段不變，某幾堂換老師（不會重建整門課的日曆） ===== */
+function courseSubs(c) {
+  if (c.type === '期課') return (c.sessions || []).filter(x => x.teacher).map(x => ({ date: x.date, teacher: x.teacher }));
+  return c.subs || [];
+}
+function subsChip(c) {
+  const up = courseSubs(c).filter(x => x.date >= S.today);
+  if (!up.length) return '';
+  return `<div style="margin-top:4px"><span class="chip" style="background:#e9f3ff;color:#1f5fa8" title="${esc(up.map(x => x.date + ' ' + x.teacher).join('\n'))}">🔁 代課 ${esc(md(up[0].date))} ${esc(up[0].teacher)}${up.length > 1 ? ` 等 ${up.length} 堂` : ''}</span></div>`;
+}
+function md(d) { const p = String(d).split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : d; }
+function weeklyDates(c, n) {
+  const days = String(c.days || ''), out = [];
+  let d = c.fromDate && c.fromDate > S.today ? c.fromDate : S.today;
+  for (let i = 0; i < 400 && out.length < n; i++, d = addDays(d, 1)) {
+    if (c.toDate && d > c.toDate) break;
+    if (days.includes(WEEK[dow(d)])) out.push(d);
+  }
+  return out;
+}
+function subsEdit(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const have = {}; courseSubs(c).forEach(x => { have[x.date] = x.teacher; });
+  let rows;
+  if (c.type === '期課') rows = (c.sessions || []).map(x => ({ date: x.date, time: x.start + '–' + x.end }));
+  else {
+    const ds = weeklyDates(c, 12);
+    Object.keys(have).forEach(d => { if (!ds.includes(d)) ds.push(d); });
+    rows = ds.sort().map(d => ({ date: d, time: c.start + '–' + c.end }));
+  }
+  const rowHtml = r => `<div class="sub-row${r.date < S.today ? ' past' : ''}" data-date="${esc(r.date)}">
+      <div><b>${esc(md(r.date))}（${WEEK[dow(r.date)]}）</b> <span class="muted">${esc(r.time || '')}</span></div>
+      <input class="input tch${have[r.date] ? ' moved' : ''}" value="${esc(have[r.date] || '')}" maxlength="30" placeholder="${esc(c.teacher || '原老師')}"></div>`;
+  openModal('代課老師', `
+    <p style="margin-bottom:6px"><b>${esc(c.name)}</b>　<span class="muted">原老師：${esc(c.teacher || '（未填）')}・${esc(c.venue)}${esc(c.roomType)}</span></p>
+    <p class="muted" style="margin-bottom:10px">時段不變，只換那一堂的老師；日曆標題會改成代課老師。空白＝原老師。${c.type === '期課' ? '' : '長期換老師請按「編輯」直接改授課老師。'}</p>
+    <div id="subList">${rows.map(rowHtml).join('')}</div>
+    ${c.type === '期課' ? '' : `<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="muted">其他日期：</span><input class="input" type="date" id="subDate" style="max-width:170px"><button type="button" class="btn btn-ghost btn-sm" id="subAdd">＋ 加一天</button></div>`}`,
+    { submit: '儲存代課', onSubmit: (f, form) => {
+      const subs = [...form.querySelectorAll('.sub-row')].map(r => ({ date: r.dataset.date, teacher: r.querySelector('.tch').value.trim() })).filter(x => x.teacher);
+      return api('adminSetSubs', id, subs).then(r => {
+        if (c.type === '期課') (c.sessions || []).forEach(x => { const t = subs.find(s => s.date === x.date); if (t && t.teacher !== c.teacher) x.teacher = t.teacher; else delete x.teacher; });
+        else c.subs = subs.filter(x => x.teacher !== c.teacher);
+        afterWrite('courses', 'rooms'); toast(r.count ? `已設定 ${r.count} 堂代課，日曆已更新` : '已改回原老師', 'ok'); renderCourses();
+      });
+    } });
+  const form = $('#modalRoot form');
+  form.querySelector('#subList').addEventListener('input', e => { if (e.target.classList.contains('tch')) e.target.classList.toggle('moved', !!e.target.value.trim()); });
+  const add = form.querySelector('#subAdd');
+  if (add) add.addEventListener('click', () => {
+    const d = form.querySelector('#subDate').value;
+    if (!d) return toast('請先選日期', 'err');
+    if (form.querySelector(`.sub-row[data-date="${d}"]`)) return toast('這天已經在列表裡了', 'err');
+    if (!String(c.days || '').includes(WEEK[dow(d)])) return toast(`${md(d)} 是週${WEEK[dow(d)]}，這門課沒有上課`, 'err');
+    form.querySelector('#subList').insertAdjacentHTML('beforeend', rowHtml({ date: d, time: c.start + '–' + c.end }));
+  });
+}
+
 function readSessions(form) {
   return [...form.querySelectorAll('#sessList .sess-row')].map(r => {
     const o = { date: r.querySelector('[data-k=date]').value, start: r.querySelector('[data-k=start]').value, end: r.querySelector('[data-k=end]').value };
     const rm = (r.querySelector('[data-k=room]') || {}).value;
     if (rm) { const [venue, room] = rm.split('|'); o.venue = venue; o.room = room; }
+    const tc = ((r.querySelector('[data-k=teacher]') || {}).value || '').trim();
+    if (tc) o.teacher = tc;
     return o;
   });
 }
@@ -2278,6 +2344,7 @@ document.addEventListener('click', e => {
     filterCourseCat: () => { COURSE_UI.filter = id; renderCourses(); },
     filterCourseDow: () => { COURSE_UI.dow = id; renderCourses(); },
     videoEdit: () => videoEdit(id),
+    subsEdit: () => subsEdit(id),
     enrollTab: () => { ENR_UI.tab = id; renderEnrolls(); },
     enrollSet: () => enrollSet(id, el.getAttribute('data-st')),
     payEdit: () => payEdit(),
