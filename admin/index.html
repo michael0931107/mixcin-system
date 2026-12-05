@@ -1619,7 +1619,7 @@ function finPL(r) {
       ${row('<b>本月利潤</b>', profit, 'big')}
       <tr><td class="muted">利潤率</td>${profit.map((p, i) => `<td class="num muted" style="text-align:right">${income[i] ? Math.round(p / income[i] * 1000) / 10 + '%' : '—'}</td>`).join('')}</tr>
     </tbody></table></div>
-    <p class="muted" style="font-size:.8rem;margin-top:10px">期課學費＝學費 × 人數，依當月實際上課堂數分攤；場租只算未取消的登記；每週常態課（Fitbook）的收入目前沒有算進來。${others.length ? `<br>雙星館／其他：收入 ${fmoney(others.reduce((s, v) => s + v.income, 0))}、成本 ${fmoney(others.reduce((s, v) => s + v.cost, 0))}（不列入兩館）` : ''}</p></div>`;
+    <p class="muted" style="font-size:.8rem;margin-top:10px">期課學費＝學費 × 人數，依當月實際上課堂數分攤；場租只算未取消的登記；每週常態課（Fitbook）的收入目前沒有算進來。${r.rentFiltered ? `<br>計入的場租：${(r.rentals || []).filter(x => ['忠孝館', '西門館'].includes(x.venue)).map(x => `${esc(x.name)}（${x.venue.replace('館', '')}）${x.count} 次 ${Math.round(x.amount).toLocaleString()}`).join('、') || '本月沒有'}（其他場租不計，可在「房租／時薪設定」調整）` : ''}${others.length ? `<br>雙星館／其他：收入 ${fmoney(others.reduce((s, v) => s + v.income, 0))}、成本 ${fmoney(others.reduce((s, v) => s + v.cost, 0))}（不列入兩館）` : ''}</p></div>`;
 }
 
 function finTeachers(r) {
@@ -1642,7 +1642,7 @@ function finTeachers(r) {
 }
 function finCopyT(i) {
   const r = FIN_UI.data, t = r.teachers[+i]; if (!t) return;
-  const lines = [`${t.name} 老師 ${ymName(r.ym)} 課程費用`, ...t.items.map(x => `${md(x.date)}（${WEEK[dow(x.date)]}）${x.course}${x.role !== '主課' ? '［' + x.role + '］' : ''} ${x.hours}hr × ${x.rate} = ${Math.round(x.amount).toLocaleString()}`), `共 ${t.items.length} 堂、${t.hours} 小時，合計 NT$ ${Math.round(t.amount).toLocaleString()}`];
+  const lines = [`${t.name} 老師 ${ymName(r.ym)} 課程費用`, ...t.items.map(x => `${md(x.date)}（${WEEK[dow(x.date)]}）${x.course}${x.role !== '主課' ? '［' + x.role + '］' : ''} ${x.rate === '固定' ? '（固定）' : `${x.hours}hr × ${x.rate}`} = ${Math.round(x.amount).toLocaleString()}`), `共 ${t.items.length} 堂、${t.hours} 小時，合計 NT$ ${Math.round(t.amount).toLocaleString()}`];
   copyText(lines.join('\n')).then(ok => toast(ok ? '明細已複製，可以直接貼給老師' : '複製失敗', ok ? 'ok' : 'err'));
 }
 
@@ -1652,16 +1652,16 @@ function finCourses(r) {
   const seg = `<div class="row" style="gap:8px;margin-bottom:12px">${['期課', '每週'].map(k => `<button class="btn btn-sm ${FIN_UI.kind === k ? 'btn-red' : 'btn-ghost'}" data-act="finKind" data-id="${k}">${k === '期課' ? '期課（整期成本與利潤）' : '每週常態課（師資）'} ${all.filter(c => c.type === k).length}</button>`).join('')}</div>`;
   if (!list.length) return seg + '<div class="card empty">這個月沒有這類課程</div>';
   if (FIN_UI.kind === '每週') return seg + `<div class="card"><table class="tbl m-cards"><thead><tr><th>課程</th><th>館</th><th>老師</th><th style="text-align:right">時薪</th><th style="text-align:right">本月堂數／時數</th><th style="text-align:right">本月師資</th><th></th></tr></thead><tbody>
-    ${list.map(c => `<tr><td class="m-full"><b>${esc(c.name)}</b></td><td>${esc(c.venue.replace('館', ''))}</td><td>${esc(c.teacher)}</td><td class="num" style="text-align:right">${c.fin.rate ? c.fin.rate + '/hr' : '<span class="chip chip-yellow">未填</span>'}</td><td class="num" style="text-align:right">${c.monthSessions} 堂・${c.monthHours}h</td><td class="num" style="text-align:right">${fmoney(c.monthCost)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button></td></tr>`).join('')}
+    ${list.map(c => `<tr><td class="m-full"><b>${esc(c.name)}</b></td><td>${esc(c.venue.replace('館', ''))}</td><td>${esc(c.teacher)}</td><td class="num" style="text-align:right">${c.fin.fixed ? '固定 ' + c.fin.fixed.toLocaleString() + '/月' : c.fin.rate ? c.fin.rate + '/hr' : '<span class="chip chip-yellow">未填</span>'}</td><td class="num" style="text-align:right">${c.monthSessions} 堂・${c.monthHours}h</td><td class="num" style="text-align:right">${fmoney(c.monthCost)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button></td></tr>`).join('')}
     </tbody></table><p class="muted" style="font-size:.8rem;margin-top:8px">每週課的堂數是看日曆上這個月真的存在的那幾次（連假刪掉的不算）；收入在 Fitbook，這裡只算師資。</p></div>`;
   const tot = k => list.reduce((s, c) => s + (c[k] || 0), 0);
   return seg + `<div class="card"><div style="overflow-x:auto"><table class="tbl m-cards"><thead><tr><th>課程</th><th>館</th><th>堂數／時數</th><th style="text-align:right">學費 × 人數</th><th style="text-align:right">整期收入</th><th style="text-align:right">整期師資</th><th style="text-align:right">整期利潤</th><th style="text-align:right">本月認列</th><th></th></tr></thead><tbody>
     ${list.map(c => {
       const f = c.fin, mg = c.revenue ? Math.round(c.profit / c.revenue * 100) : null;
-      return `<tr><td class="m-full"><b>${esc(c.name)}</b><div class="muted" style="font-size:.8rem">${esc(c.teacher)}${f.asst ? `＋協同 ${esc(f.asst)}（前 ${f.asstCount} 堂 × ${f.asstHours}h）` : ''}・${esc(md(c.first))}～${esc(md(c.last))}</div></td>
+      return `<tr><td class="m-full"><b>${esc(c.name)}</b><div class="muted" style="font-size:.8rem">${esc(c.teacher)}${f.asst ? `＋協同 ${esc(f.asst)}（前 ${f.asstCount} 堂 × ${f.asstHours}h）` : ''}・${esc(md(c.first))}～${esc(md(c.last))}${f.struct && r.structs ? `・${esc(r.structs[f.struct].label)}` : ''}${c.recorded < c.sessions ? `・系統裡 ${c.recorded} 堂` : ''}${f.fixed ? `・師資固定 ${f.fixed.toLocaleString()}` : ''}</div></td>
         <td>${esc(c.venue.replace('館', ''))}</td><td class="num">${c.sessions} 堂・${c.hours}h</td>
         <td class="num" style="text-align:right">${f.price && f.students ? `${f.price.toLocaleString()} × ${f.students}` : '<span class="chip chip-yellow">未填</span>'}</td>
-        <td class="num" style="text-align:right">${fmoney(c.revenue)}</td><td class="num" style="text-align:right">${f.rate ? fmoney(c.cost) : '<span class="chip chip-yellow">時薪未填</span>'}</td>
+        <td class="num" style="text-align:right">${fmoney(c.revenue)}</td><td class="num" style="text-align:right">${f.rate || f.fixed ? fmoney(c.cost) : '<span class="chip chip-yellow">時薪未填</span>'}</td>
         <td class="num" style="text-align:right;${c.profit < 0 ? 'color:var(--red)' : ''}"><b>${fmoney(c.profit)}</b>${mg !== null ? `<div class="muted" style="font-size:.76rem">${mg}%</div>` : ''}</td>
         <td class="num" style="text-align:right;font-size:.82rem">${c.monthSessions} 堂<br>收 ${fmoney(c.monthRevenue)}<br>師 ${fmoney(c.monthCost)}</td>
         <td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button></td></tr>`;
@@ -1673,11 +1673,15 @@ function finEdit(id) {
   const c = (FIN_UI.data.courses || []).find(x => x.id === id); if (!c) return;
   const f = c.fin, term = c.type === '期課';
   const v = n => n ? esc(String(n)) : '';
+  const S2 = (FIN_UI.data.structs || {});
   openModal('課程成本設定', `
     <p style="margin-bottom:12px"><b>${esc(c.name)}</b>　<span class="muted">${esc(c.teacher)}・${esc(c.venue)}${esc(c.room || '')}${term ? `・${c.sessions} 堂 ${c.hours} 小時` : ''}</span></p>
     ${term ? `<div class="grid g2"><div class="field"><label>每人學費（NT$）</label><input class="input" name="price" inputmode="numeric" value="${v(f.price)}" placeholder="例如 4800"></div>
       <div class="field"><label>人數</label><input class="input" name="students" inputmode="numeric" value="${v(f.students)}" placeholder="例如 12"></div></div>` : ''}
-    <div class="field"><label>老師時薪（NT$／小時；代課那堂也照這個時薪付給代課老師）</label><input class="input" name="rate" inputmode="numeric" value="${v(f.rate)}" placeholder="例如 1000"></div>
+    ${term ? `<div class="field"><label>期課結構（決定每堂分攤多少學費、老師每堂算幾小時）</label><select class="input" name="struct"><option value="">依實際上課時間（整期＝系統裡的堂數）</option>${Object.keys(S2).map(k => `<option value="${k}" ${f.struct === k ? 'selected' : ''}>${esc(S2[k].label)}</option>`).join('')}</select></div>` : ''}
+    <div class="grid g2"><div class="field"><label>老師時薪（NT$／小時）</label><input class="input" name="rate" inputmode="numeric" value="${v(f.rate)}" placeholder="例如 800"></div>
+      <div class="field"><label>或師資固定金額（${term ? '整期' : '每月'}；填了就不看時薪）</label><input class="input" name="fixed" inputmode="numeric" value="${v(f.fixed)}" placeholder="例如 15000"></div></div>
+    <p class="muted" style="font-size:.8rem;margin:-4px 0 8px">代課那堂一樣照這個時薪付給代課老師。</p>
     ${term ? `<div class="card" style="background:var(--gray-soft);border:0;padding:12px;margin-top:6px">
       <b style="font-size:.9rem">協同老師（選填）</b><div class="muted" style="font-size:.8rem;margin:2px 0 8px">例如 Cindy 班：前 4 堂每堂 1 小時 hiphop 老師。主老師那幾堂會扣掉協同的時數。</div>
       <div class="grid g2"><div class="field"><label>協同老師</label><input class="input" name="asst" value="${esc(f.asst || '')}" placeholder="老師名字"></div>
@@ -1708,7 +1712,11 @@ function finSetup(r) {
       <input class="input" data-k="name" value="${esc(x.name || '')}" placeholder="員工姓名（跟排班一樣）" style="max-width:180px">
       <input class="input num" data-k="wage" inputmode="numeric" value="${x.wage || ''}" placeholder="時薪" style="max-width:110px"><span class="muted">/hr</span>
       <button type="button" class="btn btn-ghost btn-sm" data-fin-del>×</button></div>`;
-  FIN_UI.rowTpl = { cost: costRow, wage: wageRow };
+  const rentRow = x => `<div class="fin-rent row" style="gap:6px;margin-bottom:8px">
+      <input class="input" data-k="key" value="${esc(x.key || '')}" placeholder="場租名稱裡有這幾個字" style="max-width:180px">
+      <input class="input num" data-k="price" inputmode="numeric" value="${x.price || ''}" placeholder="每次金額（空白＝照登記）" style="max-width:190px">
+      <button type="button" class="btn btn-ghost btn-sm" data-fin-del>×</button></div>`;
+  FIN_UI.rowTpl = { cost: costRow, wage: wageRow, rent: rentRow };
   return `<div class="grid g2" style="align-items:start">
     <div class="card"><div class="card-title">房租／每月固定成本</div>
       <p class="muted" style="font-size:.82rem;margin-bottom:10px">每一行是每個月都會發生的費用。房租漲價：舊的那行填結束月、新增一行填開始月。</p>
@@ -1717,19 +1725,24 @@ function finSetup(r) {
     <div class="card"><div class="card-title">員工時薪</div>
       <p class="muted" style="font-size:.82rem;margin-bottom:10px">名字要跟「員工排班」上的一樣；排班過的人會自動列出來。</p>
       <div id="finWages">${(r.wages || []).map(wageRow).join('') || wageRow({})}</div>
-      <div class="row" style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" data-fin-add="wage">＋ 加一位</button><span class="spacer"></span><button class="btn btn-red btn-sm" data-act="finSaveWages">儲存時薪</button></div></div></div>`;
+      <div class="row" style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" data-fin-add="wage">＋ 加一位</button><span class="spacer"></span><button class="btn btn-red btn-sm" data-act="finSaveWages">儲存時薪</button></div></div>
+    <div class="card"><div class="card-title">計入損益的場租</div>
+      <p class="muted" style="font-size:.82rem;margin-bottom:10px">只有名稱符合這些字的場租會算進收入（公演排練等不算）；每次金額空白就照登記的金額。整張清空＝全部場租都算。</p>
+      <div id="finRent">${(r.rentRules || []).map(rentRow).join('') || rentRow({})}</div>
+      <div class="row" style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" data-fin-add="rent">＋ 加一行</button><span class="spacer"></span><button class="btn btn-red btn-sm" data-act="finSaveRent">儲存</button></div></div></div>`;
 }
 function finSetupBind() {
   if (FIN_UI.bound) return; FIN_UI.bound = true;
   document.addEventListener('click', e => {
-    if (!e.target.closest('#finCosts, #finWages, [data-fin-add]')) return;
+    if (!e.target.closest('#finCosts, #finWages, #finRent, [data-fin-add]')) return;
     const del = e.target.closest('[data-fin-del]'); if (del) { del.parentElement.remove(); return; }
-    const add = e.target.closest('[data-fin-add]'); if (add) { const k = add.getAttribute('data-fin-add'); $(k === 'cost' ? '#finCosts' : '#finWages').insertAdjacentHTML('beforeend', FIN_UI.rowTpl[k](k === 'cost' ? { venue: '忠孝館' } : {})); }
+    const add = e.target.closest('[data-fin-add]'); if (add) { const k = add.getAttribute('data-fin-add'); $({ cost: '#finCosts', wage: '#finWages', rent: '#finRent' }[k]).insertAdjacentHTML('beforeend', FIN_UI.rowTpl[k](k === 'cost' ? { venue: '忠孝館' } : {})); }
   });
 }
 function finRows(sel) { return [...document.querySelectorAll(sel)].map(r => { const o = {}; r.querySelectorAll('[data-k]').forEach(i => { o[i.getAttribute('data-k')] = i.value.trim(); }); return o; }); }
 function finSaveCosts() { return api('adminSaveFinCosts', finRows('#finCosts .fin-cost')).then(r => { toast(`已儲存 ${r.count} 項固定成本`, 'ok'); loadFinance(); }); }
 function finSaveWages() { return api('adminSaveFinWages', finRows('#finWages .fin-wage')).then(r => { toast(`已儲存 ${r.count} 位員工時薪`, 'ok'); loadFinance(); }); }
+function finSaveRent() { return api('adminSaveFinRent', finRows('#finRent .fin-rent')).then(r => { toast(r.count ? `已儲存 ${r.count} 條場租規則` : '已清空：全部場租都會計入', 'ok'); loadFinance(); }); }
 
 /* ===== 換裝配件：配件庫、衝突規則、造型組合 ===== */
 const PART_CATS = [['BODY', '底模', 1], ['SKIN', '膚色', 1], ['FACE', '表情', 1], ['HAIR', '髮型', 1], ['GLS', '眼鏡', 0], ['HAT', '帽飾', 0], ['RNG', '吊環五金', 0],
@@ -2530,6 +2543,7 @@ document.addEventListener('click', e => {
     finEdit: () => finEdit(id),
     finSaveCosts: () => finSaveCosts(),
     finSaveWages: () => finSaveWages(),
+    finSaveRent: () => finSaveRent(),
     enrollTab: () => { ENR_UI.tab = id; renderEnrolls(); },
     enrollSet: () => enrollSet(id, el.getAttribute('data-st')),
     payEdit: () => payEdit(),
