@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIXCIN DANCE ACADEMY | 期課課表</title>
+  <meta name="description" content="MIXCIN 舞蹈教室期課課表：課程介紹、上課日期一次看。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg-deep: #0b0c0e; --card-bg: rgba(18, 20, 26, 0.82); --card-border: rgba(255, 255, 255, 0.12);
+      --inner-panel: rgba(10, 12, 16, 0.7); --brand-red: #c91f28; --brand-red-glow: rgba(201, 31, 40, 0.4);
+      --brand-red-hover: #e02832; --text-white: #f8f9fa; --text-cream: #ece7de; --text-muted: #9aa1b2;
+      --green: #34d399; --yellow: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(1200px 600px at 50% -200px, rgba(201, 31, 40, .18), transparent 70%), var(--bg-deep);
+      color: var(--text-cream); font-family: 'Noto Sans TC', sans-serif; min-height: 100vh; line-height: 1.6;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 18px 80px; }
+    header { text-align: center; margin-bottom: 26px; }
+    .logo-text { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 2.6rem; letter-spacing: -1.5px; color: var(--brand-red); line-height: 1; position: relative; display: inline-block; text-shadow: 0 4px 20px var(--brand-red-glow); text-decoration: none; }
+    .logo-text sup { font-size: .9rem; position: absolute; top: 2px; right: -15px; font-weight: 700; }
+    .logo-subtitle { font-family: 'Montserrat', sans-serif; font-size: .7rem; letter-spacing: 7px; font-weight: 600; color: var(--text-muted); margin-top: 6px; padding-left: 7px; }
+    h1 { font-size: 1.5rem; font-weight: 900; color: var(--text-white); margin-top: 18px; letter-spacing: 1px; }
+    .lead { color: var(--text-muted); font-size: .92rem; margin-top: 6px; }
+
+    .tabs { display: flex; gap: 8px; justify-content: center; margin: 22px 0 18px; flex-wrap: wrap; }
+    .tab { border: 1px solid var(--card-border); background: var(--inner-panel); color: var(--text-cream); padding: 9px 18px; border-radius: 999px; font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; text-decoration: none; }
+    .tab.on { background: var(--brand-red); border-color: var(--brand-red); color: #fff; box-shadow: 0 6px 20px var(--brand-red-glow); }
+    .tab:hover:not(.on) { border-color: rgba(255,255,255,.3); }
+
+    .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 20px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); margin-bottom: 14px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { display: inline-block; font-size: .76rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text-cream); }
+    .chip.red { background: rgba(201,31,40,.18); color: #ff8a8f; }
+    .chip.yellow { background: rgba(251,191,36,.15); color: var(--yellow); }
+    .chip.green { background: rgba(52,211,153,.14); color: var(--green); }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .filters button { border: 1px solid var(--card-border); background: transparent; color: var(--text-muted); border-radius: 999px; padding: 5px 13px; font: inherit; font-size: .83rem; font-weight: 700; cursor: pointer; }
+    .filters button.on { color: #fff; border-color: var(--text-cream); }
+
+    .course h2 { font-size: 1.22rem; color: var(--text-white); font-weight: 900; margin: 10px 0 2px; }
+    .meta { color: var(--text-muted); font-size: .88rem; }
+    .meta b { color: var(--text-cream); font-weight: 700; }
+    .intro { margin: 12px 0; white-space: pre-wrap; font-size: .95rem; }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 12px 0; }
+    .fact { background: var(--inner-panel); border: 1px solid var(--card-border); border-radius: 12px; padding: 8px 12px; font-size: .88rem; }
+    .fact span { display: block; color: var(--text-muted); font-size: .74rem; font-weight: 700; }
+    details.sess { background: var(--inner-panel); border: 1px solid var(--card-border); border-radius: 12px; }
+    details.sess summary { cursor: pointer; padding: 10px 14px; font-weight: 700; font-size: .9rem; list-style: none; }
+    details.sess summary::-webkit-details-marker { display: none; }
+    details.sess summary::before { content: '▸ '; color: var(--brand-red); }
+    details.sess[open] summary::before { content: '▾ '; }
+    .sess-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; padding: 0 12px 12px; }
+    .sess-grid div { font-size: .86rem; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.04); }
+    .sess-grid div.past { opacity: .45; text-decoration: line-through; }
+    .sess-grid b { color: var(--brand-red); font-family: 'Montserrat', sans-serif; margin-right: 6px; }
+
+    .cta { text-align: center; padding: 26px 20px; }
+    .cta p { color: var(--text-muted); margin-bottom: 14px; font-size: .92rem; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px; padding: 11px 22px; font: inherit; font-weight: 900; font-size: .95rem; cursor: pointer; text-decoration: none; }
+    .btn-red { background: var(--brand-red); color: #fff; box-shadow: 0 6px 20px var(--brand-red-glow); }
+    .btn-red:hover { background: var(--brand-red-hover); }
+    .btn-red:disabled { opacity: .6; cursor: wait; }
+    .btn-ghost { background: transparent; color: var(--text-cream); border: 1px solid var(--card-border); }
+    .btn-sm { padding: 6px 12px; font-size: .82rem; border-radius: 9px; }
+
+    label.f { display: block; font-size: .8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+    .in { width: 100%; background: var(--inner-panel); border: 1px solid var(--card-border); color: var(--text-white); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: .95rem; }
+    .in:focus { outline: none; border-color: var(--brand-red); }
+    select.in option { background: #15171c; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { margin-bottom: 12px; }
+    .stu { border: 1px solid var(--card-border); border-radius: 14px; padding: 16px; margin-bottom: 12px; background: rgba(255,255,255,.02); }
+    .stu-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .stu-h b { color: var(--text-white); }
+    .x { background: none; border: 0; color: var(--text-muted); cursor: pointer; font-size: .85rem; }
+    .x:hover { color: #ff8a8f; }
+    .who { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .who b { color: var(--green); }
+    .muted { color: var(--text-muted); font-size: .88rem; }
+    .empty { text-align: center; color: var(--text-muted); padding: 36px 16px; }
+    .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #16a34a; color: #fff; padding: 11px 20px; border-radius: 999px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 9; font-size: .92rem; max-width: 90vw; text-align: center; }
+    .toast.err { background: var(--brand-red); }
+    .gbtn { display: flex; justify-content: center; margin: 14px 0 6px; min-height: 44px; }
+    .course-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .works { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .work { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; }
+    .yt { position: relative; aspect-ratio: 16/9; background: #000 center/cover no-repeat; cursor: pointer; display: block; width: 100%; border: 0; }
+    .yt::after { content: ''; position: absolute; left: 50%; top: 50%; width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 12px; background: rgba(201,31,40,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z' fill='white'/%3E%3C/svg%3E") center/26px no-repeat; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+    .yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .yt.playing::after { display: none; }
+    .work-b { padding: 12px 14px 14px; }
+    .work-b h3 { color: var(--text-white); font-size: 1rem; font-weight: 900; margin: 6px 0 2px; }
+    .bank { background: var(--inner-panel); border: 1px dashed rgba(251,191,36,.45); border-radius: 14px; padding: 14px 16px; font-size: .95rem; line-height: 1.9; }
+    .bank b { color: var(--text-white); font-family: 'Montserrat', 'Noto Sans TC', sans-serif; letter-spacing: .5px; }
+    .terms { background: rgba(201,31,40,.08); border: 1px solid rgba(201,31,40,.35); border-radius: 14px; padding: 14px 16px; font-size: .9rem; margin: 14px 0 10px; }
+    .agree { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; color: var(--text-white); cursor: pointer; font-size: .95rem; }
+    .agree input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--brand-red); flex: none; }
+    .pick { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pick label { border: 1px solid var(--card-border); border-radius: 12px; padding: 9px 14px; cursor: pointer; font-weight: 700; background: var(--inner-panel); }
+    .pick input { margin-right: 6px; accent-color: var(--brand-red); }
+    .pick label:has(input:checked) { border-color: var(--brand-red); background: rgba(201,31,40,.15); color: #fff; }
+    .step { font-weight: 900; color: var(--text-white); margin: 18px 0 8px; font-size: 1rem; }
+    .step span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand-red); color: #fff; font-size: .8rem; margin-right: 8px; }
+    .enr { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 0; border-top: 1px solid var(--card-border); font-size: .92rem; }
+    .enr:first-of-type { border-top: 0; }
+    footer { text-align: center; color: var(--text-muted); font-size: .8rem; margin-top: 30px; }
+    @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } .logo-text { font-size: 2.2rem; } .card { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="logo-text" href="/">MIXCIN<sup>®</sup></a>
+      <div class="logo-subtitle">DANCE ACADEMY</div>
+      <h1>期課課表</h1>
+      <div class="lead">每一期都有完整的課程規劃與上課日期，歡迎先看看有哪些課程</div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab on" data-tab="list">📅 期課課表</button>
+      <button class="tab" data-tab="works">🎬 作品影片</button>
+      <button class="tab" data-tab="me">👪 學員資料・我的課表</button>
+      <a class="tab" href="/">🏠 場地租借</a>
+    </nav>
+
+    <main id="view"><div class="empty">課表讀取中…</div></main>
+    <footer>MIXCIN DANCE ACADEMY ・ 想報名可直接點課程的「我要報名」線上轉帳，或洽櫃台協助安排</footer>
+  </div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyhE7TVmSx8KqDv-3QUCGj-HOWDTL6SkJ5tojjIbHKqSTncfSIyD9TF_MfiH0qFZONL/exec';
+const CLIENT_ID = '53536119728-6qhqmmv3fj52aen9sfa4brjcpmq09rno.apps.googleusercontent.com';
+const AUTH_KEY = 'mixcin_auth_member';   // 跟場地租借頁共用同一個登入
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const S = { tab: 'list', courses: null, works: [], pay: {}, terms: '', filter: '', wfilter: '', profile: null, enrollId: '' };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = (() => { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); })();
+const dow = d => WEEK[new Date(d + 'T12:00:00+08:00').getUTCDay()];
+const md = d => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10));
+
+function toast(msg, err) {
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+
+// JSONP：跟場租頁一樣的呼叫方式（避開 CORS）
+let cbN = 0;
+function call(action, data) {
+  return new Promise((resolve, reject) => {
+    const cb = '__mx' + Date.now() + (cbN++);
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('連線逾時，請稍後再試')); }, 25000);
+    function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+    window[cb] = res => { cleanup(); resolve(res); };
+    s.onerror = () => { cleanup(); reject(new Error('連線失敗，請檢查網路')); };
+    s.src = API + '?action=' + encodeURIComponent(action) + '&data=' + encodeURIComponent(JSON.stringify(data || {})) + '&callback=' + cb;
+    document.body.appendChild(s);
+  });
+}
+
+function getMember() { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { return null; } }
+function setMember(m) { try { m ? localStorage.setItem(AUTH_KEY, JSON.stringify(m)) : localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+
+/* ---------------- 期課課表 ---------------- */
+function loadCourses() {
+  if (S.courses) return render();
+  call('publicCourses').then(r => { S.courses = (r && r.items) || []; S.works = (r && r.works) || []; S.pay = (r && r.pay) || {}; S.terms = (r && r.terms) || ''; render(); })
+    .catch(e => { $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+}
+
+function sessionsBlock(c, open) {
+  const left = c.sessions.filter(x => x.date >= today).length;
+  return `<details class="sess" ${open ? 'open' : ''}><summary>上課日期（共 ${c.sessions.length} 堂${left < c.sessions.length ? `，剩 ${left} 堂` : ''}）</summary>
+    <div class="sess-grid">${c.sessions.map((x, i) => `<div class="${x.date < today ? 'past' : ''}"><b>${i + 1}</b>${md(x.date)}（${dow(x.date)}） ${esc(x.start)}–${esc(x.end)}</div>`).join('')}</div></details>`;
+}
+
+function courseCard(c) {
+  const started = c.firstDate < today;
+  return `<article class="card course">
+    <div class="chips">${c.category ? `<span class="chip red">${esc(c.category)}</span>` : ''}<span class="chip">${esc(c.venue)}</span>
+      ${started ? '<span class="chip yellow">進行中</span>' : `<span class="chip green">${md(c.firstDate)} 開課</span>`}</div>
+    <h2>${esc(c.name)}</h2>
+    <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${md(c.firstDate)} – ${md(c.lastDate)}・每${[...new Set(c.sessions.map(x => dow(x.date)))].join('、')}</div>
+    ${c.intro ? `<div class="intro">${esc(c.intro)}</div>` : ''}
+    ${c.audience || c.price ? `<div class="facts">${c.audience ? `<div class="fact"><span>適合對象</span>${esc(c.audience)}</div>` : ''}${c.price ? `<div class="fact"><span>費用</span>${esc(c.price)}</div>` : ''}</div>` : ''}
+    ${sessionsBlock(c)}
+    <div class="course-foot"><button class="btn btn-red" data-enroll="${esc(c.id)}">我要報名 →</button></div>
+  </article>`;
+}
+
+function renderList() {
+  const list = S.courses || [];
+  const venues = [...new Set(list.map(c => c.venue))], cats = [...new Set(list.map(c => c.category).filter(Boolean))];
+  const keys = cats.length > 1 ? cats : venues.length > 1 ? venues : [];
+  const shown = list.filter(c => !S.filter || c.category === S.filter || c.venue === S.filter);
+  $('#view').innerHTML = (list.length ? `
+    ${keys.length ? `<div class="filters"><button class="${S.filter ? '' : 'on'}" data-f="">全部</button>${keys.map(k => `<button class="${S.filter === k ? 'on' : ''}" data-f="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}
+    ${shown.map(courseCard).join('')}` : '<div class="card empty">目前沒有開放中的期課，新的一期排好後會公布在這裡</div>') + `
+    <div class="card cta"><p>不確定孩子適合哪一堂？先留下學員資料，我們會依程度推薦課程並協助報名。<br>想先看看上課成果？到「🎬 作品影片」看各班的結業作品。</p>
+      <button class="btn btn-red" data-tab="me">填寫學員資料 →</button></div>`;
+}
+
+/* ---------------- 學員資料・我的課表 ---------------- */
+function renderLogin(msg) {
+  $('#view').innerHTML = `<div class="card cta">
+    <h2 style="color:var(--text-white);font-size:1.15rem;margin-bottom:6px">使用 Google 帳號登入</h2>
+    <p>登入後可以填寫學員資料，排好課之後也能在這裡看到孩子的課表與上課影片。<br>和「場地租借」使用同一個會員帳號。</p>
+    <div class="gbtn" id="gbtn"></div>
+    ${msg ? `<div class="muted" style="color:#ff8a8f">${esc(msg)}</div>` : ''}
+  </div>`;
+  const draw = () => {
+    if (!window.google || !google.accounts || !google.accounts.id) return setTimeout(draw, 200);
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onGoogle });
+    google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
+  };
+  draw();
+}
+
+function onGoogle(resp) {
+  $('#gbtn').innerHTML = '<span class="muted">登入中…</span>';
+  call('memberLogin', { idToken: resp.credential }).then(r => {
+    if (!r || !r.success) return renderLogin((r && r.message) || '登入失敗');
+    setMember(Object.assign({}, r.member, { session: r.session }));
+    if (S.enrollId) { S.profile = null; S.tab = 'enroll'; return render(); }   // 登入前按了「我要報名」：登入後直接回到報名
+    loadProfile();
+  }).catch(e => renderLogin(e.message));
+}
+
+function loadProfile() {
+  const m = getMember();
+  if (!m || !m.session) return renderLogin();
+  $('#view').innerHTML = '<div class="card empty">讀取中…</div>';
+  call('memberProfile', { session: m.session }).then(r => {
+    if (r && r.needLogin) { setMember(null); return renderLogin('登入已逾時，請重新登入'); }
+    if (!r || !r.success) return renderLogin((r && r.message) || '讀取失敗');
+    S.profile = r; renderMe();
+  }).catch(e => { $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+}
+
+const blankStudent = () => ({ id: '', name: '', birthday: '', gender: '', school: '', experience: '', notes: '', courses: [] });
+
+function stuForm(st, i, n) {
+  return `<div class="stu" data-i="${i}">
+    <div class="stu-h"><b>學員 ${i + 1}${st.courses && st.courses.length ? ' <span class="chip green" style="margin-left:6px">已排課</span>' : ''}</b>
+      ${n > 1 && !(st.courses && st.courses.length) ? `<button type="button" class="x" data-del="${i}">移除</button>` : ''}</div>
+    <input type="hidden" data-k="id" value="${esc(st.id)}">
+    <div class="grid2">
+      <div class="field"><label class="f">學員姓名 *</label><input class="in" data-k="name" maxlength="30" value="${esc(st.name)}" required></div>
+      <div class="field"><label class="f">生日</label><input class="in" type="date" data-k="birthday" value="${esc(st.birthday)}"></div>
+      <div class="field"><label class="f">性別</label><select class="in" data-k="gender"><option value="">—</option>${['男', '女', '其他'].map(g => `<option ${st.gender === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+      <div class="field"><label class="f">學校／年級</label><input class="in" data-k="school" maxlength="40" value="${esc(st.school)}" placeholder="例如：大安國小 二年級"></div>
+    </div>
+    <div class="field"><label class="f">舞蹈經驗</label><input class="in" data-k="experience" maxlength="200" value="${esc(st.experience)}" placeholder="例如：學過一年街舞、零基礎"></div>
+    <div class="field" style="margin-bottom:0"><label class="f">備註（過敏、想學的方向…）</label><input class="in" data-k="notes" maxlength="300" value="${esc(st.notes)}"></div>
+  </div>`;
+}
+
+function readForm() {
+  return [...document.querySelectorAll('.stu')].map(el => {
+    const o = {}; el.querySelectorAll('[data-k]').forEach(x => { o[x.getAttribute('data-k')] = x.value.trim(); }); return o;
+  });
+}
+
+function renderMe(draft) {
+  const p = S.profile, m = getMember() || {};
+  const students = draft || (p.students.length ? p.students : [blankStudent()]);
+  const byId = {}; p.courses.forEach(c => { byId[c.id] = c; });
+  const mine = p.students.filter(st => st.courses.length);
+  $('#view').innerHTML = `
+    <div class="card who"><div>✓ 已登入 <b>${esc(m.name || '')}</b> <span class="muted">${esc(p.email)}</span></div>
+      <button class="btn btn-ghost btn-sm" id="logout">登出</button></div>
+
+    ${mine.length ? `<div class="card"><h2 style="color:var(--text-white);font-size:1.15rem;margin-bottom:10px">📅 我的課表</h2>
+      ${mine.map(st => st.courses.map(id => byId[id]).filter(Boolean).map(c => `
+        <div class="stu"><div class="chips"><span class="chip green">${esc(st.name)}</span><span class="chip">${esc(c.venue)}・${esc(c.roomType)}</span></div>
+          <h2 style="color:var(--text-white);font-size:1.08rem;margin:8px 0 2px">${esc(c.name)}</h2>
+          <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${md(c.firstDate)} – ${md(c.lastDate)}</div>
+          <div style="margin:10px 0">${sessionsBlock(c, true)}</div>
+          ${c.yt ? `<div style="margin:6px 0 10px"><div class="muted" style="margin-bottom:6px">🎬 結業作品影片</div>${ytBox(c.yt, c.name)}</div>` : ''}
+          ${c.folderUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.folderUrl)}" target="_blank" rel="noopener">📁 上課影片資料夾</a>` : ''}
+        </div>`).join('')).join('')}</div>` : ''}
+
+    ${(p.enrolls || []).length ? `<div class="card"><h2 style="color:var(--text-white);font-size:1.15rem;margin-bottom:6px">📝 報名紀錄</h2>
+      ${p.enrolls.slice().reverse().map(e => `<div class="enr"><div><b style="color:var(--text-white)">${esc(e.courseName)}</b>　<span class="chip">${esc(e.studentName)}</span>
+        <div class="muted">${esc(String(e.created).slice(0, 10))} 報名・轉帳 NT$${Number(e.amount).toLocaleString()}（末五碼 ${esc(e.last5)}）</div></div>
+        <span class="chip ${e.status === '已確認' ? 'green' : e.status === '已取消' ? '' : 'yellow'}">${e.status === '待對帳' ? '⏳ 等待櫃台對帳' : e.status === '已確認' ? '✓ 報名完成' : '已取消'}</span></div>`).join('')}</div>` : ''}
+
+    <form class="card" id="stuForm" novalidate>
+      <h2 style="color:var(--text-white);font-size:1.15rem;margin-bottom:4px">👪 學員資料</h2>
+      <p class="muted" style="margin-bottom:14px">填好後我們會依孩子的程度推薦課程，並由櫃台協助安排報名。</p>
+      <div class="grid2">
+        <div class="field"><label class="f">家長姓名 *</label><input class="in" name="parentName" maxlength="30" value="${esc(p.parentName || m.name || '')}" required></div>
+        <div class="field"><label class="f">聯絡電話 *</label><input class="in" name="parentPhone" type="tel" maxlength="20" value="${esc(p.parentPhone || '')}" placeholder="0912-345-678" required></div>
+      </div>
+      <div id="stuList">${students.map((st, i) => stuForm(st, i, students.length)).join('')}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+        <button type="button" class="btn btn-ghost btn-sm" id="addStu">＋ 新增一位學員</button>
+        <button type="submit" class="btn btn-red" id="saveBtn">儲存學員資料</button>
+      </div>
+    </form>`;
+
+  $('#logout').onclick = () => { setMember(null); S.profile = null; try { google.accounts.id.disableAutoSelect(); } catch (e) {} renderLogin(); };
+  $('#addStu').onclick = () => { const cur = mergeDraft(); if (cur.length >= 10) return toast('每個帳號最多 10 位學員', true); cur.push(blankStudent()); keepParent(() => renderMe(cur)); };
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const cur = mergeDraft(); cur.splice(+b.getAttribute('data-del'), 1); keepParent(() => renderMe(cur)); });
+  $('#stuForm').onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, list = readForm();
+    if (!f.parentName.value.trim()) return toast('請填寫家長姓名', true);
+    if (!/^[0-9+\-\s()#]{8,20}$/.test(f.parentPhone.value.trim())) return toast('請填寫正確的聯絡電話', true);
+    const bad = list.findIndex(x => !x.name);
+    if (bad >= 0) return toast(`請填寫學員 ${bad + 1} 的姓名`, true);
+    const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = '儲存中…';
+    call('saveStudents', { session: (getMember() || {}).session, parentName: f.parentName.value.trim(), parentPhone: f.parentPhone.value.trim(), students: list }).then(r => {
+      if (r && r.needLogin) { setMember(null); return renderLogin('登入已逾時，請重新登入'); }
+      if (!r || !r.success) { btn.disabled = false; btn.textContent = '儲存學員資料'; return toast((r && r.message) || '儲存失敗', true); }
+      S.profile = r;
+      if (S.enrollId) { S.tab = 'enroll'; window.scrollTo(0, 0); render(); return toast('學員資料已儲存，請繼續完成報名'); }
+      renderMe(); toast('已儲存，我們會盡快與您聯繫推薦課程 🙌');
+    }).catch(err => { btn.disabled = false; btn.textContent = '儲存學員資料'; toast(err.message, true); });
+  };
+}
+
+// 新增 / 移除學員時保留已經打的字（含家長資料、已排課標記）
+function keepParent(fn) {
+  const f = $('#stuForm'), pn = f.parentName.value, pp = f.parentPhone.value;
+  fn();
+  const g = $('#stuForm'); g.parentName.value = pn; g.parentPhone.value = pp;
+}
+function mergeDraft() {
+  const byId = {}; (S.profile.students || []).forEach(st => { byId[st.id] = st; });
+  return readForm().map(x => Object.assign(blankStudent(), x, { courses: (byId[x.id] || {}).courses || [] }));
+}
+
+/* ---------------- 作品影片 ---------------- */
+function ytBox(id, title) {
+  return `<button type="button" class="yt" data-yt="${esc(id)}" aria-label="播放 ${esc(title || '')}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg')"></button>`;
+}
+function renderWorks() {
+  const list = S.works || [];
+  const cats = [...new Set(list.map(w => w.category).filter(Boolean))];
+  const shown = list.filter(w => !S.wfilter || w.category === S.wfilter);
+  $('#view').innerHTML = list.length ? `
+    <p class="muted" style="text-align:center;margin:-4px 0 14px">每一期期課的最後一堂都會拍攝結業作品，這裡是各班的成果</p>
+    ${cats.length > 1 ? `<div class="filters"><button class="${S.wfilter ? '' : 'on'}" data-wf="">全部</button>${cats.map(k => `<button class="${S.wfilter === k ? 'on' : ''}" data-wf="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}
+    <div class="works">${shown.map(w => `<div class="work">${ytBox(w.yt, w.name)}<div class="work-b">
+      <div class="chips">${w.category ? `<span class="chip red">${esc(w.category)}</span>` : ''}<span class="chip">${esc(w.venue)}</span></div>
+      <h3>${esc(w.name)}</h3><div class="meta">${w.teacher ? `授課老師 <b>${esc(w.teacher)}</b>　` : ''}${w.date ? esc(w.date.slice(0, 4)) + '/' + md(w.date) + ' 結業' : ''}</div></div></div>`).join('')}</div>`
+    : '<div class="card empty">結業作品影片整理中，很快就會放上來 🎬</div>';
+}
+
+/* ---------------- 線上報名（轉帳） ---------------- */
+function startEnroll(id) {
+  S.enrollId = id; S.profile = null;
+  const m = getMember();
+  if (!m || !m.session) { S.tab = 'me'; render(); return toast('請先用 Google 登入，再繼續報名'); }
+  S.tab = 'enroll'; history.replaceState(null, '', '#enroll'); window.scrollTo(0, 0); render();
+}
+function renderEnroll() {
+  const c = (S.courses || []).find(x => x.id === S.enrollId);
+  if (!c) { S.tab = 'list'; return render(); }
+  if (!S.profile) {
+    $('#view').innerHTML = '<div class="card empty">讀取中…</div>';
+    const m = getMember();
+    return call('memberProfile', { session: m && m.session }).then(r => {
+      if (r && r.needLogin) { setMember(null); S.tab = 'me'; return render(); }
+      if (!r || !r.success) throw new Error((r && r.message) || '讀取失敗');
+      S.profile = r; renderEnroll();
+    }).catch(e => { $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+  }
+  const p = S.profile, pay = S.pay || {};
+  const taken = {}; (p.enrolls || []).filter(e => e.courseId === c.id && e.status !== '已取消').forEach(e => { taken[e.studentId] = 1; });
+  const studs = p.students || [];
+  $('#view').innerHTML = `<form class="card" id="enrollForm" novalidate>
+    <div class="chips">${c.category ? `<span class="chip red">${esc(c.category)}</span>` : ''}<span class="chip">${esc(c.venue)}・${esc(c.roomType)}</span></div>
+    <h2 style="color:var(--text-white);font-size:1.25rem;margin:8px 0 2px">報名：${esc(c.name)}</h2>
+    <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${md(c.firstDate)} – ${md(c.lastDate)}・共 ${c.sessions.length} 堂${c.price ? `　費用 <b>${esc(c.price)}</b>` : ''}</div>
+
+    <div class="step"><span>1</span>選擇上課學員</div>
+    ${studs.length ? `<div class="pick">${studs.map(st => `<label><input type="radio" name="studentId" value="${esc(st.id)}" ${taken[st.id] ? 'disabled' : ''}>${esc(st.name)}${taken[st.id] ? '（已報名）' : ''}</label>`).join('')}</div>
+      <p class="muted" style="margin-top:6px">要幫其他孩子報名？先到 <a href="#me" data-tab="me">學員資料</a> 新增後再回來。</p>`
+      : `<div class="bank" style="border-style:solid">還沒有學員資料，請先 <a href="#me" data-tab="me"><b>填寫學員資料</b></a>，儲存後再回來報名。</div>`}
+
+    <div class="step"><span>2</span>轉帳匯款</div>
+    ${pay.account ? `<div class="bank">銀行：<b>${esc(pay.bankCode)} ${esc(pay.bankName)}</b><br>帳號：<b id="acct">${esc(pay.account)}</b> <button type="button" class="btn btn-ghost btn-sm" id="copyAcct" style="margin-left:6px">複製</button><br>戶名：<b>${esc(pay.holder)}</b>
+      ${c.price ? `<br>金額：<b>${esc(c.price)}</b>` : ''}</div>` : `<div class="bank">匯款帳號請洽櫃台（LINE／電話），轉帳完成後再回來填寫下面的資料。</div>`}
+
+    <div class="step"><span>3</span>填寫匯款資料</div>
+    <div class="grid2">
+      <div class="field"><label class="f">轉帳金額 *</label><input class="in" name="amount" inputmode="numeric" placeholder="例如 4800" required></div>
+      <div class="field"><label class="f">轉帳日期 *</label><input class="in" name="payDate" type="date" value="${today}" max="${today}" required></div>
+      <div class="field"><label class="f">帳號末五碼 *</label><input class="in" name="last5" inputmode="numeric" maxlength="5" placeholder="5 位數字" required></div>
+      <div class="field"><label class="f">匯款戶名（選填）</label><input class="in" name="payer" maxlength="40"></div>
+    </div>
+    <div class="field"><label class="f">備註（選填）</label><input class="in" name="notes" maxlength="300" placeholder="例如：兩位一起報名、需要收據"></div>
+
+    <div class="terms"><b style="color:#ff8a8f">📹 影像公開說明</b><br>${esc(S.terms || '')}</div>
+    <label class="agree"><input type="checkbox" name="agree" required>我已閱讀並同意以上說明（完成轉帳匯款並出席上課，即代表同意）</label>
+
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:18px">
+      <button type="button" class="btn btn-ghost" data-tab="list">← 回課表</button>
+      <button type="submit" class="btn btn-red" id="enrollBtn" ${studs.length ? '' : 'disabled'}>送出報名</button>
+    </div>
+  </form>`;
+  const cp = $('#copyAcct');
+  if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(pay.account.replace(/[^0-9]/g, '')); toast('已複製帳號'); } catch (e) {} };
+  $('#enrollForm').onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, st = f.querySelector('input[name=studentId]:checked');
+    if (!st) return toast('請選擇上課學員', true);
+    if (!(Number(f.amount.value.replace(/[,\s]/g, '')) > 0)) return toast('請填寫轉帳金額', true);
+    if (!f.payDate.value) return toast('請填寫轉帳日期', true);
+    if (!/^\d{5}$/.test(f.last5.value.trim())) return toast('帳號末五碼請填 5 位數字', true);
+    if (!f.agree.checked) return toast('請先勾選同意影像公開說明', true);
+    const btn = $('#enrollBtn'); btn.disabled = true; btn.textContent = '送出中…';
+    call('enroll', { session: (getMember() || {}).session, courseId: c.id, studentId: st.value, amount: f.amount.value, payDate: f.payDate.value,
+      last5: f.last5.value.trim(), payer: f.payer.value.trim(), notes: f.notes.value.trim(), agree: true }).then(r => {
+      if (r && r.needLogin) { setMember(null); S.tab = 'me'; return render(); }
+      if (!r || !r.success) { btn.disabled = false; btn.textContent = '送出報名'; return toast((r && r.message) || '送出失敗', true); }
+      S.profile = r; S.enrollId = ''; S.tab = 'me'; history.replaceState(null, '', '#me'); window.scrollTo(0, 0);
+      renderMe(); document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === 'me'));
+      toast('報名已送出！櫃台對帳後就會排進課表 🙌');
+    }).catch(err => { btn.disabled = false; btn.textContent = '送出報名'; toast(err.message, true); });
+  };
+}
+
+/* ---------------- 切換 ---------------- */
+function render() {
+  document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === (S.tab === 'enroll' ? 'list' : S.tab)));
+  if (S.tab === 'list') return S.courses ? renderList() : loadCourses();
+  if (S.tab === 'works') return S.courses ? renderWorks() : loadCourses();
+  if (S.tab === 'enroll') return S.courses ? renderEnroll() : loadCourses();
+  return loadProfile();   // 每次切過來都重新讀，櫃台剛排好的課馬上看得到
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { e.preventDefault(); S.tab = t.getAttribute('data-tab'); history.replaceState(null, '', S.tab === 'list' ? location.pathname : '#' + S.tab); window.scrollTo(0, 0); return render(); }
+  const en = e.target.closest('[data-enroll]');
+  if (en) return startEnroll(en.getAttribute('data-enroll'));
+  const y = e.target.closest('[data-yt]');
+  if (y && !y.classList.contains('playing')) { y.classList.add('playing'); y.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(y.getAttribute('data-yt'))}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="結業作品影片"></iframe>`; return; }
+  const f = e.target.closest('[data-f]');
+  if (f) { S.filter = f.getAttribute('data-f'); renderList(); }
+  const wf = e.target.closest('[data-wf]');
+  if (wf) { S.wfilter = wf.getAttribute('data-wf'); renderWorks(); }
+});
+if (location.hash === '#me') S.tab = 'me';
+if (location.hash === '#works') S.tab = 'works';
+render();
+</script>
+</body>
+</html>
