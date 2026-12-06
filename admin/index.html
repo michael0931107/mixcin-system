@@ -1528,6 +1528,7 @@ function payEdit() {
     <p class="muted" style="margin-bottom:12px">顯示在家長報名頁，讓家長轉帳後回填末五碼。</p>
     <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>銀行代碼</label><input class="input" name="bankCode" value="${esc(p.bankCode || '')}"></div>
       <div class="field" style="flex:2"><label>銀行名稱</label><input class="input" name="bankName" value="${esc(p.bankName || '')}"></div></div>
+    <div class="field"><label>分行</label><input class="input" name="branch" value="${esc(p.branch || '')}" placeholder="例如 松山分行"></div>
     <div class="field"><label>帳號</label><input class="input" name="account" value="${esc(p.account || '')}" placeholder="例如 123-456-789012"></div>
     <div class="field"><label>戶名</label><input class="input" name="holder" value="${esc(p.holder || '')}"></div>`,
     { submit: '儲存', onSubmit: f => api('adminSavePayInfo', f).then(r => { CACHE.pay = r.pay; toast('已儲存', 'ok'); if (S.view === 'enrolls') renderEnrolls(); }) });
