@@ -119,6 +119,18 @@
     select option { background: #161922; color: #fff; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
+    .disc-note { font-size: 0.78rem; color: #fcd34d; margin-top: 10px; }
+    .disc-badge { display: inline-block; background: #fbbf24; color: #111; font-weight: 800; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .disc-status { margin-top: 10px; font-size: 0.8rem; padding: 8px 12px; border-radius: 8px; background: rgba(251,191,36,0.12); color: #fde68a; }
+    .disc-status.none { background: rgba(255,255,255,0.05); color: var(--text-muted); }
+    .price-table-box { margin-top: 10px; background: var(--inner-panel); border-radius: 10px; padding: 10px 12px; }
+    .price-table-box summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #fff; }
+    .price-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.82rem; }
+    .price-table th, .price-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .price-table th:first-child, .price-table td:first-child { text-align: left; }
+    .price-table th { color: var(--text-muted); font-weight: 600; }
+    .price-table td.mine { color: #fbbf24; font-weight: 800; }
+    .price-old { text-decoration: line-through; color: #9aa1b2; font-size: 0.8em; margin-right: 6px; font-weight: 500; }
     .venue-info-card {
       background: rgba(255, 255, 255, 0.03); border: 1px dashed rgba(255, 255, 255, 0.16);
       border-radius: 12px; padding: 14px 16px; margin-top: 10px; font-size: 0.82rem; line-height: 1.6;
@@ -232,6 +244,7 @@
              data-auto_prompt="false">
         </div>
         <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="filled_black" data-text="signin_with" data-size="large"></div>
+        <div class="disc-note">🏷 MIXCIN 學員場租 9 折、競演團 8 折：用報名課程時的 Google 帳號登入，系統會自動套用學員價。</div>
       </div>
 
       <div id="loggedInView" style="display: none;">
@@ -242,6 +255,8 @@
           </div>
           <button type="button" onclick="handleMemberLogout()" style="background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;">登出</button>
         </div>
+
+        <div id="discStatus" class="disc-status none" style="display:none"></div>
 
         <div class="member-portal-nav">
           <button type="button" class="portal-nav-btn active" id="tabBooking" onclick="switchPortalTab('booking')">🏢 場地預約租借</button>
@@ -273,6 +288,11 @@
         <div class="form-group">
           <label><span class="step-num">2</span> 選擇空間與坪數</label>
           <select id="roomType" required onchange="updateVenueBackground(); fetchOccupiedSlots(); recalculateAll();"></select>
+          <details class="price-table-box" id="priceTableBox">
+            <summary>💰 價目表與學員優惠（每小時）</summary>
+            <div id="priceTableWrap"></div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">※ 學員價：一年內在 MIXCIN 上過常態課或期課的學員 9 折；競演團團員 8 折。家長帳號已綁定孩子者同樣適用。請登入會員，系統會自動判斷並套用。</div>
+          </details>
         </div>
 
         <div class="form-group">
@@ -411,6 +431,7 @@
   let currentBookingId = "";
   let slotQueue = [];
   let currentMember = null;
+  let rentDisc = { rate: 1, kind: "", label: "" };   // 學員價（由伺服器判斷）
 
   window.onload = function() {
     initTimeDropdowns();
@@ -470,15 +491,54 @@
         member.role = m.role || member.role;
         member.session = res.session;
         localStorage.setItem("mixcin_auth_member", JSON.stringify(member));
-        applyLoggedInMember(member);
+        applyLoggedInMember(member, res.discount);
       }, function() { alert("連線失敗，請稍後再試"); });
     } catch(err) {
       alert("Google 登入處理異常：" + err.toString());
     }
   }
 
-  function applyLoggedInMember(member) {
+  function setRentDiscount(d) {
+    rentDisc = (d && d.rate > 0 && d.rate < 1) ? d : { rate: 1, kind: "", label: "" };
+    const el = document.getElementById("discStatus");
+    if (el) {
+      if (!currentMember) { el.style.display = "none"; }
+      else if (rentDisc.rate < 1) {
+        el.className = "disc-status"; el.style.display = "block";
+        el.innerHTML = `🏷 已套用 <b>${rentDisc.label}</b>${rentDisc.who ? "（" + rentDisc.who + "）" : ""}，下方金額已自動折扣`;
+      } else {
+        el.className = "disc-status none"; el.style.display = "block";
+        el.innerHTML = "目前為一般價。若是 MIXCIN 學員或競演團，請改用報名課程／競演團系統綁定的 Google 帳號登入。";
+      }
+    }
+    renderPriceTable();
+    renderSlotQueue();
+    recalculateAll();
+  }
+
+  function loadRentDiscount() {
+    if (!currentMember || !currentMember.session) return;
+    callGasApi("rentDiscount", { session: currentMember.session }, function(res) {
+      if (res && res.success) setRentDiscount(res.discount);
+    });
+  }
+
+  function discPrice(amount) { return Math.round(amount * (rentDisc.rate || 1)); }
+
+  function renderPriceTable() {
+    const wrap = document.getElementById("priceTableWrap");
+    if (!wrap) return;
+    const venue = document.getElementById("venue").value;
+    const rooms = venue === "雙星館" ? ["大教室", "小教室", "全開"] : ["大教室", "小教室"];
+    const k = rentDisc.kind;
+    wrap.innerHTML = `<table class="price-table"><tr><th>${venue}</th><th>一般價</th><th>學員 9 折</th><th>競演團 8 折</th></tr>` +
+      rooms.map(r => { const b = getRate(venue, r); return `<tr><td>${r}</td><td${!k && currentMember ? ' class="mine"' : ''}>$${b.toLocaleString()}</td><td${k === "學員" ? ' class="mine"' : ''}>$${Math.round(b * 0.9).toLocaleString()}</td><td${k === "競演團" ? ' class="mine"' : ''}>$${Math.round(b * 0.8).toLocaleString()}</td></tr>`; }).join("") +
+      `</table>`;
+  }
+
+  function applyLoggedInMember(member, disc) {
     currentMember = member;
+    if (disc) setRentDiscount(disc); else { setRentDiscount(null); loadRentDiscount(); }
     document.getElementById("loggedOutView").style.display = "none";
     document.getElementById("loggedInView").style.display = "block";
     document.getElementById("currentMemberDisplay").innerText = `${member.name} (${member.role || '一般會員'})`;
@@ -495,6 +555,7 @@
     localStorage.removeItem("mixcin_auth_member");
     document.getElementById("loggedOutView").style.display = "block";
     document.getElementById("loggedInView").style.display = "none";
+    setRentDiscount(null);
     switchPortalTab('booking');
   }
 
@@ -528,6 +589,7 @@
     localStorage.removeItem("mixcin_auth_member");
     document.getElementById("loggedOutView").style.display = "block";
     document.getElementById("loggedInView").style.display = "none";
+    setRentDiscount(null);
     alert(msg || "登入已逾時，請重新以 Google 登入");
   }
 
@@ -727,6 +789,7 @@
     document.getElementById("venueMapLink").href = meta.mapUrl;
     roomSelect.innerHTML = "";
     meta.rooms.forEach(r => roomSelect.add(new Option(r.label, r.val)));
+    renderPriceTable();
     updateVenueBackground();
     fetchOccupiedSlots();
     recalculateAll();
@@ -865,15 +928,17 @@
       return;
     }
 
-    if (needInvoice) {
-      const tax = Math.round(subtotal * 0.05);
-      const grandTotal = subtotal + tax;
-      displayEl.innerText = `NT$ ${grandTotal.toLocaleString()}`;
-      breakdownEl.innerText = `租金 NT$ ${subtotal.toLocaleString()} + 5% 營業稅 NT$ ${tax.toLocaleString()}`;
-    } else {
-      displayEl.innerText = `NT$ ${subtotal.toLocaleString()}`;
-      breakdownEl.innerText = "未開立發票 (免計 5% 稅金)";
+    // 學員價：每個時段各自打折後再加總（跟伺服器算法一致）
+    const baseTotal = subtotal;
+    if (rentDisc.rate < 1) {
+      subtotal = slotQueue.length > 0 ? slotQueue.reduce((acc, cur) => acc + discPrice(cur.subtotal), 0) : discPrice(subtotal);
     }
+    const tax = needInvoice ? Math.round(subtotal * 0.05) : 0;
+    const grandTotal = subtotal + tax;
+    const baseGrand = baseTotal + (needInvoice ? Math.round(baseTotal * 0.05) : 0);
+    displayEl.innerHTML = (rentDisc.rate < 1 && baseGrand !== grandTotal ? `<span class="price-old" style="display:block;text-align:right;margin:0">NT$ ${baseGrand.toLocaleString()}</span>` : "") + `<span style="white-space:nowrap">NT$ ${grandTotal.toLocaleString()}</span>`;
+    const discTxt = rentDisc.rate < 1 ? `<div style="margin:4px 0"><span class="disc-badge" style="margin-left:0">${rentDisc.label}</span> <span style="white-space:nowrap;color:#fde68a">省 NT$ ${(baseGrand - grandTotal).toLocaleString()}</span></div>` : "";
+    breakdownEl.innerHTML = discTxt + (needInvoice ? `租金 NT$ ${subtotal.toLocaleString()} + 5% 營業稅 NT$ ${tax.toLocaleString()}` : "未開立發票 (免計 5% 稅金)");
   }
 
   function addCurrentSlotToQueue() {
@@ -910,7 +975,7 @@
     container.style.display = "block";
     list.innerHTML = slotQueue.map((s, idx) => `
       <div class="slot-item">
-        <div><strong>${s.date}</strong> ${s.venue}(${s.roomType}) ${s.startTime}~${s.endTime} (${s.hours}hr) — NT$ ${s.subtotal.toLocaleString()}</div>
+        <div><strong>${s.date}</strong> ${s.venue}(${s.roomType}) ${s.startTime}~${s.endTime} (${s.hours}hr) — ${rentDisc.rate < 1 ? `<span class="price-old">NT$ ${s.subtotal.toLocaleString()}</span>` : ""}NT$ ${discPrice(s.subtotal).toLocaleString()}</div>
         <button type="button" onclick="removeSlotFromQueue(${idx})" style="background:transparent; border:none; color:#ef4444; cursor:pointer;">✕ 刪除</button>
       </div>
     `).join("");
@@ -940,7 +1005,8 @@
       needInvoice: needInv,
       invTitle: needInv ? document.getElementById("invTitle").value : "",
       invTaxId: needInv ? document.getElementById("invTaxId").value : "",
-      invEmail: needInv ? document.getElementById("invEmail").value : ""
+      invEmail: needInv ? document.getElementById("invEmail").value : "",
+      session: currentMember && currentMember.session   // 學員價由伺服器依登入帳號判斷
     };
 
     callGasApi("submitBooking", payload, function(res) {
@@ -952,7 +1018,8 @@
         document.getElementById("modalDesc").innerHTML = 
           `已收到您的預約申請 (共 ${res.bookingsCount} 筆時段)！<br>` +
           `預約單號：<strong>${res.bookingIds.join(", ")}</strong><br>` +
-          `應繳金額：<strong>NT$ ${res.grandTotal.toLocaleString()}</strong> ${needInv ? '(含 5% 發票稅)' : ''}<br><br>` +
+          `應繳金額：<strong>NT$ ${res.grandTotal.toLocaleString()}</strong> ${needInv ? '(含 5% 發票稅)' : ''}` +
+          (res.discountLabel ? `<br><span class="disc-badge" style="margin-left:0">${res.discountLabel}</span> 原價 NT$ ${Number(res.originalTotal || 0).toLocaleString()}` : '') + `<br><br>` +
           `系統已同步發送待確認信件至 <strong>${payload.email}</strong>。<br>` +
           `您亦可至「我的場租訂單」隨時查看審核狀態與回報末五碼！`;
         document.getElementById("successModal").style.display = "flex";
