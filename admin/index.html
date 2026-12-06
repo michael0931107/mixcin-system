@@ -1658,9 +1658,9 @@ function finCourses(r) {
   return seg + `<div class="card"><div style="overflow-x:auto"><table class="tbl m-cards"><thead><tr><th>課程</th><th>館</th><th>堂數／時數</th><th style="text-align:right">學費 × 人數</th><th style="text-align:right">整期收入</th><th style="text-align:right">整期師資</th><th style="text-align:right">整期利潤</th><th style="text-align:right">本月認列</th><th></th></tr></thead><tbody>
     ${list.map(c => {
       const f = c.fin, mg = c.revenue ? Math.round(c.profit / c.revenue * 100) : null;
-      return `<tr><td class="m-full"><b>${esc(c.name)}</b><div class="muted" style="font-size:.8rem">${esc(c.teacher)}${f.asst ? `＋協同 ${esc(f.asst)}（前 ${f.asstCount} 堂 × ${f.asstHours}h）` : ''}・${esc(md(c.first))}～${esc(md(c.last))}${f.struct && r.structs ? `・${esc(r.structs[f.struct].label)}` : ''}${c.recorded < c.sessions ? `・系統裡 ${c.recorded} 堂` : ''}${f.fixed ? `・師資固定 ${f.fixed.toLocaleString()}` : ''}</div></td>
+      return `<tr><td class="m-full"><b>${esc(c.name)}</b><div class="muted" style="font-size:.8rem">${esc(f.payTeacher || c.teacher)}${f.asst ? `＋協同 ${esc(f.asst)}（前 ${f.asstCount} 堂 × ${f.asstHours}h）` : ''}・${esc(md(c.first))}～${esc(md(c.last))}${f.struct && r.structs ? `・${esc(r.structs[f.struct].label)}` : ''}${c.recorded < c.sessions ? `・系統裡 ${c.recorded} 堂` : ''}${f.fixed ? `・師資固定 ${f.fixed.toLocaleString()}` : ''}</div></td>
         <td>${esc(c.venue.replace('館', ''))}</td><td class="num">${c.sessions} 堂・${c.hours}h</td>
-        <td class="num" style="text-align:right">${f.price && f.students ? `${f.price.toLocaleString()} × ${f.students}` : '<span class="chip chip-yellow">未填</span>'}</td>
+        <td class="num" style="text-align:right">${f.actual ? `實收${f.students ? `（${f.students} 人）` : ''}` : f.price && f.students ? `${f.price.toLocaleString()} × ${f.students}` : '<span class="chip chip-yellow">未填</span>'}</td>
         <td class="num" style="text-align:right">${fmoney(c.revenue)}</td><td class="num" style="text-align:right">${f.rate || f.fixed ? fmoney(c.cost) : '<span class="chip chip-yellow">時薪未填</span>'}</td>
         <td class="num" style="text-align:right;${c.profit < 0 ? 'color:var(--red)' : ''}"><b>${fmoney(c.profit)}</b>${mg !== null ? `<div class="muted" style="font-size:.76rem">${mg}%</div>` : ''}</td>
         <td class="num" style="text-align:right;font-size:.82rem">${c.monthSessions} 堂<br>收 ${fmoney(c.monthRevenue)}<br>師 ${fmoney(c.monthCost)}</td>
@@ -1677,10 +1677,12 @@ function finEdit(id) {
   openModal('課程成本設定', `
     <p style="margin-bottom:12px"><b>${esc(c.name)}</b>　<span class="muted">${esc(c.teacher)}・${esc(c.venue)}${esc(c.room || '')}${term ? `・${c.sessions} 堂 ${c.hours} 小時` : ''}</span></p>
     ${term ? `<div class="grid g2"><div class="field"><label>每人學費（NT$）</label><input class="input" name="price" inputmode="numeric" value="${v(f.price)}" placeholder="例如 4800"></div>
-      <div class="field"><label>人數</label><input class="input" name="students" inputmode="numeric" value="${v(f.students)}" placeholder="例如 12"></div></div>` : ''}
+      <div class="field"><label>人數</label><input class="input" name="students" inputmode="numeric" value="${v(f.students)}" placeholder="例如 12"></div></div>
+      <div class="field"><label>實收金額（整期實際收到的學費；有填就不用學費 × 人數，例如有人請假少繳、試課）</label><input class="input" name="actual" inputmode="numeric" value="${v(f.actual)}" placeholder="空白＝學費 × 人數"></div>` : ''}
     ${term ? `<div class="field"><label>期課結構（決定每堂分攤多少學費、老師每堂算幾小時）</label><select class="input" name="struct"><option value="">依實際上課時間（整期＝系統裡的堂數）</option>${Object.keys(S2).map(k => `<option value="${k}" ${f.struct === k ? 'selected' : ''}>${esc(S2[k].label)}</option>`).join('')}</select></div>` : ''}
     <div class="grid g2"><div class="field"><label>老師時薪（NT$／小時）</label><input class="input" name="rate" inputmode="numeric" value="${v(f.rate)}" placeholder="例如 800"></div>
       <div class="field"><label>或師資固定金額（${term ? '整期' : '每月'}；填了就不看時薪）</label><input class="input" name="fixed" inputmode="numeric" value="${v(f.fixed)}" placeholder="例如 15000"></div></div>
+    <div class="field"><label>計薪老師（主課費用付給誰；空白＝課程的授課老師 ${esc(c.teacher)}）</label><input class="input" name="payTeacher" value="${esc(f.payTeacher || '')}" placeholder="例如 Cindy老師"></div>
     <p class="muted" style="font-size:.8rem;margin:-4px 0 8px">代課那堂一樣照這個時薪付給代課老師。</p>
     ${term ? `<div class="card" style="background:var(--gray-soft);border:0;padding:12px;margin-top:6px">
       <b style="font-size:.9rem">協同老師（選填）</b><div class="muted" style="font-size:.8rem;margin:2px 0 8px">例如 Cindy 班：前 4 堂每堂 1 小時 hiphop 老師。主老師那幾堂會扣掉協同的時數。</div>
