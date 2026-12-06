@@ -113,8 +113,13 @@
     body.ro .crs-pick, body.ro .c-pick { display: none !important; }
     body.ro .task { cursor: default; }
     body.ro .tbl.m-cards.crs-tbl tr { padding-left: 2px; }
-    .crs-tbl td.c-act { white-space: normal !important; min-width: 210px; max-width: 290px; }
-    .crs-tbl td.c-act .btn { margin: 2px 0 2px 4px; }
+    @media (min-width: 861px) {
+      .crs-tbl td.c-room .rm-v, .crs-tbl td.c-room .rm-r { display: block; }
+      .crs-tbl td.c-room .rm-s { display: none; }
+      .crs-tbl td.c-period { width: 6.5em; }
+      .crs-tbl td.c-act { white-space: normal !important; min-width: 262px; }
+      .crs-tbl td.c-act .btn { margin: 3px 0 3px 4px; }
+    }
     .nav .ext.badge { opacity: 1; background: var(--yellow); color: var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 900; font-size: .75rem; }
     .vd-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .vd-board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
@@ -1321,7 +1326,7 @@ function renderCourses() {
   const row = c => `<tr>
       ${S.isManager ? `<td class="c-pick" style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
       <td class="c-name"><b class="crs-link" data-act="viewCourse" data-id="${esc(c.id)}" style="cursor:pointer">${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div>${subsChip(c)}</td>
-      <td class="c-room nw">${esc(c.venue)}・${esc(c.roomType)}</td>
+      <td class="c-room nw"><span class="rm-v">${esc(c.venue)}</span><span class="rm-s">・</span><span class="rm-r">${esc(c.roomType)}</span></td>
       <td class="c-dow nw"><b class="round">${courseDays(c) ? '週' + esc(courseDays(c)) : '—'}</b></td>
       <td class="c-day">${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : '<span class="muted">每週固定</span>'}</td>
       <td class="num c-time nw">${c.type === '期課' && new Set((c.sessions || []).map(x => x.start + x.end)).size > 1 ? '各堂不同' : `${esc(c.start)}–${esc(c.end)}`}</td>
