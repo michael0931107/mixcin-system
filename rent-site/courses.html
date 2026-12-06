@@ -76,6 +76,15 @@
     select.in option { background: #15171c; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .field { margin-bottom: 12px; }
+    .shoot { border: 1px solid rgba(251,191,36,.35); background: rgba(251,191,36,.07); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+    .shoot h3 { color: var(--text-white); font-size: 1rem; font-weight: 900; margin: 0 0 6px; }
+    .shoot h3 + h3, .shoot .sec + .sec { margin-top: 12px; }
+    .shoot .sec { color: var(--text-cream); line-height: 1.7; }
+    .shoot .note { color: var(--text-muted); font-size: .9rem; white-space: pre-wrap; }
+    .shoot-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .shoot-imgs img { width: 104px; height: 104px; object-fit: cover; border-radius: 10px; background: rgba(255,255,255,.06); cursor: zoom-in; }
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; z-index: 99; padding: 16px; cursor: zoom-out; }
+    .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
     .stu { border: 1px solid var(--card-border); border-radius: 14px; padding: 16px; margin-bottom: 12px; background: rgba(255,255,255,.02); }
     .stu-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .stu-h b { color: var(--text-white); }
@@ -183,6 +192,47 @@ function sessionsBlock(c, open) {
     <div class="sess-grid">${c.sessions.map((x, i) => `<div class="${x.date < today ? 'past' : ''}"><b>${i + 1}</b>${md(x.date)}（${dow(x.date)}） ${esc(x.start)}–${esc(x.end)}</div>`).join('')}</div></details>`;
 }
 
+/* ---------------- 結業拍場地＋服裝 ---------------- */
+function shootHtml(c, emptyHint) {
+  const x = c.shoot;
+  if (!x) return emptyHint ? `<div class="shoot"><div class="note">🎬 結業拍地點與服裝還沒公布，公布後會顯示在這裡。</div></div>` : '';
+  const s = x.shoot, k = x.costume;
+  return `<div class="shoot">
+    ${s ? `<div class="sec"><h3>🎬 結業拍</h3>
+      ${s.when ? `<div>📅 ${esc(s.when)}</div>` : ''}
+      ${s.place || s.addr ? `<div>📍 ${esc(s.place)}${s.addr ? `<span class="note">　${esc(s.addr)}</span>` : ''}</div>` : ''}
+      ${s.map ? `<a class="btn btn-ghost btn-sm" style="margin-top:8px" href="${esc(s.map)}" target="_blank" rel="noopener">🗺 開啟 Google 地圖</a>` : ''}
+      ${s.note ? `<div class="note" style="margin-top:6px">${esc(s.note)}</div>` : ''}</div>` : ''}
+    ${k ? `<div class="sec"><h3>👗 服裝</h3>
+      ${k.note ? `<div class="note" style="color:var(--text-cream)">${esc(k.note)}</div>` : ''}
+      ${(k.imgs || []).length ? `<div class="shoot-imgs">${k.imgs.map(id => `<img data-cimg="${esc(id)}" alt="服裝參考">`).join('')}</div>` : ''}</div>` : ''}
+  </div>`;
+}
+const CIMG = {};
+function loadCImgs() {
+  document.querySelectorAll('img[data-cimg]').forEach(im => {
+    const id = im.getAttribute('data-cimg'); im.removeAttribute('data-cimg');
+    const set = v => { im.src = v; im.setAttribute('data-full', '1'); };
+    if (CIMG[id]) return set(CIMG[id]);
+    call('courseImage', { id: id }).then(r => { if (r && r.success) { CIMG[id] = 'data:' + r.type + ';base64,' + r.data; set(CIMG[id]); } else im.alt = '圖片讀取失敗'; }).catch(() => { im.alt = '圖片讀取失敗'; });
+  });
+}
+function renderCourseInfo() {
+  $('#view').innerHTML = '<div class="card empty">載入中…</div>';
+  call('courseInfo', { id: S.cid }).then(r => {
+    if (!r || !r.success) { $('#view').innerHTML = `<div class="card empty">${esc((r && r.message) || '找不到這門課')}</div>`; return; }
+    const c = r.item;
+    $('#view').innerHTML = `<article class="card course">
+      <div class="chips">${c.category ? `<span class="chip red">${esc(c.category)}</span>` : ''}<span class="chip">${esc(c.venue)}・${esc(c.roomType)}</span></div>
+      <h2>${esc(c.name)}</h2>
+      <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${c.firstDate ? md(c.firstDate) + ' – ' + md(c.lastDate) : ''}</div>
+      ${shootHtml(c, true)}
+      ${c.sessions && c.sessions.length ? sessionsBlock(c, true) : ''}
+    </article>
+    <div style="text-align:center;margin:8px 0 20px"><a class="btn btn-ghost btn-sm" href="${location.pathname}">看全部課程 →</a></div>`;
+  }).catch(e => { $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+}
+
 function courseCard(c) {
   const started = c.firstDate < today;
   return `<article class="card course">
@@ -192,6 +242,7 @@ function courseCard(c) {
     <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${md(c.firstDate)} – ${md(c.lastDate)}・每${[...new Set(c.sessions.map(x => dow(x.date)))].join('、')}</div>
     ${c.intro ? `<div class="intro">${esc(c.intro)}</div>` : ''}
     ${c.audience || c.price ? `<div class="facts">${c.audience ? `<div class="fact"><span>適合對象</span>${esc(c.audience)}</div>` : ''}${c.price ? `<div class="fact"><span>費用</span>${esc(c.price)}</div>` : ''}</div>` : ''}
+    ${shootHtml(c)}
     ${sessionsBlock(c)}
     <div class="course-foot"><button class="btn btn-red" data-enroll="${esc(c.id)}">我要報名 →</button></div>
   </article>`;
@@ -284,6 +335,7 @@ function renderMe(draft) {
         <div class="stu"><div class="chips"><span class="chip green">${esc(st.name)}</span><span class="chip">${esc(c.venue)}・${esc(c.roomType)}</span></div>
           <h2 style="color:var(--text-white);font-size:1.08rem;margin:8px 0 2px">${esc(c.name)}</h2>
           <div class="meta">${c.teacher ? `授課老師 <b>${esc(c.teacher)}</b>　` : ''}${md(c.firstDate)} – ${md(c.lastDate)}</div>
+          ${shootHtml(c)}
           <div style="margin:10px 0">${sessionsBlock(c, true)}</div>
           ${c.yt ? `<div style="margin:6px 0 10px"><div class="muted" style="margin-bottom:6px">🎬 結業作品影片</div>${ytBox(c.yt, c.name)}</div>` : ''}
           ${c.folderUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.folderUrl)}" target="_blank" rel="noopener">📁 上課影片資料夾</a>` : ''}
@@ -435,12 +487,17 @@ function renderEnroll() {
 /* ---------------- 切換 ---------------- */
 function render() {
   document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === (S.tab === 'enroll' ? 'list' : S.tab)));
+  if (S.tab === 'course') return renderCourseInfo();
   if (S.tab === 'list') return S.courses ? renderList() : loadCourses();
   if (S.tab === 'works') return S.courses ? renderWorks() : loadCourses();
   if (S.tab === 'enroll') return S.courses ? renderEnroll() : loadCourses();
   return loadProfile();   // 每次切過來都重新讀，櫃台剛排好的課馬上看得到
 }
 document.addEventListener('click', e => {
+  const lb = e.target.closest('.lightbox');
+  if (lb) return lb.remove();
+  const full = e.target.closest('img[data-full]');
+  if (full) { const d = document.createElement('div'); d.className = 'lightbox'; d.innerHTML = `<img src="${full.src}" alt="">`; document.body.appendChild(d); return; }
   const t = e.target.closest('[data-tab]');
   if (t) { e.preventDefault(); S.tab = t.getAttribute('data-tab'); history.replaceState(null, '', S.tab === 'list' ? location.pathname : '#' + S.tab); window.scrollTo(0, 0); return render(); }
   const en = e.target.closest('[data-enroll]');
@@ -454,6 +511,8 @@ document.addEventListener('click', e => {
 });
 if (location.hash === '#me') S.tab = 'me';
 if (location.hash === '#works') S.tab = 'works';
+if (/^#c=/.test(location.hash)) { S.tab = 'course'; S.cid = decodeURIComponent(location.hash.slice(3)); }
+new MutationObserver(loadCImgs).observe($('#view'), { childList: true, subtree: true });
 render();
 </script>
 </body>
