@@ -109,7 +109,7 @@
     .nav button.on { background: var(--yellow); color: var(--red-dark); }
     .nav svg { width: 17px; height: 17px; flex-shrink: 0; }
     .nav .ext { margin-left: auto; opacity: .6; font-size: .72rem; }
-    body.ro button[data-act=manageTpl], body.ro button[data-act=editTpl], body.ro button[data-act=delTpl], body.ro button[data-act=editLog], body.ro button[data-act=delLog], body.ro button[data-act=newShiftOn], body.ro button[data-act=delShift], body.ro button[data-act=copyWeek], body.ro button[data-act=newBooking], body.ro button[data-act=approve], body.ro button[data-act=cancelBk], body.ro button[data-act=delBk], body.ro button[data-act=editCourse], body.ro button[data-act=continueCourse], body.ro button[data-act=endCourse], body.ro button[data-act=enrollStudent], body.ro button[data-act=newCourseCat], body.ro button[data-act=extendCourse], body.ro button[data-act=mkFolder], body.ro button[data-act=renameCourseCat], body.ro button[data-act=videoEdit], body.ro button[data-act=videoNext], body.ro button[data-act=moveCourses], body.ro button[data-act=delCourse], body.ro button[data-act=editEvent], body.ro button[data-act=delEvent], body.ro button[data-act=editAdmin], body.ro button[data-act=delAdmin] { display: none !important; }
+    body.ro button[data-act=manageTpl], body.ro button[data-act=editTpl], body.ro button[data-act=delTpl], body.ro button[data-act=editLog], body.ro button[data-act=delLog], body.ro button[data-act=newShiftOn], body.ro button[data-act=delShift], body.ro button[data-act=copyWeek], body.ro button[data-act=newBooking], body.ro button[data-act=approve], body.ro button[data-act=cancelBk], body.ro button[data-act=editBk], body.ro button[data-act=delBk], body.ro button[data-act=editCourse], body.ro button[data-act=continueCourse], body.ro button[data-act=endCourse], body.ro button[data-act=enrollStudent], body.ro button[data-act=newCourseCat], body.ro button[data-act=extendCourse], body.ro button[data-act=mkFolder], body.ro button[data-act=renameCourseCat], body.ro button[data-act=videoEdit], body.ro button[data-act=videoNext], body.ro button[data-act=moveCourses], body.ro button[data-act=delCourse], body.ro button[data-act=editEvent], body.ro button[data-act=delEvent], body.ro button[data-act=editAdmin], body.ro button[data-act=delAdmin] { display: none !important; }
     body.ro .crs-pick, body.ro .c-pick { display: none !important; }
     body.ro .task { cursor: default; }
     body.ro .tbl.m-cards.crs-tbl tr { padding-left: 2px; }
@@ -579,7 +579,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -599,7 +599,7 @@ const VIEWS = [
 
 function renderNav() {
   document.body.classList.toggle('ro', isViewer());
-  $('#nav').innerHTML = VIEWS.filter(v => !v.super || (S.me && S.me.role === '最高管理員')).map(v => `<button type="button" data-act="go" data-id="${v.id}" class="${S.view === v.id ? 'on' : ''}">${icon(v.icon)}${v.name}<span class="ext" data-badge="${v.id}"></span></button>`).join('');
+  $('#nav').innerHTML = VIEWS.filter(v => !v.super || (S.me && S.me.role === '最高管理員') || S.finAccess).map(v => `<button type="button" data-act="go" data-id="${v.id}" class="${S.view === v.id ? 'on' : ''}">${icon(v.icon)}${v.name}<span class="ext" data-badge="${v.id}"></span></button>`).join('');
   const L = S.links || {};
   $('#extNav').innerHTML = [
     ['competition', '競演團系統', 'trophy', true],
@@ -624,7 +624,7 @@ function initFirebase() {
     const saved = JSON.parse(store.get('mx_admin_session') || 'null');
     if (saved && saved.email === (user.email || '').toLowerCase() && saved.token) {
       applySession(saved); enterApp();
-      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); }).catch(() => {});
+      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, finAccess: !!res.finAccess, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); }).catch(() => {});
     } else {
       loginMsg('驗證中…');
       exchangeToken(user);
@@ -672,10 +672,10 @@ function reloginSilently() {
 }
 
 function applySession(x) {
-  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues, reports: x.reports || S.reports });
+  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, finAccess: !!x.finAccess, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues, reports: x.reports || S.reports });
 }
 function saveSession() {
-  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, links: S.links, staff: S.staff, venues: S.venues, reports: S.reports }));
+  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, finAccess: !!S.finAccess, links: S.links, staff: S.staff, venues: S.venues, reports: S.reports }));
 }
 
 function enterApp() {
@@ -1318,7 +1318,7 @@ function renderCourses() {
   const count = g => items.filter(c => (c.category || UNCAT) === g).length;
   const row = c => `<tr>
       ${S.isManager ? `<td class="c-pick" style="width:32px"><input type="checkbox" class="crs-pick" value="${esc(c.id)}"></td>` : ''}
-      <td class="c-name"><b>${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div>${subsChip(c)}</td>
+      <td class="c-name"><b class="crs-link" data-act="viewCourse" data-id="${esc(c.id)}" style="cursor:pointer">${esc(c.name)}</b><div class="muted">${esc(c.teacher)}</div>${subsChip(c)}</td>
       <td class="c-room nw">${esc(c.venue)}・${esc(c.roomType)}</td>
       <td class="c-dow nw"><b class="round">${courseDays(c) ? '週' + esc(courseDays(c)) : '—'}</b></td>
       <td class="c-day">${c.type === '期課' ? `<span class="chip chip-yellow">期課 ${(c.sessions || []).length} 堂</span>${c.isPublic ? '<br><span class="chip chip-green" style="margin-top:4px">🌐 公開</span>' : ''}` : '<span class="muted">每週固定</span>'}</td>
@@ -1331,6 +1331,7 @@ function renderCourses() {
         ${S.isManager && c.type === '期課' && c.holdState !== '已接續' ? `<button class="btn btn-ghost btn-sm" data-act="continueCourse" data-id="${esc(c.id)}" title="用同樣設定建立下一期">接續下一期</button>` : ''}
         ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
         ${S.isManager && c.status === '進行中' ? `<button class="btn btn-ghost btn-sm" data-act="subsEdit" data-id="${esc(c.id)}" title="時段不變，某幾堂換老師">代課</button>` : ''}
+        <button class="btn btn-ghost btn-sm" data-act="viewCourse" data-id="${esc(c.id)}" title="看每一堂的日期">📅 日期</button>
         ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
@@ -1634,14 +1635,16 @@ function reportEdit(ym) {
 /* ===== 財務損益（只有最高管理員）：月損益表、師資費用、期課成本、人事、房租／時薪設定 ===== */
 const FIN_UI = { ym: '', tab: 'pl', kind: '期課', open: {}, data: null };
 const isSuper = () => !!(S.me && S.me.role === '最高管理員');
+const finOk = () => isSuper() || !!S.finAccess;
 const fmoney = n => (n < 0 ? '-' : '') + 'NT$ ' + Math.abs(Math.round(Number(n) || 0)).toLocaleString();
 const ymShift = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const ymName = ym => ym.replace(/^(\d{4})-0?(\d{1,2})$/, '$1 年 $2 月');
 
 function viewFinance() {
-  if (!isSuper()) { $('#view').innerHTML = '<div class="card empty">只有最高管理員可以看財務資料</div>'; return; }
+  if (!finOk()) { $('#view').innerHTML = '<div class="card empty">你沒有財務報表的權限，請找最高管理員開通</div>'; return; }
   if (!FIN_UI.ym) FIN_UI.ym = String(S.today || '').slice(0, 7);
-  setHead('收入、師資、人事、房租都在這裡算；只有最高管理員看得到');
+  if (!isSuper() && (FIN_UI.tab === 'setup' || FIN_UI.tab === 'share')) FIN_UI.tab = 'pl';
+  setHead(isSuper() ? '收入、師資、人事、房租都在這裡算；可在「分享權限」設定誰看得到' : '財務報表（唯讀）');
   loadFinance();
 }
 function loadFinance() {
@@ -1650,14 +1653,14 @@ function loadFinance() {
   api('adminFinanceReport', ym).then(r => { if (FIN_UI.ym !== ym) return; FIN_UI.data = r; renderFinance(); });
 }
 function finTop() {
-  const tabs = [['pl', '月損益表'], ['teachers', '師資費用'], ['courses', '課程成本'], ['staff', '人事'], ['setup', '房租／時薪設定']];
+  const tabs = [['pl', '月損益表'], ['teachers', '師資費用'], ['courses', '課程成本'], ['staff', '人事']].concat(isSuper() ? [['setup', '房租／時薪設定'], ['share', '🔑 分享權限']] : []);
   return `<div class="card row" style="margin-bottom:16px;gap:10px;flex-wrap:wrap">
     <div class="row" style="gap:6px"><button class="btn btn-ghost btn-sm" data-act="finMonth" data-id="-1">‹</button><b class="num" style="font-size:1.1rem;min-width:118px;text-align:center">${ymName(FIN_UI.ym)}</b><button class="btn btn-ghost btn-sm" data-act="finMonth" data-id="1">›</button></div>
     <div class="seg">${tabs.map(([k, n]) => `<button data-act="finTab" data-id="${k}" class="${FIN_UI.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>`;
 }
 function renderFinance() {
   const r = FIN_UI.data; if (!r) return;
-  const body = { pl: finPL, teachers: finTeachers, courses: finCourses, staff: finStaff, setup: finSetup }[FIN_UI.tab](r);
+  const body = ({ pl: finPL, teachers: finTeachers, courses: finCourses, staff: finStaff, setup: finSetup, share: finShare }[FIN_UI.tab] || finPL)(r);
   const warn = r.warnings && r.warnings.length && FIN_UI.tab !== 'setup' ? `<div class="card" style="margin-bottom:14px;border-color:#E8C547;background:var(--yellow-soft)">
       <b>⚠️ 有 ${r.warnings.length} 項還沒填，這些金額目前算 0</b>
       <ul style="margin:6px 0 0 18px;font-size:.86rem;line-height:1.7">${r.warnings.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join('')}${r.warnings.length > 8 ? `<li>…還有 ${r.warnings.length - 8} 項</li>` : ''}</ul>
@@ -1711,6 +1714,16 @@ function finTeachers(r) {
       </div>`;
     }).join('')}`;
 }
+function finShare(r) {
+  const sh = r.share || { emails: [], admins: [] };
+  const on = new Set(sh.emails || []);
+  const list = (sh.admins || []).filter(a => a.role !== '最高管理員');
+  return `<div class="card"><h3 style="margin-top:0">誰可以看財務報表</h3>
+    <p class="muted" style="margin-top:0">最高管理員一定看得到。勾選的人只能「看」月損益表、師資費用、課程成本、人事，不能改設定。</p>
+    ${list.length ? list.map(a => `<label class="row" style="gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#eee)"><input type="checkbox" class="fin-share" value="${esc(a.email)}" ${on.has(a.email) ? 'checked' : ''}>
+      <b>${esc(a.name)}</b><span class="chip chip-gray">${esc(a.role)}</span><span class="muted">${esc(a.email)}</span></label>`).join('') : '<div class="empty">還沒有其他管理員帳號</div>'}
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn btn-red btn-sm" data-act="finSaveShare">儲存分享設定</button></div></div>`;
+}
 function finCopyT(i) {
   const r = FIN_UI.data, t = r.teachers[+i]; if (!t) return;
   const lines = [`${t.name} 老師 ${ymName(r.ym)} 課程費用`, ...t.items.map(x => `${md(x.date)}（${WEEK[dow(x.date)]}）${x.course}${x.role !== '主課' ? '［' + x.role + '］' : ''} ${x.rate === '固定' ? '（固定）' : `${x.hours}hr × ${x.rate}`} = ${Math.round(x.amount).toLocaleString()}`), `共 ${t.items.length} 堂、${t.hours} 小時，合計 NT$ ${Math.round(t.amount).toLocaleString()}`];
@@ -1723,7 +1736,7 @@ function finCourses(r) {
   const seg = `<div class="row" style="gap:8px;margin-bottom:12px">${['期課', '每週'].map(k => `<button class="btn btn-sm ${FIN_UI.kind === k ? 'btn-red' : 'btn-ghost'}" data-act="finKind" data-id="${k}">${k === '期課' ? '期課（整期成本與利潤）' : '每週常態課（師資）'} ${all.filter(c => c.type === k).length}</button>`).join('')}</div>`;
   if (!list.length) return seg + '<div class="card empty">這個月沒有這類課程</div>';
   if (FIN_UI.kind === '每週') return seg + `<div class="card"><table class="tbl m-cards"><thead><tr><th>課程</th><th>館</th><th>老師</th><th style="text-align:right">時薪</th><th style="text-align:right">本月堂數／時數</th><th style="text-align:right">本月師資</th><th></th></tr></thead><tbody>
-    ${list.map(c => `<tr><td class="m-full"><b>${esc(c.name)}</b></td><td>${esc(c.venue.replace('館', ''))}</td><td>${esc(c.teacher)}</td><td class="num" style="text-align:right">${c.fin.fixed ? '固定 ' + c.fin.fixed.toLocaleString() + '/月' : c.fin.rate ? c.fin.rate + '/hr' : '<span class="chip chip-yellow">未填</span>'}</td><td class="num" style="text-align:right">${c.monthSessions} 堂・${c.monthHours}h</td><td class="num" style="text-align:right">${fmoney(c.monthCost)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button></td></tr>`).join('')}
+    ${list.map(c => `<tr><td class="m-full"><b>${esc(c.name)}</b></td><td>${esc(c.venue.replace('館', ''))}</td><td>${esc(c.teacher)}</td><td class="num" style="text-align:right">${c.fin.fixed ? '固定 ' + c.fin.fixed.toLocaleString() + '/月' : c.fin.rate ? c.fin.rate + '/hr' : '<span class="chip chip-yellow">未填</span>'}</td><td class="num" style="text-align:right">${c.monthSessions} 堂・${c.monthHours}h</td><td class="num" style="text-align:right">${fmoney(c.monthCost)}</td><td style="text-align:right">${isSuper() ? `<button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button>` : ''}</td></tr>`).join('')}
     </tbody></table><p class="muted" style="font-size:.8rem;margin-top:8px">每週課的堂數是看日曆上這個月真的存在的那幾次（連假刪掉的不算）；收入在 Fitbook，這裡只算師資。</p></div>`;
   const tot = k => list.reduce((s, c) => s + (c[k] || 0), 0);
   return seg + `<div class="card"><div style="overflow-x:auto"><table class="tbl m-cards"><thead><tr><th>課程</th><th>館</th><th>堂數／時數</th><th style="text-align:right">學費 × 人數</th><th style="text-align:right">整期收入</th><th style="text-align:right">整期師資</th><th style="text-align:right">整期利潤</th><th style="text-align:right">本月認列</th><th></th></tr></thead><tbody>
@@ -1735,7 +1748,7 @@ function finCourses(r) {
         <td class="num" style="text-align:right">${fmoney(c.revenue)}</td><td class="num" style="text-align:right">${f.rate || f.fixed ? fmoney(c.cost) : '<span class="chip chip-yellow">時薪未填</span>'}</td>
         <td class="num" style="text-align:right;${c.profit < 0 ? 'color:var(--red)' : ''}"><b>${fmoney(c.profit)}</b>${mg !== null ? `<div class="muted" style="font-size:.76rem">${mg}%</div>` : ''}</td>
         <td class="num" style="text-align:right;font-size:.82rem">${c.monthSessions} 堂<br>收 ${fmoney(c.monthRevenue)}<br>師 ${fmoney(c.monthCost)}</td>
-        <td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button></td></tr>`;
+        <td style="text-align:right">${isSuper() ? `<button class="btn btn-ghost btn-sm" data-act="finEdit" data-id="${esc(c.id)}">設定</button>` : ''}</td></tr>`;
     }).join('')}
     <tr style="font-weight:800"><td>本月相關期課合計</td><td></td><td></td><td></td><td class="num" style="text-align:right">${fmoney(tot('revenue'))}</td><td class="num" style="text-align:right">${fmoney(tot('cost'))}</td><td class="num" style="text-align:right">${fmoney(tot('profit'))}</td><td class="num" style="text-align:right;font-size:.82rem">收 ${fmoney(tot('monthRevenue'))}<br>師 ${fmoney(tot('monthCost'))}</td><td></td></tr>
     </tbody></table></div><p class="muted" style="font-size:.8rem;margin-top:8px">整期利潤＝學費 × 人數 − 整期師資（不含房租、人事）。「接續下一期」會自動沿用學費、時薪和協同老師，只要重填人數。</p></div>`;
@@ -2198,6 +2211,37 @@ function weeklyDates(c, n) {
   }
   return out;
 }
+function viewCourse(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const subs = {}; courseSubs(c).forEach(x => { subs[x.date] = x.teacher; });
+  let rows, head;
+  if (c.type === '期課') {
+    rows = (c.sessions || []).map((x, i) => ({ n: i + 1, date: x.date, time: x.start + '–' + x.end, room: x.venue && x.room ? x.venue + x.room : '', teacher: x.teacher || '' }));
+    head = `期課・共 ${rows.length} 堂`;
+  } else {
+    const ds = weeklyDates(c, 12);
+    rows = ds.map((d, i) => ({ n: i + 1, date: d, time: c.start + '–' + c.end, room: '', teacher: subs[d] || '' }));
+    head = `每週${esc(c.days || '')} ${esc(c.start)}–${esc(c.end)}・接下來 ${rows.length} 堂`;
+  }
+  const done = rows.filter(r => r.date < S.today).length;
+  openModal(c.name, `
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      <span class="chip chip-red">${esc(c.venue)}・${esc(c.roomType)}</span>
+      ${c.category ? `<span class="chip chip-gray">${esc(c.category)}</span>` : ''}
+      <span class="chip ${c.status === '進行中' ? 'chip-green' : 'chip-gray'}">${esc(c.status)}</span>
+    </div>
+    <p style="margin:0 0 4px">老師：<b>${esc(c.teacher || '（未填）')}</b></p>
+    <p class="muted" style="margin:0 0 12px">${head}${c.type === '期課' && rows.length ? `・已上 ${done} 堂、剩 ${rows.length - done} 堂` : ''}<br>期間：${esc(c.fromDate || '')} 至 ${esc(c.toDate || '（未設定）')}</p>
+    ${rows.length ? `<table class="tbl" style="width:100%"><thead><tr><th style="width:44px">堂</th><th>日期</th><th>時間</th><th>老師</th></tr></thead><tbody>
+      ${rows.map(r => `<tr style="${r.date < S.today ? 'opacity:.45' : r.date === S.today ? 'background:#fff8db' : ''}">
+        <td class="num">${r.n}</td>
+        <td class="nw"><b>${esc(md(r.date))}</b>（${WEEK[dow(r.date)]}）${r.date === S.today ? ' <span class="chip chip-yellow">今天</span>' : ''}</td>
+        <td class="num nw">${esc(r.time)}${r.room ? `<br><span class="muted">${esc(r.room)}</span>` : ''}</td>
+        <td>${r.teacher ? `<span class="chip" style="background:#e9f3ff;color:#1f5fa8">代課 ${esc(r.teacher)}</span>` : `<span class="muted">${esc(c.teacher || '')}</span>`}</td></tr>`).join('')}
+    </tbody></table>` : '<div class="card empty">沒有上課日期</div>'}
+    ${c.notes ? `<p class="muted" style="margin-top:12px">備註：${esc(c.notes)}</p>` : ''}`, {});
+}
+
 function subsEdit(id) {
   const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
   const have = {}; courseSubs(c).forEach(x => { have[x.date] = x.teacher; });
@@ -2586,6 +2630,7 @@ document.addEventListener('click', e => {
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
     editBk: () => editBooking(id),
+    viewCourse: () => viewCourse(id),
     bkFilter: () => { S.bookingFilter = id; document.querySelectorAll('[data-act=bkFilter]').forEach(b => b.classList.toggle('on', b === el)); renderBookings(); },
     approve: () => {
       const mode = el.getAttribute('data-mode');
@@ -2611,6 +2656,7 @@ document.addEventListener('click', e => {
     subsEdit: () => subsEdit(id),
     finMonth: () => { FIN_UI.ym = ymShift(FIN_UI.ym, +id); loadFinance(); },
     finTab: () => { FIN_UI.tab = id; renderFinance(); },
+    finSaveShare: () => api('adminSaveFinShare', [...document.querySelectorAll('.fin-share:checked')].map(x => x.value)).then(res => { if (FIN_UI.data) FIN_UI.data.share = res.share; toast(res.message || '已儲存', 'ok'); renderFinance(); }),
     finKind: () => { FIN_UI.kind = id; renderFinance(); },
     finOpen: () => { FIN_UI.open[id] = !FIN_UI.open[id]; renderFinance(); },
     finCopyT: () => finCopyT(id),
