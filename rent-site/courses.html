@@ -390,7 +390,7 @@ function renderEnroll() {
       : `<div class="bank" style="border-style:solid">還沒有學員資料，請先 <a href="#me" data-tab="me"><b>填寫學員資料</b></a>，儲存後再回來報名。</div>`}
 
     <div class="step"><span>2</span>轉帳匯款</div>
-    ${pay.account ? `<div class="bank">銀行：<b>${esc(pay.bankCode)} ${esc(pay.bankName)}</b><br>帳號：<b id="acct">${esc(pay.account)}</b> <button type="button" class="btn btn-ghost btn-sm" id="copyAcct" style="margin-left:6px">複製</button><br>戶名：<b>${esc(pay.holder)}</b>
+    ${pay.account ? `<div class="bank">銀行：<b>${esc(pay.bankName)}（${esc(pay.bankCode)}）${pay.branch ? ' ' + esc(pay.branch) : ''}</b><br>帳號：<b id="acct">${esc(pay.account)}</b> <button type="button" class="btn btn-ghost btn-sm" id="copyAcct" style="margin-left:6px">複製</button><br>戶名：<b>${esc(pay.holder)}</b>
       ${c.price ? `<br>金額：<b>${esc(c.price)}</b>` : ''}</div>` : `<div class="bank">匯款帳號請洽櫃台（LINE／電話），轉帳完成後再回來填寫下面的資料。</div>`}
 
     <div class="step"><span>3</span>填寫匯款資料</div>
