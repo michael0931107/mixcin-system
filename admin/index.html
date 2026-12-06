@@ -1177,6 +1177,7 @@ function renderBookings() {
       <div class="actions">
         ${b.orderStatus !== '已確認' && b.orderStatus !== '已取消' ? `<button class="btn btn-green btn-sm" data-act="approve" data-id="${esc(b.id)}" data-mode="即時付款">✓ 核准（已入帳）</button>
           <button class="btn btn-yellow btn-sm" data-act="approve" data-id="${esc(b.id)}" data-mode="後結清">🤝 商業夥伴（後結清）</button>` : ''}
+        ${b.orderStatus !== '已取消' ? `<button class="btn btn-ghost btn-sm" data-act="editBk" data-id="${esc(b.id)}">✏️ 修改／寄信</button>` : ''}
         ${b.orderStatus !== '已取消' ? `<button class="btn btn-ghost btn-sm" data-act="cancelBk" data-id="${esc(b.id)}">取消並釋出時段</button>` : ''}
         ${S.isManager ? `<button class="btn btn-danger btn-sm" data-act="delBk" data-id="${esc(b.id)}">永久刪除</button>` : ''}
       </div>
@@ -1223,6 +1224,71 @@ function newBooking() {
   const v = $('#bkVenue'), rm = $('#bkRoom'), rate = () => { $('#bkRate').textContent = 'NT$' + ((BK_RATES[v.value] || {})[rm.value] || 0) + '/hr'; };
   v.addEventListener('change', () => { rm.innerHTML = roomOpts(v.value); rate(); });
   rm.addEventListener('change', rate); rate();
+}
+
+function editBooking(id) {
+  const b = (CACHE.bookings || []).find(x => x.id === id);
+  if (!b) return toast('找不到這筆預約，請重新整理', 'err');
+  const roomOpts = (v, sel) => Object.keys(BK_RATES[v] || {}).map(r => `<option ${r === sel ? 'selected' : ''}>${r}</option>`).join('');
+  const curPay = b.payStatus === '後結清' ? '後結清' : b.payStatus === '已付款' ? '已付款' : '待付款';
+  const userNotes = String(b.notes || '').replace(/\s*\[[^\]]*\]/g, '').trim();
+  openModal('修改場租 ' + b.id, `
+    <div class="grid g2">
+      <div class="field"><label>預約人姓名 / 團體</label><input class="input" name="name" value="${esc(b.name)}" required></div>
+      <div class="field"><label>電話</label><input class="input" name="phone" value="${esc(b.phone)}"></div>
+      <div class="field"><label>場館</label><select class="input" name="venue" id="ebVenue">${venueOpts(b.venue)}</select></div>
+      <div class="field"><label>教室</label><select class="input" name="roomType" id="ebRoom">${roomOpts(b.venue, b.roomType)}</select></div>
+      <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${esc(b.date)}" required></div>
+      <div class="field"><label>付款狀態</label><select class="input" name="pay">${['待付款', '已付款', '後結清'].map(x => `<option ${x === curPay ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>開始時間</label><select class="input" name="start" id="ebStart">${timeOpts(b.start)}</select></div>
+      <div class="field"><label>結束時間</label><select class="input" name="end" id="ebEnd">${timeOpts(b.end)}</select></div>
+      <div class="field"><label>每小時費率</label><input class="input" type="number" name="rate" id="ebRate" min="0" value="${esc(b.rate === undefined || b.rate === '' ? '' : b.rate)}" placeholder="依定價"></div>
+      <div class="field"><label>總金額（可直接改）</label><input class="input" type="number" name="total" id="ebTotal" min="0" value="${esc(b.total)}"><div class="muted" id="ebCalc" style="margin-top:4px"></div></div>
+      <div class="field"><label>Email</label><input class="input" type="email" name="email" value="${esc(b.email)}"></div>
+      <div class="field"><label>匯款末五碼</label><input class="input" name="lastFive" maxlength="5" value="${esc(b.lastFive)}"></div>
+      <div class="field"><label>發票抬頭</label><input class="input" name="invTitle" value="${esc(b.invTitle)}"></div>
+      <div class="field"><label>統一編號</label><input class="input" name="invTaxId" value="${esc(b.invTaxId)}"></div>
+    </div>
+    <div class="field"><label>備註</label><input class="input" name="notes" value="${esc(userNotes)}" placeholder="例如：公演排練、月結"></div>
+    <label class="row" style="gap:6px;margin-bottom:12px"><input type="checkbox" name="invoice" ${b.invoice === '是' ? 'checked' : ''}> 開發票（金額加 5%）</label>
+    <div class="card" style="background:var(--bg-soft,#f7f7f8);padding:12px 14px">
+      <label class="row" style="gap:6px"><input type="checkbox" name="mail" id="ebMail" ${b.email ? '' : 'disabled'}> <b>✉️ 寄通知信給租借人</b> <span class="muted">${b.email ? esc(b.email) : '（沒有 Email）'}</span></label>
+      <div class="field" style="margin:10px 0 0"><label>想跟租借人說的話（選填，會放在信的最上面）</label><textarea class="input" name="mailNote" rows="3" placeholder="例如：因為教室調整，這次改到小教室，金額已調整為 NT$1,600"></textarea></div>
+      <p class="muted" style="margin:8px 0 0">信裡會附上最新的場館、日期時間、金額；待付款的話會附匯款帳號。</p>
+    </div>
+    <p class="muted" style="margin-top:10px">改了場館、教室或時間會自動同步日曆並檢查撞期；所有修改會記在備註裡。</p>`,
+    {
+      submit: '儲存修改', wide: true,
+      onSubmit: (f, form) => {
+        f.invoice = !!form.invoice.checked;
+        f.mail = !!form.mail.checked;
+        const send = force => api('adminUpdateBooking', id, Object.assign({}, f, { force: !!force })).then(r => {
+          if (r.conflicts && r.conflicts.length) {
+            return confirmBox('新時段已經有東西', `<p>以下行程跟新時段重疊：</p><ul style="margin:8px 0 0 18px">${r.conflicts.slice(0, 15).map(c => `<li>${esc(c)}</li>`).join('')}</ul><p style="margin-top:10px">確定還是要改嗎？</p>`, '仍要修改')
+              .then(ok => { if (!ok) throw new Error('cancel'); return send(true); });
+          }
+          afterWrite('bookings', 'rooms'); toast(r.message || '已更新', 'ok'); viewBookings();
+        });
+        return send(false);
+      }
+    });
+  const form = $('#modalRoot form');
+  const v = $('#ebVenue'), rm = $('#ebRoom'), st = $('#ebStart'), en = $('#ebEnd'), rate = $('#ebRate'), tot = $('#ebTotal');
+  const hrs = () => { const m = t => { const p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }; return (m(en.value) - m(st.value)) / 60; };
+  function autoTotal() {
+    const h = hrs(); if (!(h > 0)) return null;
+    const r = rate.value === '' ? ((BK_RATES[v.value] || {})[rm.value] || 0) : Number(rate.value);
+    const sub = Math.round(h * r);
+    return form.invoice.checked ? Math.round(sub * 1.05) : sub;
+  }
+  const show = () => { const a = autoTotal(); $('#ebCalc').textContent = a === null ? '⚠️ 結束時間要晚於開始時間' : `依 ${Math.round(hrs() * 100) / 100} hr × 費率試算：NT$${a.toLocaleString()}`; };
+  const recalc = () => { const a = autoTotal(); if (a !== null && !form.dataset.totalTouched) tot.value = a; show(); };
+  tot.addEventListener('input', () => { form.dataset.totalTouched = '1'; show(); });
+  v.addEventListener('change', () => { rm.innerHTML = roomOpts(v.value); rate.value = ''; recalc(); });
+  [rm, st, en].forEach(x => x.addEventListener('change', recalc));
+  rate.addEventListener('input', recalc);
+  form.invoice.addEventListener('change', recalc);
+  show();
 }
 
 /* ================================================================
@@ -2519,6 +2585,7 @@ document.addEventListener('click', e => {
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
+    editBk: () => editBooking(id),
     bkFilter: () => { S.bookingFilter = id; document.querySelectorAll('[data-act=bkFilter]').forEach(b => b.classList.toggle('on', b === el)); renderBookings(); },
     approve: () => {
       const mode = el.getAttribute('data-mode');
