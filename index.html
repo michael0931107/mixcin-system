@@ -1968,6 +1968,16 @@
       p.catch(() => { delete fsMemo[path]; });
       return p;
     }
+    /** 即時監聽一份公開文件（例如 v/posts）：一有更新就回呼，並更新讀取暫存 */
+    function fsWatchDoc(path, cb) {
+      if (!fbReady()) return null;
+      return firebase.firestore().doc(path).onSnapshot(s => {
+        if (!s.exists) return;
+        const data = s.data();
+        fsMemo[path] = { at: Date.now(), p: Promise.resolve(data) };
+        try { cb(data); } catch (e) { console.warn(e); }
+      }, e => console.warn('[watch]', path, e.message));
+    }
     function fsAcct() { return fsDoc('acct/' + String(fbUser.email || '').toLowerCase()); }
     function fsUsers(acct) { return Promise.all((acct.nos || []).map(no => fsDoc('u/' + no).catch(() => null))).then(l => l.filter(Boolean)); }
     function fsPickNo(acct, asNo) { const nos = acct.nos || []; return nos.indexOf(asNo) >= 0 ? asNo : (nos[0] || ''); }
@@ -2104,7 +2114,7 @@
       function write(extra) {
         if (!docId || !me) return;
         const d = Object.assign({ map: map, k: me.k, name: me.name, ch: me.ch || '', staff: !!me.staff, x: me.x, y: me.y,
-          ts: firebase.firestore.FieldValue.serverTimestamp() }, extra || {});
+          say: String(me.say || '').slice(0, 80), ts: firebase.firestore.FieldValue.serverTimestamp() }, extra || {});
         lastWrite = Date.now();
         col().doc(docId).set(d).catch(e => console.warn('[presence]', e.message));
       }
@@ -2362,7 +2372,8 @@
       if (fbUser && 'idToken' in req) { try { req.idToken = await fbUser.getIdToken(); } catch (e) { /* 用原本的 */ } }
       const busy = !READ_ONLY_API.test(fn);
       const slowRead = !busy && (fn in BUSY_READ);
-      if (busy) { busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
+      const quiet = fn === 'createPost';   // 討論區發言：畫面先顯示，背景送出，不擋畫面
+      if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = window.FB_ON && fbUser && (busy || fn === 'getThread');
       if (deferPub) req.deferPublish = true;
@@ -2384,7 +2395,7 @@
           }
           return res;
         })
-        .finally(() => { if (slowRead) busyOff(); if (busy) { busyOff(); if (window.FB_ON) fsInvalidate(); } });
+        .finally(() => { if (slowRead) busyOff(); if (busy) { if (!quiet) busyOff(); if (window.FB_ON) fsInvalidate(); } });
     }
 
     function toast(msg, isError) {
@@ -2847,7 +2858,7 @@
       if (id === 'tab-rollcall') loadRollcallSessions();
       if (id === 'tab-tasks') loadTasks();
       if (id === 'tab-family') loadDirectory();
-      if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else roLeavePresence();
+      if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else { roLeavePresence(); stopForumWatch(); }
       if (id === 'tab-dm') loadDm();
       if (id === 'tab-shop') loadShop();
       if (id === 'tab-member') renderCurrentProfile();
@@ -3707,13 +3718,19 @@
       return session && session.isStaff ? 'staff:' + (session.name || 'MIXCIN') : '';
     }
     // ---------- 即時同步：線上的人 ----------
-    let roOnline = new Map();
+    let roOnline = new Map(), roMySay = '';
+    // 自己剛說的話：馬上顯示在自己頭上，並透過即時同步讓同地圖的人立刻看到
+    function roSay(text) {
+      roMySay = roShort(text, 79);
+      renderRoScene();
+      if (roLive() && window.roPresenceActive) window.roPresence.update({ say: roMySay });
+    }
     const roLive = () => !!(window.roPresence && window.roPresence.available());
     function roMeInfo() {
       const m = me(), k = roMeKey();
       const pos = roPos[k] || roLoadPos() || { x: 50, y: 0.3 };
-      return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y }
-        : { no: '', k, name: session.name || 'MIXCIN', ch: myStaffCh(), staff: true, x: pos.x, y: pos.y };
+      return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y, say: roMySay }
+        : { no: '', k, name: session.name || 'MIXCIN', ch: myStaffCh(), staff: true, x: pos.x, y: pos.y, say: roMySay };
     }
     function roJoinPresence() {
       if (!roLive() || !roMeKey()) return;
@@ -3761,7 +3778,7 @@
         if (k === mk) return;
         const said = seen.get(k);
         people.push({ studentNo: d.staff ? '' : k, author: d.name, character: d.ch, staff: d.staff, avatar: said ? said.avatar : '',
-          content: said ? said.content : '', createdAt: said ? said.createdAt : '', online: true });
+          content: d.say || (said ? said.content : ''), createdAt: said ? said.createdAt : '', online: true });
       });
       // 2) 最近有發言、但不在線上的人：站在原地（半透明）
       if (!roLive() || people.length < max - 1) {
@@ -3774,8 +3791,8 @@
       // 3) 自己
       if (mk) {
         const m = me(), said = seen.get(mk);
-        people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true }
-          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, character: myStaffCh(), content: said ? said.content : '', createdAt: said ? said.createdAt : '', isMe: true });
+        people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: roMySay || (said ? said.content : ''), createdAt: said ? said.createdAt : '', isMe: true }
+          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, character: myStaffCh(), content: roMySay || (said ? said.content : ''), createdAt: said ? said.createdAt : '', isMe: true });
       }
       return { people, newest: all[0] ? roKey(all[0]) : '' };
     }
@@ -3978,9 +3995,16 @@
         })
         .catch(err => { if (!silent) toast(errMsg(err), true); });
     }
-    // 停在討論區時每 30 秒自動更新廣場
+    // 停在討論區時：即時監聽留言（有人發言約幾秒內就出現）；連不上即時才改成每 30 秒自動更新
+    let forumWatch = null, forumWatchFirst = true;
+    function stopForumWatch() { if (forumWatch) { forumWatch(); forumWatch = null; } }
     function startForumAuto() {
       clearInterval(forumTimer);
+      if (!forumWatch && typeof fsWatchDoc === 'function') {
+        forumWatchFirst = true;
+        forumWatch = fsWatchDoc('v/posts', () => { if (forumWatchFirst) { forumWatchFirst = false; return; } loadPosts(true); });
+        if (forumWatch) return;
+      }
       forumTimer = setInterval(() => {
         const pane = document.getElementById('tab-forum');
         if (!pane || !pane.classList.contains('active') || document.hidden) return clearInterval(forumTimer);
@@ -4000,18 +4024,24 @@
       const input = document.getElementById('postInput');
       const text = input.value.trim();
       if (!text) return toast('請輸入內容', true);
-      api('createPost', text, '', collectMentions(text, pendingMentions), currentNo, idToken)
-        .then(() => { input.value = ''; pendingMentions = {}; toast('已發佈'); loadPosts(); })
-        .catch(err => toast(errMsg(err), true));
+      const ments = collectMentions(text, pendingMentions), prevSay = roMySay;
+      input.value = ''; pendingMentions = {};
+      roSay(text);   // 先讓大家看到，再背景存檔
+      api('createPost', text, '', ments, currentNo, idToken)
+        .then(() => loadPosts(true))
+        .catch(err => { roSay(prevSay); if (!input.value) input.value = text; toast('發佈失敗：' + errMsg(err), true); });
     }
 
     function submitReply(postId) {
       const input = document.getElementById('reply-' + postId);
       const text = input.value.trim();
       if (!text) return;
-      api('createPost', text, postId, collectMentions(text, replyMentions), currentNo, idToken)
-        .then(() => { replyMentions = {}; loadPosts(); })
-        .catch(err => toast(errMsg(err), true));
+      const ments = collectMentions(text, replyMentions), prevSay = roMySay;
+      input.value = ''; replyMentions = {};
+      roSay(text);
+      api('createPost', text, postId, ments, currentNo, idToken)
+        .then(() => loadPosts(true))
+        .catch(err => { roSay(prevSay); if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
     }
 
     function removePost(id) {
