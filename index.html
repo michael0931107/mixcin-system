@@ -3775,7 +3775,7 @@
     // ---------- 可走動地圖（RO 式）----------
     // 之後要新增團隊基地，只要在這裡加一張地圖＋一個門就好
     const RO_MAPS = {
-      lobby:  { name: '教室大廳', bg: 'https://michael0931107.github.io/mixcin-system/forum_lobby.svg?v=1', portals: [{ x: 95, to: 'studio', label: '舞蹈教室' }] },
+      lobby:  { name: '教室大廳', bg: 'https://michael0931107.github.io/mixcin-system/forum_lobby.svg?v=2', portals: [{ x: 95, to: 'studio', label: '舞蹈教室' }] },
       studio: { name: '舞蹈教室', bg: 'https://michael0931107.github.io/mixcin-system/forum_bg.svg?v=5', portals: [{ x: 5, to: 'lobby', label: '教室大廳' }] }
     };
     let roMap = (() => { try { return RO_MAPS[localStorage.getItem('mx_ro_map')] ? localStorage.getItem('mx_ro_map') : 'lobby'; } catch (e) { return 'lobby'; } })();
