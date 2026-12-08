@@ -2206,19 +2206,20 @@
 
     // ---------- 工作人員自己選的角色造型（staffChar/{帳號代碼}：{ name, ch }）----------
     window.staffChars = (function () {
-      let map = {}, unsub = null;
+      let map = {}, tsMap = {}, unsub = null;
       const fns = [];
       const col = () => firebase.firestore().collection('staffChar');
       return {
         get: name => map[name] || '',
+        savedAt: name => tsMap[name] || 0,   // 這個造型是什麼時候選的（毫秒）
         all: () => map,
         onUpdate: fn => fns.push(fn),
         start() {
           if (unsub || !fbReady()) return;
           unsub = col().onSnapshot(snap => {
-            const m = {};
-            snap.forEach(d => { const x = d.data(); if (x.name) m[x.name] = x.ch || ''; });
-            map = m;
+            const m = {}, t = {};
+            snap.forEach(d => { const x = d.data(); if (x.name) { m[x.name] = x.ch || ''; t[x.name] = x.ts && x.ts.toMillis ? x.ts.toMillis() : Date.now(); } });
+            map = m; tsMap = t;
             fns.forEach(fn => { try { fn(map); } catch (e) { console.warn(e); } });
           }, e => console.warn('[staffChar]', e.message));
         },
@@ -2227,7 +2228,7 @@
           return fsAcct().then(acct => {
             if (!acct.key) throw new Error('找不到員工帳號');
             return col().doc(acct.key).set({ name: name, ch: ch, ts: firebase.firestore.FieldValue.serverTimestamp() });
-          }).then(() => { map[name] = ch; fns.forEach(fn => { try { fn(map); } catch (e) {} }); });
+          }).then(() => { map[name] = ch; tsMap[name] = Date.now(); fns.forEach(fn => { try { fn(map); } catch (e) {} }); });
         }
       };
     })();
@@ -3079,6 +3080,7 @@
     const CHAR_VIP = [['qg1', '宮廷格格・鳳冠', 'cindy'], ['qg2', '宮廷格格・皇后', 'cindy'], ['qb1', '宮廷阿哥', '柏豪']];
     const vipFor = name => CHAR_VIP.filter(x => String(name || '').toLowerCase().includes(x[2]));
     const isVip = c => /^q[gb]\d$/.test(c || '');
+    const VIP_SINCE = Date.UTC(2026, 11, 8, 15, 30);   // 2026-12-08 23:30（台灣時間）推出專屬造型
     const isH26 = c => /^h26/.test(c || '');
     // 膚色：造型代碼後面加一個字母（沒有＝白皙、n＝自然、t＝小麥、d＝深色），例如 h26g1t
     const SKIN_TONES = [['', '白皙', '#F8D9C9'], ['n', '自然', '#EEBB9C'], ['t', '小麥', '#D28E66'], ['d', '深色', '#9A6045']];
@@ -3752,8 +3754,10 @@
     const roKey = p => p.staff ? 'staff:' + p.author : (p.studentNo || p.author);
     function staffCh(name) {
       const c = window.staffChars ? window.staffChars.get(name) : '';
-      if (validChar(c)) return c;
-      const v = vipFor(name); return v.length ? v[0][0] : '';   // 還沒選過：有專屬造型就先用專屬的
+      const v = vipFor(name);
+      // 有專屬造型的人：還沒選過，或是在專屬造型推出前選的，就先換成專屬造型；之後自己再換就照他選的
+      if (v.length && (!validChar(c) || (window.staffChars ? window.staffChars.savedAt(name) : 0) < VIP_SINCE)) return v[0][0];
+      return validChar(c) ? c : '';
     }
     function myStaffCh() { return session && session.isStaff ? staffCh(session.name || 'MIXCIN') : ''; }
     function roFigure(p) {
