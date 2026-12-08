@@ -1667,7 +1667,7 @@
           <div class="mx-card p-4 mt-4">
             <div class="eyebrow">Character Unlock</div>
             <h4 class="fw-bold mb-1">角色造型全解鎖名單</h4>
-            <div class="small mb-3" style="color:var(--mx-muted)">名單上的團員不用看等級，24 款造型都能自己選。適合老師、示範帳號，或當作特別獎勵。</div>
+            <div class="small mb-3" style="color:var(--mx-muted)">名單上的團員不用看等級，全部 36 款造型（含 2026 團員班榮譽徽章款）都能自己選。適合老師、示範帳號，或當作特別獎勵。</div>
             <div class="d-flex flex-wrap gap-2 mb-3">
               <select class="form-select" id="unlockStudent" style="max-width:420px"><option value="">選擇團員…</option></select>
               <button type="button" class="btn btn-mixcin" onclick="addCharUnlock()"><i class="bi bi-unlock-fill me-1"></i>加入全解鎖</button>
@@ -3063,10 +3063,17 @@
       b: [['b1', '自然亂髮', 1], ['b2', '帥氣中分', 2], ['b3', '奶茶捲髮', 3], ['b4', '黑色碎髮', 4], ['b5', '反戴棒球帽', 5], ['b6', '運動頭帶', 6],
           ['mb1', '挑染棒球外套', 7], ['mb2', '23 號球衣', 7], ['mb3', '銀灰捲髮', 8], ['mb4', '深藍星星外套', 8], ['mb5', '粉髮反戴帽', 9], ['mb6', '頭帶棒球外套', 9]]
     };
-    const CHAR_ALL = CHARACTERS.g.concat(CHARACTERS.b);
-    const validChar = c => /^m?[gb][1-6]$/.test(c || '');
-    const charInfo = c => CHAR_ALL.find(x => x[0] === c) || [c, '', 1];
-    const charGender = c => (c || 'g1').replace('m', '')[0];
+    // 2026 團員班榮譽徽章款：Roster 表「2026團員」欄有打勾的團員專屬，不看等級
+    const CHAR_H26 = {
+      g: [['h26g1', '雙辮子・榮譽徽章', 1], ['h26g2', '花朵短髮・榮譽徽章', 1], ['h26g3', '捲捲蝴蝶結・榮譽徽章', 1], ['h26g4', '包包頭・榮譽徽章', 1], ['h26g5', '髮夾側分・榮譽徽章', 1], ['h26g6', '微捲長髮・榮譽徽章', 1]],
+      b: [['h26b1', '自然亂髮・榮譽徽章', 1], ['h26b2', '帥氣中分・榮譽徽章', 1], ['h26b3', '奶茶捲髮・榮譽徽章', 1], ['h26b4', '黑色碎髮・榮譽徽章', 1], ['h26b5', '反戴棒球帽・榮譽徽章', 1], ['h26b6', '運動頭帶・榮譽徽章', 1]]
+    };
+    const CHAR_ALL = CHARACTERS.g.concat(CHARACTERS.b);          // 靠等級解鎖的 24 款
+    const CHAR_EVERY = CHAR_ALL.concat(CHAR_H26.g, CHAR_H26.b);  // 全部 36 款
+    const isH26 = c => /^h26/.test(c || '');
+    const validChar = c => /^(m|h26)?[gb][1-6]$/.test(c || '');
+    const charInfo = c => CHAR_EVERY.find(x => x[0] === c) || [c, '', 1];
+    const charGender = c => (c || 'g1').replace(/^(m|h26)/, '')[0];
     const charHead = c => CHAR_BASE + 'head_' + c + '.jpg';
     const charCard = c => CHAR_BASE + 'char_' + c + '.jpg';
 
@@ -3246,19 +3253,21 @@
     function renderCharacterPanel(p) {
       const cur = validChar(p.character) ? p.character : '';
       const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
-      charState = { no: p.studentNo, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll };
+      const h26 = !!p.honor2026 || !!p.charUnlockAll || session.isStaff;
+      charState = { no: p.studentNo, saved: cur, pick: cur || (p.honor2026 ? 'h26g1' : 'g1'), g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll, h26, h26Own: !!p.honor2026 };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
     // 工作人員自己的造型：全部解鎖，名字直接用員工名稱
     function renderStaffCharPanel() {
       const cur = myStaffCh();
-      charState = { no: '', staffSelf: true, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: 99, realLv: 99, all: true };
+      charState = { no: '', staffSelf: true, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: 99, realLv: 99, all: true, h26: true };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
-    function charTab(g) { charState.g = g; if (charGender(charState.pick) !== g) charState.pick = g + '1'; drawCharPicker(); }
+    function charTab(g) { charState.g = g; if (charGender(charState.pick) !== g) charState.pick = (isH26(charState.pick) ? 'h26' : '') + g + '1'; drawCharPicker(); }
     function pickChar(c) {
+      if (isH26(c) && !charState.h26) return toast('「2026 團員班榮譽徽章」是 2026 團員專屬造型', true);
       const need = charInfo(c)[2];
       if (need > charState.lv) return toast(`「${charInfo(c)[1]}」要 Lv.${need} 才能解鎖，多來上課就能拿到！`, true);
       charState.pick = c; drawCharPicker();
@@ -3269,17 +3278,19 @@
       document.getElementById('charTabB').className = 'btn btn-sm ' + (g === 'b' ? 'btn-mixcin' : 'btn-line');
       const lv = charState.lv;
       const cell = ([c, n, need]) => {
-        const locked = need > lv;
-        return `<button type="button" class="${c === charState.pick ? 'on' : ''} ${locked ? 'locked' : ''}" title="${locked ? 'Lv.' + need + ' 解鎖' : n}" onclick="pickChar('${c}')">
-          <img src="${charHead(c)}" alt="${n}" loading="lazy">${locked ? `<span class="lock"><i class="bi bi-lock-fill"></i>Lv.${need}</span>` : ''}</button>`;
+        const h = isH26(c), locked = h ? !charState.h26 : need > lv;
+        const tag = h ? '2026 限定' : 'Lv.' + need;
+        return `<button type="button" class="${c === charState.pick ? 'on' : ''} ${locked ? 'locked' : ''}" title="${locked ? (h ? '2026 團員專屬' : 'Lv.' + need + ' 解鎖') : n}" onclick="pickChar('${c}')">
+          <img src="${charHead(c)}" alt="${n}" loading="lazy">${locked ? `<span class="lock"><i class="bi bi-lock-fill"></i>${tag}</span>` : ''}</button>`;
       };
       const list = CHARACTERS[g];
       document.getElementById('charPick').innerHTML =
+        `<div class="char-sec">🏅 2026 團員班榮譽徽章 <span>2026 團員專屬</span></div>` + CHAR_H26[g].map(cell).join('') +
         `<div class="char-sec">基本款</div>` + list.filter(x => !x[0].startsWith('m')).map(cell).join('') +
         `<div class="char-sec">MIXCIN 團服款 <span>Lv.7 以上的資深團員限定</span></div>` + list.filter(x => x[0].startsWith('m')).map(cell).join('');
-      const unlocked = CHAR_ALL.filter(x => x[2] <= charState.realLv).length;
+      const unlocked = CHAR_ALL.filter(x => x[2] <= charState.realLv).length + (charState.h26Own ? 12 : 0);
       const nextLv = CHAR_ALL.map(x => x[2]).filter(n => n > charState.realLv).sort((a, b) => a - b)[0];
-      document.getElementById('charUnlockInfo').innerHTML = charState.staffSelf ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>這是你自己（${esc(session.name || '工作人員')}）在討論區和大廳的角色，24 款都可以選` : charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>24 款造型都可以自由選` : `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_ALL.length} 款` +
+      document.getElementById('charUnlockInfo').innerHTML = charState.staffSelf ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>這是你自己（${esc(session.name || '工作人員')}）在討論區和大廳的角色，${CHAR_EVERY.length} 款都可以選` : charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>${CHAR_EVERY.length} 款造型都可以自由選` : (charState.h26Own ? `<span class="tag tag-gold me-1">🏅 2026 團員</span>` : '') + `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_EVERY.length} 款` +
         (nextLv ? `・升到 Lv.${nextLv} 再解鎖 ${CHAR_ALL.filter(x => x[2] === nextLv).length} 款` : '・全部解鎖了！') +
         (session.isStaff ? '（員工可直接幫團員設定任何造型）' : '');
       document.getElementById('charPreview').src = charCard(charState.pick);
