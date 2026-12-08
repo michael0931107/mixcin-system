@@ -720,6 +720,10 @@
     .char-pick .lock i { font-size: 18px; }
     .char-sec { grid-column: 1 / -1; font-weight: 900; font-size: 13px; color: var(--mx-red); letter-spacing: 1px; margin-top: 4px; }
     .char-sec span { color: var(--mx-muted); font-weight: 600; letter-spacing: 0; margin-left: 6px; }
+    .char-tones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+    .char-tones button { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--mx-line, #ddd); border-radius: 999px; background: #fff; padding: 4px 12px 4px 5px; font-weight: 800; font-size: 13px; }
+    .char-tones button i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); display: inline-block; }
+    .char-tones button.on { border-color: var(--mx-red); box-shadow: 0 0 0 2px var(--mx-yellow); }
     .avatar img.char-face { object-fit: cover; }
     @media (max-width: 767.98px) {
       .hero-char { width: 84px; bottom: auto; top: 18px; right: 12px; }
@@ -3071,9 +3075,13 @@
     const CHAR_ALL = CHARACTERS.g.concat(CHARACTERS.b);          // 靠等級解鎖的 24 款
     const CHAR_EVERY = CHAR_ALL.concat(CHAR_H26.g, CHAR_H26.b);  // 全部 36 款
     const isH26 = c => /^h26/.test(c || '');
-    const validChar = c => /^(m|h26)?[gb][1-6]$/.test(c || '');
-    const charInfo = c => CHAR_EVERY.find(x => x[0] === c) || [c, '', 1];
-    const charGender = c => (c || 'g1').replace(/^(m|h26)/, '')[0];
+    // 膚色：造型代碼後面加一個字母（沒有＝白皙、n＝自然、t＝小麥、d＝深色），例如 h26g1t
+    const SKIN_TONES = [['', '白皙', '#F8D9C9'], ['n', '自然', '#EEBB9C'], ['t', '小麥', '#D28E66'], ['d', '深色', '#9A6045']];
+    const validChar = c => /^(m|h26)?[gb][1-6][ntd]?$/.test(c || '');
+    const charBase = c => (c || '').replace(/[ntd]$/, '');
+    const charTone = c => (/[ntd]$/.test(c || '') ? c.slice(-1) : '');
+    const charInfo = c => CHAR_EVERY.find(x => x[0] === charBase(c)) || [c, '', 1];
+    const charGender = c => charBase(c || 'g1').replace(/^(m|h26)/, '')[0];
     const charHead = c => CHAR_BASE + 'head_' + c + '.jpg';
     const charCard = c => CHAR_BASE + 'char_' + c + '.jpg';
 
@@ -3254,14 +3262,14 @@
       const cur = validChar(p.character) ? p.character : '';
       const lvInfo = p.level || ((me() && me().studentNo === p.studentNo) ? me().level : null);
       const h26 = !!p.honor2026 || !!p.charUnlockAll || session.isStaff;
-      charState = { no: p.studentNo, saved: cur, pick: cur || (p.honor2026 ? 'h26g1' : 'g1'), g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll, h26, h26Own: !!p.honor2026 };
+      charState = { no: p.studentNo, saved: cur, pick: charBase(cur) || (p.honor2026 ? 'h26g1' : 'g1'), tone: charTone(cur), g: charGender(cur), lv: (session.isStaff || p.charUnlockAll) ? 99 : ((lvInfo && lvInfo.lv) || 1), realLv: (lvInfo && lvInfo.lv) || 1, all: !!p.charUnlockAll, h26, h26Own: !!p.honor2026 };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
     // 工作人員自己的造型：全部解鎖，名字直接用員工名稱
     function renderStaffCharPanel() {
       const cur = myStaffCh();
-      charState = { no: '', staffSelf: true, saved: cur, pick: cur || 'g1', g: charGender(cur), lv: 99, realLv: 99, all: true, h26: true };
+      charState = { no: '', staffSelf: true, saved: cur, pick: charBase(cur) || 'g1', tone: charTone(cur), g: charGender(cur), lv: 99, realLv: 99, all: true, h26: true };
       document.getElementById('charPanel').classList.remove('d-none');
       drawCharPicker();
     }
@@ -3272,6 +3280,8 @@
       if (need > charState.lv) return toast(`「${charInfo(c)[1]}」要 Lv.${need} 才能解鎖，多來上課就能拿到！`, true);
       charState.pick = c; drawCharPicker();
     }
+    function pickTone(t) { charState.tone = t; drawCharPicker(); }
+    const charFull = () => charState.pick + (charState.tone || '');
     function drawCharPicker() {
       const g = charState.g;
       document.getElementById('charTabG').className = 'btn btn-sm ' + (g === 'g' ? 'btn-mixcin' : 'btn-line');
@@ -3281,10 +3291,12 @@
         const h = isH26(c), locked = h ? !charState.h26 : need > lv;
         const tag = h ? '2026 限定' : 'Lv.' + need;
         return `<button type="button" class="${c === charState.pick ? 'on' : ''} ${locked ? 'locked' : ''}" title="${locked ? (h ? '2026 團員專屬' : 'Lv.' + need + ' 解鎖') : n}" onclick="pickChar('${c}')">
-          <img src="${charHead(c)}" alt="${n}" loading="lazy">${locked ? `<span class="lock"><i class="bi bi-lock-fill"></i>${tag}</span>` : ''}</button>`;
+          <img src="${charHead(c + (charState.tone || ''))}" alt="${n}" loading="lazy">${locked ? `<span class="lock"><i class="bi bi-lock-fill"></i>${tag}</span>` : ''}</button>`;
       };
       const list = CHARACTERS[g];
       document.getElementById('charPick').innerHTML =
+        `<div class="char-sec">膚色 <span>每一款都可以換</span></div><div class="char-tones">` +
+        SKIN_TONES.map(([t, n, col]) => `<button type="button" class="${(charState.tone || '') === t ? 'on' : ''}" onclick="pickTone('${t}')"><i style="background:${col}"></i>${n}</button>`).join('') + `</div>` +
         `<div class="char-sec">🏅 2026 團員班榮譽徽章 <span>2026 團員專屬</span></div>` + CHAR_H26[g].map(cell).join('') +
         `<div class="char-sec">基本款</div>` + list.filter(x => !x[0].startsWith('m')).map(cell).join('') +
         `<div class="char-sec">MIXCIN 團服款 <span>Lv.7 以上的資深團員限定</span></div>` + list.filter(x => x[0].startsWith('m')).map(cell).join('');
@@ -3293,14 +3305,14 @@
       document.getElementById('charUnlockInfo').innerHTML = charState.staffSelf ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>這是你自己（${esc(session.name || '工作人員')}）在討論區和大廳的角色，${CHAR_EVERY.length} 款都可以選` : charState.all ? `<span class="tag tag-gold me-1"><i class="bi bi-unlock-fill"></i> 全解鎖</span>${CHAR_EVERY.length} 款造型都可以自由選` : (charState.h26Own ? `<span class="tag tag-gold me-1">🏅 2026 團員</span>` : '') + `目前 Lv.${charState.realLv}，已解鎖 <b>${unlocked}</b> / ${CHAR_EVERY.length} 款` +
         (nextLv ? `・升到 Lv.${nextLv} 再解鎖 ${CHAR_ALL.filter(x => x[2] === nextLv).length} 款` : '・全部解鎖了！') +
         (session.isStaff ? '（員工可直接幫團員設定任何造型）' : '');
-      document.getElementById('charPreview').src = charCard(charState.pick);
-      const nm = charInfo(charState.pick)[1];
-      const same = charState.pick === charState.saved;
+      document.getElementById('charPreview').src = charCard(charFull());
+      const nm = charInfo(charState.pick)[1] + (charState.tone ? '・' + SKIN_TONES.find(x => x[0] === charState.tone)[1] : '');
+      const same = charFull() === charState.saved;
       document.getElementById('charPickName').textContent = nm + (same ? '（目前使用中）' : '');
       document.getElementById('charSaveBtn').disabled = same;
     }
     function saveCharacterPick() {
-      const c = charState.pick, no = charState.no;
+      const c = charFull(), no = charState.no;
       if (charState.staffSelf) {
         busyOn('套用造型…');
         return window.staffChars.save(session.name || 'MIXCIN', c).finally(busyOff).then(() => {
@@ -3785,7 +3797,7 @@
     }
     if (window.staffChars) window.staffChars.onUpdate(() => {
       renderRoScene(); updateHeroAndLabels();
-      if (charState.staffSelf && charState.saved !== myStaffCh() && charState.pick === charState.saved) { charState.saved = charState.pick = myStaffCh() || 'g1'; drawCharPicker(); }
+      if (charState.staffSelf && charState.saved !== myStaffCh() && charFull() === charState.saved) { charState.saved = myStaffCh(); charState.pick = charBase(charState.saved) || 'g1'; charState.tone = charTone(charState.saved); drawCharPicker(); }
     });
     if (window.roPresence) window.roPresence.onUpdate(list => {
       const before = roOnline;
