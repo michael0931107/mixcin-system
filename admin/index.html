@@ -230,6 +230,13 @@
     .sess-row .idx { font-weight: 900; color: var(--red); text-align: center; }
     .sess-row .x { border: 0; background: transparent; font-size: 1.2rem; color: #a08f8a; cursor: pointer; }
     .sess-row .x:hover { color: var(--red); }
+    .bk-slot { display: grid; grid-template-columns: 26px 1.25fr 1.45fr .85fr .85fr 1fr 32px; gap: 8px; align-items: center; }
+    .bk-slot .idx { font-weight: 900; color: var(--red); text-align: center; }
+    .bk-slot .amt { font-weight: 700; text-align: right; white-space: nowrap; font-size: .9rem; }
+    .bk-slot .x { border: 0; background: transparent; font-size: 1.2rem; color: #a08f8a; cursor: pointer; }
+    .bk-slot .x:hover { color: var(--red); }
+    .bk-slot-head { font-size: .78rem; color: #8a7a75; font-weight: 700; }
+    @media (max-width: 640px) { .bk-slot { grid-template-columns: 22px 1fr 1fr auto; row-gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); } .bk-slot .dt { grid-column: 2 / 4; grid-row: 1; } .bk-slot .x { grid-column: 4; grid-row: 1; } .bk-slot .rm { grid-column: 2 / 5; grid-row: 2; } .bk-slot .st { grid-column: 2; grid-row: 3; } .bk-slot .en { grid-column: 3; grid-row: 3; } .bk-slot .amt { grid-column: 4; grid-row: 3; } .bk-slot-head { display: none; } }
     .sess-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     .sess-tools .input { width: auto; }
     .crs-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -1194,32 +1201,55 @@ function renderBookings() {
 
 const BK_RATES = { '雙星館': { '大教室': 1200, '小教室': 800, '全開': 1800 }, '忠孝館': { '大教室': 800, '小教室': 700 }, '西門館': { '大教室': 800, '小教室': 700 } };
 function newBooking() {
-  const roomOpts = v => Object.keys(BK_RATES[v] || {}).map(r => `<option>${r}</option>`).join('');
+  // 一張單可以加好幾個時段（不同日期、時間、教室都可以），一次登記
+  const roomList = []; S.venues.forEach(v => Object.keys(BK_RATES[v] || {}).forEach(r => roomList.push(v + '|' + r)));
+  const roomOpts = sel => roomList.map(k => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(k.replace('|', '・'))}</option>`).join('');
+  const slotRow = x => `<div class="bk-slot">
+      <span class="idx"></span>
+      <input class="input dt" type="date" value="${esc(x.date)}" required>
+      <select class="input rm">${roomOpts(x.room)}</select>
+      <select class="input st">${timeOpts(x.start)}</select>
+      <select class="input en">${timeOpts(x.end)}</select>
+      <span class="amt"></span>
+      <button type="button" class="x" title="刪除這個時段">✕</button></div>`;
   openModal('後台登記場租', `
     <div class="grid g2">
       <div class="field"><label>預約人姓名 / 團體</label><input class="input" name="name" required></div>
       <div class="field"><label>電話</label><input class="input" name="phone"></div>
-      <div class="field"><label>場館</label><select class="input" name="venue" id="bkVenue">${venueOpts(S.venues[0])}</select></div>
-      <div class="field"><label>教室</label><select class="input" name="roomType" id="bkRoom">${roomOpts(S.venues[0])}</select></div>
-      <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${esc(S.today)}" required></div>
-      <div class="field"><label>每週重複（共幾次）</label><input class="input" type="number" name="weeks" min="1" max="52" value="1"></div>
-      <div class="field"><label>開始時間</label><select class="input" name="start">${timeOpts('19:00')}</select></div>
-      <div class="field"><label>結束時間</label><select class="input" name="end">${timeOpts('21:00')}</select></div>
+    </div>
+    <div class="field"><label>租借時段（同一張單可以加好幾個）</label>
+      <div class="bk-slot bk-slot-head"><span></span><span>日期</span><span>教室</span><span>開始</span><span>結束</span><span style="text-align:right">金額</span><span></span></div>
+      <div class="sess-list" id="bkSlots">${slotRow({ date: S.today, room: roomList[0], start: '19:00', end: '21:00' })}</div>
+      <div class="sess-tools">
+        <button type="button" class="btn btn-ghost btn-sm" id="bkAdd">＋ 再加一個時段</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bkAdd7">＋ 加下週同一時段</button>
+        <span class="row" style="gap:6px;align-items:center"><span class="muted" style="font-size:.85rem">每週重複</span><input class="input" type="number" name="weeks" min="1" max="52" value="1" style="width:64px;padding:6px 8px"><span class="muted" style="font-size:.85rem">次</span></span>
+      </div>
+      <div id="bkSum" style="margin-top:8px;font-weight:700"></div>
+    </div>
+    <div class="grid g2">
       <div class="field"><label>付款狀態</label><select class="input" name="pay"><option>待付款</option><option>已付款</option><option>後結清</option></select></div>
-      <div class="field"><label>每小時費率（空白＝定價 <span id="bkRate"></span>）</label><input class="input" type="number" name="rate" min="0" placeholder="依定價"></div>
+      <div class="field"><label>每小時費率（空白＝各教室定價）</label><input class="input" type="number" name="rate" min="0" placeholder="依定價"></div>
       <div class="field"><label>Email（選填）</label><input class="input" type="email" name="email"></div>
       <div class="field"><label>統一編號（要發票才填）</label><input class="input" name="invTaxId"></div>
     </div>
     <div class="field"><label>備註</label><input class="input" name="notes" placeholder="例如：公演排練、月結"></div>
     <div class="row" style="gap:18px;flex-wrap:wrap">
       <label class="row" style="gap:6px"><input type="checkbox" name="invoice"> 開發票（金額加 5%）</label>
-      <label class="row" style="gap:6px"><input type="checkbox" name="mail" checked> 有 Email 就寄通知信</label></div>
-    <p class="muted" style="margin-top:10px">日曆標題會標記「場租」，例如：【場租・已確認】西門館-大教室 / 姓名。會先檢查撞期。</p>`,
+      <label class="row" style="gap:6px"><input type="checkbox" name="mail" checked> 有 Email 就寄通知信（所有時段寫在同一封）</label></div>
+    <p class="muted" style="margin-top:10px">每個時段會各自寫入日曆、各有一個單號（同一張單編號相同、後面加 -1、-2…）。會先檢查撞期。</p>`,
     {
-      submit: '登記並寫入日曆',
-      onSubmit: f => {
+      submit: '登記並寫入日曆', wide: true,
+      onSubmit: (f, form) => {
         f.invTitle = f.name;
-        const send = force => api('adminCreateBooking', Object.assign({}, f, { force: !!force })).then(r => {
+        const slots = [...$('#bkSlots').querySelectorAll('.bk-slot')].map(r => {
+          const [venue, roomType] = r.querySelector('.rm').value.split('|');
+          return { date: r.querySelector('.dt').value, venue, roomType, start: r.querySelector('.st').value, end: r.querySelector('.en').value };
+        });
+        if (!slots.length) { toast('請至少加一個時段', 'err'); return Promise.reject(new Error('x')); }
+        const bad = slots.findIndex(x => !x.date || !(x.end > x.start));
+        if (bad >= 0) { toast(`第 ${bad + 1} 個時段的日期或時間不對（結束要晚於開始）`, 'err'); return Promise.reject(new Error('x')); }
+        const send = force => api('adminCreateBooking', Object.assign({}, f, { slots, force: !!force })).then(r => {
           if (r.conflicts && r.conflicts.length && !r.count) {
             return confirmBox('這些時段已經有東西', `<p>以下時段跟日曆上的行程重疊：</p><ul style="margin:8px 0 0 18px">${r.conflicts.slice(0, 15).map(c => `<li>${esc(c)}</li>`).join('')}</ul>${r.conflicts.length > 15 ? `<p class="muted">…還有 ${r.conflicts.length - 15} 個</p>` : ''}<p style="margin-top:10px">確定還是要登記嗎？</p>`, '仍要登記')
               .then(ok => { if (!ok) throw new Error('cancel'); return send(true); });
@@ -1229,9 +1259,37 @@ function newBooking() {
         return send(false);
       }
     });
-  const v = $('#bkVenue'), rm = $('#bkRoom'), rate = () => { $('#bkRate').textContent = 'NT$' + ((BK_RATES[v.value] || {})[rm.value] || 0) + '/hr'; };
-  v.addEventListener('change', () => { rm.innerHTML = roomOpts(v.value); rate(); });
-  rm.addEventListener('change', rate); rate();
+  const list = $('#bkSlots'), modal = list.closest('form') || document;
+  const toMin = t => { const p = String(t).split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+  const q = n => modal.querySelector(`[name=${n}]`);
+  const calc = () => {
+    const rows = [...list.querySelectorAll('.bk-slot')], weeks = Math.max(1, parseInt(q('weeks').value, 10) || 1);
+    const fixed = q('rate').value !== '' ? Number(q('rate').value) : null, inv = q('invoice').checked;
+    let sum = 0, hrs = 0;
+    rows.forEach((r, i) => {
+      r.querySelector('.idx').textContent = i + 1;
+      const [v, rm] = r.querySelector('.rm').value.split('|'), st = r.querySelector('.st').value, en = r.querySelector('.en').value;
+      const h = en > st ? (toMin(en) - toMin(st)) / 60 : 0;
+      const rate = fixed !== null ? fixed : ((BK_RATES[v] || {})[rm] || 0);
+      const amt = Math.round(Math.round(h * rate) * (inv ? 1.05 : 1));
+      r.querySelector('.amt').textContent = h ? 'NT$' + amt.toLocaleString() : '時間不對';
+      sum += amt * weeks; hrs += h * weeks;
+      const d = r.querySelector('.dt').value; r.querySelector('.dt').title = d ? '星期' + WEEK[dow(d)] : '';
+    });
+    const n = rows.length * weeks;
+    $('#bkSum').textContent = `共 ${n} 個時段・${hrs} 小時・合計 NT$${sum.toLocaleString()}`;
+    list.querySelectorAll('.x').forEach(b => { b.style.visibility = rows.length > 1 ? 'visible' : 'hidden'; });
+  };
+  const add = days => {
+    const rows = list.querySelectorAll('.bk-slot'), last = rows[rows.length - 1];
+    const x = last ? { date: addDays(last.querySelector('.dt').value || S.today, days), room: last.querySelector('.rm').value, start: last.querySelector('.st').value, end: last.querySelector('.en').value } : { date: S.today, room: roomList[0], start: '19:00', end: '21:00' };
+    list.insertAdjacentHTML('beforeend', slotRow(x)); calc();
+    const n = list.lastElementChild.querySelector('.dt'); if (n && days === 0) n.focus();
+  };
+  $('#bkAdd').addEventListener('click', () => add(0));
+  $('#bkAdd7').addEventListener('click', () => add(7));
+  list.addEventListener('click', e => { if (e.target.classList.contains('x')) { e.target.closest('.bk-slot').remove(); calc(); } });
+  modal.addEventListener('input', calc); modal.addEventListener('change', calc); calc();
 }
 
 function editBooking(id) {
