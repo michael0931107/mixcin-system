@@ -594,7 +594,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
@@ -1048,7 +1048,7 @@ function editWorklog(id) {
 function viewShifts() {
   S.shiftMode = S.shiftMode || 'week';
   if (!S.monthStart) S.monthStart = S.today.slice(0, 8) + '01';
-  setHead('班表會同步到「MIXCIN 員工排班」Google 日曆', S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : '');
+  setHead('班表和「MIXCIN 員工排班」Google 日曆雙向同步：直接在日曆上改名字、拖時間、刪除或新增，約 5 分鐘內會自動帶回來', `<button class="btn btn-ghost btn-sm" data-act="syncShifts">🔄 從日曆同步</button>` + (S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : ''));
   $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
       <div class="seg">${[['week', '週表'], ['month', '月表']].map(([k, n]) => `<button data-act="shiftMode" data-id="${k}" class="${S.shiftMode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="datenav"><button class="btn btn-ghost btn-sm" data-act="shiftNav" data-id="-1" id="navPrev"></button>
@@ -2840,6 +2840,7 @@ document.addEventListener('click', e => {
     editShift: () => editShift(id),
     newShiftOn: () => editShift('', id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
+    syncShifts: () => { toast('正在讀取員工排班日曆…'); return api('adminSyncShifts').then(r => { afterWrite('shifts'); const n = r.updated + r.added + r.removed; toast(n ? `已從日曆同步：修改 ${r.updated}、新增 ${r.added}、刪除 ${r.removed} 個班` : '日曆和系統一致，沒有需要同步的班', 'ok'); if (r.skipped && r.skipped.length) setTimeout(() => toast(`有 ${r.skipped.length} 個日曆行程看不出是誰的班（標題要寫「名字 場館」）：${r.skipped.slice(0, 3).join('、')}`, 'err'), 1500); loadShifts(); }); },
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
     editBk: () => editBooking(id),
