@@ -1491,7 +1491,8 @@ const UNCAT = '未分類';
 function courseCats() { return [...new Set((CACHE.courses || []).map(c => c.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')); }
 
 function viewCourses() {
-  setHead('', S.isManager ? `<button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button> <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增常態課程</button>` : '');
+  const vidBtn = `<a class="btn btn-ghost" style="text-decoration:none" href="https://drive.google.com/drive/folders/1P5ziA8jafLiLJSHrxA3M044p2GFtt44h" target="_blank" rel="noopener">🎬 課堂影片</a>`;
+  setHead('', vidBtn + (S.isManager ? ` <button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button> <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增常態課程</button>` : ''));
   DATA.courses().then(res => { CACHE.courses = res.items; renderCourses(); });
 }
 
