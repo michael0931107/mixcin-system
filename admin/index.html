@@ -732,8 +732,8 @@ function signOutAll() {
 }
 
 /* ---------- Firestore 即時同步 ---------- */
-const LIVE_PARTS = ['meta', 'tasks', 'worklogs', 'shifts', 'bookings', 'courses', 'events', 'rooms'];
-const VIEW_PARTS = { dashboard: ['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'], tasks: ['tasks'], worklog: ['worklogs'], shifts: ['shifts'], bookings: ['bookings'], courses: ['courses'], videos: ['courses'], events: ['events'] };
+const LIVE_PARTS = ['meta', 'tasks', 'worklogs', 'shifts', 'bookings', 'courses', 'events', 'rooms', 'board'];
+const VIEW_PARTS = { dashboard: ['tasks', 'shifts', 'bookings', 'worklogs', 'rooms'], tasks: ['tasks'], worklog: ['worklogs'], shifts: ['shifts'], bookings: ['bookings'], courses: ['courses'], videos: ['courses'], events: ['events'], board: ['board'] };
 let rerenderTimer = null;
 
 function startLive() {
@@ -743,13 +743,14 @@ function startLive() {
       if (!doc.exists) return;
       LIVE[part] = doc.data(); delete STALE[part];
       if (part === 'courses') updateVideoBadge();
+      if (part === 'board') { CACHE.board = LIVE.board.items || []; updateBoardBadge(); }
       if (part === 'meta') { S.staff = LIVE.meta.staff || S.staff; S.links = LIVE.meta.links || S.links; S.eventTypes = LIVE.meta.eventTypes || S.eventTypes; renderNav(); }
       syncState();
       if ((VIEW_PARTS[S.view] || []).indexOf(part) >= 0) {
         clearTimeout(rerenderTimer);
         rerenderTimer = setTimeout(() => { if (!$('#modalRoot').innerHTML && !document.querySelector('.modal-bg')) refreshView(); }, 120);
       }
-    }, err => { console.warn('Firestore', part, err.message); LIVE['_err'] = err.message; syncState(); }));
+    }, err => { console.warn('Firestore', part, err.message); if (part !== 'board') LIVE['_err'] = err.message; syncState(); }));
   });
 }
 function stopLive() { UNSUBS.forEach(u => { try { u(); } catch (e) {} }); UNSUBS = []; LIVE_PARTS.forEach(p => delete LIVE[p]); }
@@ -1017,6 +1018,8 @@ function editTemplate(id) {
 /* ================================================================
  *  布告欄：員工留言＋主管交辦（交辦按「已完成」移到已完成區）
  * ================================================================ */
+function bdFind(id) { return (CACHE.board || []).find(x => x.id === id) || {}; }
+function nowStamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${S.today} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
 function bdTime(at) {
   const s = String(at || '');
   return s.slice(0, 10) === S.today ? '今天 ' + s.slice(11, 16) : s.slice(5, 10).replace('-', '/') + ' ' + s.slice(11, 16);
@@ -1039,12 +1042,26 @@ function viewBoard() {
     </div><div id="bdBody"><div class="loading">載入中…</div></div>`;
   loadBoard();
 }
+function boardMe() { return { email: String((S.me && S.me.email) || '').toLowerCase(), name: (S.me && S.me.name) || '', manager: !!S.isManager }; }
+function applyBoard(items) {
+  CACHE.board = items || []; CACHE.boardMe = boardMe();
+  updateBoardBadge();
+  if (S.view === 'board' && $('#bdBody')) renderBoard();
+}
+/** 布告欄：先用 Firebase 即時資料（秒開），沒有才走 API */
 function loadBoard() {
-  return api('adminListBoard').then(r => {
-    CACHE.board = r.items; CACHE.boardMe = r.me;
-    updateBoardBadge();
-    if (S.view === 'board' && $('#bdBody')) renderBoard();
+  CACHE.boardMe = boardMe();
+  if (LIVE.board && !STALE.board) { applyBoard(LIVE.board.items); return Promise.resolve(); }
+  return whenLive(['board'], 800).then(() => {
+    if (LIVE.board && !STALE.board) return applyBoard(LIVE.board.items);
+    return api('adminListBoard').then(r => applyBoard(r.items));
   });
+}
+/** 寫入：畫面先改（不用等），伺服器回來再用最新資料蓋過；失敗就重新載入 */
+function boardWrite(optimistic, fn, args, okMsg) {
+  if (optimistic) { try { optimistic(); applyBoard(CACHE.board); } catch (e) {} }
+  return api(fn, ...args).then(r => { if (r.items) applyBoard(r.items); afterWrite('board'); if (okMsg) toast(okMsg, 'ok'); return r; })
+    .catch(e => { STALE.board = true; loadBoard(); throw e; });
 }
 function updateBoardBadge() {
   const el = document.querySelector('[data-badge=board]'); if (!el || !CACHE.board) return;
@@ -1099,7 +1116,7 @@ function boardPost(type) {
     ${S.isManager ? `<label class="row" style="gap:6px"><input type="checkbox" name="pinned"> 📌 置頂</label>` : ''}`,
     {
       submit: task ? '送出交辦' : '發布留言',
-      onSubmit: f => api('adminPostBoard', { type, text: f.text, assignee: f.assignee || '', due: f.due || '', pinned: !!f.pinned }).then(() => { toast(task ? '交辦事項已送出' : '留言已發布', 'ok'); if (task) S.bdFilter = S.bdFilter === 'msg' ? 'all' : S.bdFilter; return loadBoard(); })
+      onSubmit: f => { if (task) S.bdFilter = S.bdFilter === 'msg' ? 'all' : S.bdFilter; return boardWrite(null, 'adminPostBoard', [{ type, text: f.text, assignee: f.assignee || '', due: f.due || '', pinned: !!f.pinned }], task ? '交辦事項已送出' : '留言已發布'); }
     });
 }
 
@@ -2947,12 +2964,12 @@ document.addEventListener('click', e => {
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
     boardFilter: () => { S.bdFilter = id; viewBoard(); },
     boardPost: () => boardPost(id),
-    boardDone: () => api('adminDoneBoard', id, true).then(() => { toast('已完成，移到已完成區', 'ok'); return loadBoard(); }),
-    boardUndo: () => api('adminDoneBoard', id, false).then(() => { toast('已還原成進行中', 'ok'); return loadBoard(); }),
-    boardPin: () => { const it = (CACHE.board || []).find(x => x.id === id); return api('adminPinBoard', id, !(it && it.pinned)).then(() => loadBoard()); },
-    boardDel: () => { const it = (CACHE.board || []).find(x => x.id === id) || {}; return confirmBox(it.type === '交辦' ? '刪除這件交辦事項？' : '刪除這則留言？', `<p>${esc(String(it.text || '').slice(0, 80))}</p><p class="muted">刪除後無法復原。</p>`, '刪除').then(ok => ok && api('adminDeleteBoard', id).then(() => { toast('已刪除', 'ok'); return loadBoard(); })); },
-    boardReply: () => { const inp = document.getElementById('rp-' + id); const v = inp ? inp.value.trim() : ''; if (!v) { toast('請先輸入回覆內容', 'err'); return; } return api('adminReplyBoard', id, v).then(() => loadBoard()); },
-    boardDelReply: () => { const [bid, idx] = String(id).split('|'); return api('adminDeleteBoardReply', bid, +idx).then(() => loadBoard()); },
+    boardDone: () => { const it = bdFind(id); const t = nowStamp(); return boardWrite(() => { it.done = true; it.doneBy = S.me.name; it.doneAt = t; }, 'adminDoneBoard', [id, true], '已完成，移到已完成區'); },
+    boardUndo: () => { const it = bdFind(id); return boardWrite(() => { it.done = false; it.doneBy = ''; it.doneAt = ''; }, 'adminDoneBoard', [id, false], '已還原成進行中'); },
+    boardPin: () => { const it = bdFind(id); const on = !it.pinned; return boardWrite(() => { it.pinned = on; }, 'adminPinBoard', [id, on]); },
+    boardDel: () => { const it = bdFind(id); return confirmBox(it.type === '交辦' ? '刪除這件交辦事項？' : '刪除這則留言？', `<p>${esc(String(it.text || '').slice(0, 80))}</p><p class="muted">刪除後無法復原。</p>`, '刪除').then(ok => ok && boardWrite(() => { CACHE.board = CACHE.board.filter(x => x.id !== id); }, 'adminDeleteBoard', [id], '已刪除')); },
+    boardReply: () => { const inp = document.getElementById('rp-' + id); const v = inp ? inp.value.trim() : ''; if (!v) { toast('請先輸入回覆內容', 'err'); return; } const it = bdFind(id); return boardWrite(() => { it.replies = (it.replies || []).concat([{ by: S.me.name, email: CACHE.boardMe.email, at: nowStamp(), text: v }]); }, 'adminReplyBoard', [id, v]); },
+    boardDelReply: () => { const [bid, idx] = String(id).split('|'); const it = bdFind(bid); return boardWrite(() => { it.replies = it.replies.filter((_, i) => i !== +idx); }, 'adminDeleteBoardReply', [bid, +idx]); },
     syncShifts: () => { toast('正在讀取員工排班日曆…'); return api('adminSyncShifts').then(r => { afterWrite('shifts'); const n = r.updated + r.added + r.removed; toast(n ? `已從日曆同步：修改 ${r.updated}、新增 ${r.added}、刪除 ${r.removed} 個班` : '日曆和系統一致，沒有需要同步的班', 'ok'); if (r.skipped && r.skipped.length) setTimeout(() => toast(`有 ${r.skipped.length} 個日曆行程看不出是誰的班（標題要寫「名字 場館」）：${r.skipped.slice(0, 3).join('、')}`, 'err'), 1500); loadShifts(); }); },
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
