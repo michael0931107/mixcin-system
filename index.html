@@ -3077,10 +3077,12 @@
     const CHAR_ALL = CHARACTERS.g.concat(CHARACTERS.b);          // 靠等級解鎖的 24 款
     const CHAR_EVERY = CHAR_ALL.concat(CHAR_H26.g, CHAR_H26.b);  // 全部 36 款
     // 工作人員專屬造型（宮廷款）：[代碼, 名稱, 擁有者名稱關鍵字]，只會出現在擁有者自己的造型選單
-    const CHAR_VIP = [['qg1', '宮廷格格・鳳冠', 'cindy'], ['qg2', '宮廷格格・皇后', 'cindy'], ['qb1', '宮廷阿哥', '柏豪']];
+    // [代碼, 名稱, 擁有者名稱關鍵字, 推出時間]：推出時間之前選過的造型，會先換成最新推出的專屬造型
+    const VIP_T1 = Date.UTC(2026, 11, 8, 15, 30), VIP_T2 = Date.UTC(2026, 11, 10, 17, 40);
+    const CHAR_VIP = [['qg1', '宮廷格格・鳳冠', 'cindy', VIP_T1], ['qg2', '宮廷格格・皇后', 'cindy', VIP_T1], ['qb1', '宮廷阿哥', '柏豪', VIP_T1],
+                      ['qb2', '宮廷將軍', '柏豪', VIP_T2], ['qb3', '宮廷總管', 'keyi', VIP_T2]];
     const vipFor = name => CHAR_VIP.filter(x => String(name || '').toLowerCase().includes(x[2]));
     const isVip = c => /^q[gb]\d$/.test(c || '');
-    const VIP_SINCE = Date.UTC(2026, 11, 8, 15, 30);   // 2026-12-08 23:30（台灣時間）推出專屬造型
     const isH26 = c => /^h26/.test(c || '');
     // 膚色：造型代碼後面加一個字母（沒有＝白皙、n＝自然、t＝小麥、d＝深色），例如 h26g1t
     const SKIN_TONES = [['', '白皙', '#F8D9C9'], ['n', '自然', '#EEBB9C'], ['t', '小麥', '#D28E66'], ['d', '深色', '#9A6045']];
@@ -3754,9 +3756,9 @@
     const roKey = p => p.staff ? 'staff:' + p.author : (p.studentNo || p.author);
     function staffCh(name) {
       const c = window.staffChars ? window.staffChars.get(name) : '';
-      const v = vipFor(name);
-      // 有專屬造型的人：還沒選過，或是在專屬造型推出前選的，就先換成專屬造型；之後自己再換就照他選的
-      if (v.length && (!validChar(c) || (window.staffChars ? window.staffChars.savedAt(name) : 0) < VIP_SINCE)) return v[0][0];
+      const v = vipFor(name).slice().sort((a, b) => b[3] - a[3]);
+      // 有專屬造型的人：還沒選過，或是在最新專屬造型推出前選的，就先換成最新的專屬造型；之後自己再換就照他選的
+      if (v.length && (!validChar(c) || (window.staffChars ? window.staffChars.savedAt(name) : 0) < v[0][3])) return v[0][0];
       return validChar(c) ? c : '';
     }
     function myStaffCh() { return session && session.isStaff ? staffCh(session.name || 'MIXCIN') : ''; }
