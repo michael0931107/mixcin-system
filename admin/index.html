@@ -302,6 +302,19 @@
     .item .money { font-family: var(--num); font-weight: 800; font-size: 1.25rem; text-align: right; }
     .note-box { border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: .88rem; line-height: 1.65; white-space: pre-wrap; }
     .note-box.yellow { background: var(--yellow-soft); }
+    .bd-item { border-left: 4px solid var(--line); }
+    .bd-item.bd-task { border-left-color: var(--red); }
+    .bd-item.bd-pin { box-shadow: 0 0 0 2px var(--yellow) inset; }
+    .bd-item.bd-isdone { opacity: .78; border-left-color: var(--green); }
+    .bd-text { white-space: pre-wrap; line-height: 1.7; margin-top: 8px; font-size: .95rem; word-break: break-word; }
+    .bd-replies { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; display: grid; gap: 4px; }
+    .bd-reply { font-size: .86rem; line-height: 1.6; } .bd-reply b { margin-right: 4px; } .bd-reply .muted { font-size: .76rem; margin-left: 6px; }
+    .bd-reply .x { border: 0; background: transparent; color: #a08f8a; cursor: pointer; font-size: .8rem; margin-left: 4px; }
+    .bd-rform { display: flex; gap: 6px; margin-top: 8px; } .bd-rform .input { height: 34px; flex: 1; }
+    .bd-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .bd-sec { font-weight: 900; margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+    .bd-sec:first-child { margin-top: 0; }
+    body.ro .bd-rform { display: none; }
     .note-box.red { background: var(--red-soft); color: var(--red-dark); }
     .note-box.plain { background: var(--bg); }
     .note-box b { display: block; font-size: .76rem; margin-bottom: 2px; opacity: .75; }
@@ -574,6 +587,7 @@ function publish(...parts) { rawApi('adminPublishNow', [S.token, parts]).catch((
  *  圖示（線條風格）
  * ================================================================ */
 const ICON = {
+  board: '<path d="M3 11l15-6v14L3 13z"/><path d="M7 12.5V18a2 2 0 0 0 4 0v-3.5"/><path d="M18 9a3 3 0 0 1 0 6"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8v-8h-8zM13 3v8h8V3zM3 21h8v-6H3z"/>',
   tasks: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   worklog: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
@@ -594,9 +608,10 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
+  { id: 'board', name: '布告欄', icon: 'board' },
   { id: 'tasks', name: '每日工作', icon: 'tasks' },
   { id: 'worklog', name: '工作日誌', icon: 'worklog' },
   { id: 'shifts', name: '員工排班', icon: 'shifts' },
@@ -615,6 +630,7 @@ const VIEWS = [
 function renderNav() {
   document.body.classList.toggle('ro', isViewer());
   $('#nav').innerHTML = VIEWS.filter(v => !v.super || (S.me && S.me.role === '最高管理員') || S.finAccess).map(v => `<button type="button" data-act="go" data-id="${v.id}" class="${S.view === v.id ? 'on' : ''}">${icon(v.icon)}${v.name}<span class="ext" data-badge="${v.id}"></span></button>`).join('');
+  try { updateBoardBadge(); } catch (e) {}
   const L = S.links || {};
   $('#extNav').innerHTML = [
     ['competition', '競演團系統', 'trophy', true],
@@ -639,7 +655,7 @@ function initFirebase() {
     const saved = JSON.parse(store.get('mx_admin_session') || 'null');
     if (saved && saved.email === (user.email || '').toLowerCase() && saved.token) {
       applySession(saved); enterApp();
-      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, finAccess: !!res.finAccess, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); }).catch(() => {});
+      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, finAccess: !!res.finAccess, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); loadBoard().catch(() => {}); }).catch(() => {});
     } else {
       loginMsg('驗證中…');
       exchangeToken(user);
@@ -819,7 +835,7 @@ function deriveTasks(date, venue) {
 }
 
 function refreshView() {
-  ({ dashboard: viewDashboard, tasks: loadTasks, worklog: loadWorklogs, shifts: loadShifts, bookings: () => DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); }), courses: viewCourses, videos: () => DATA.courses().then(res => { CACHE.courses = res.items; renderVideos(); updateVideoBadge(); }), events: viewEvents })[S.view]?.();
+  ({ dashboard: viewDashboard, board: loadBoard, tasks: loadTasks, worklog: loadWorklogs, shifts: loadShifts, bookings: () => DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); }), courses: viewCourses, videos: () => DATA.courses().then(res => { CACHE.courses = res.items; renderVideos(); updateVideoBadge(); }), events: viewEvents })[S.view]?.();
 }
 
 /* ================================================================
@@ -832,7 +848,7 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, enrolls: viewEnrolls, videos: viewVideos, reports: viewReports, finance: viewFinance, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, board: viewBoard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, enrolls: viewEnrolls, videos: viewVideos, reports: viewReports, finance: viewFinance, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
@@ -998,6 +1014,95 @@ function editTemplate(id) {
 /* ================================================================
  *  工作日誌
  * ================================================================ */
+/* ================================================================
+ *  布告欄：員工留言＋主管交辦（交辦按「已完成」移到已完成區）
+ * ================================================================ */
+function bdTime(at) {
+  const s = String(at || '');
+  return s.slice(0, 10) === S.today ? '今天 ' + s.slice(11, 16) : s.slice(5, 10).replace('-', '/') + ' ' + s.slice(11, 16);
+}
+function bdCan(it) {
+  const me = CACHE.boardMe || {}, mgr = !!me.manager, mine = it.byEmail && it.byEmail === me.email;
+  return {
+    done: it.type === '交辦' && !it.done && (mgr || !it.assignee || it.assignee === me.name),
+    undo: it.type === '交辦' && it.done && (mgr || it.doneBy === me.name),
+    del: it.type === '交辦' ? mgr : mine,
+    pin: mgr && !it.done
+  };
+}
+function viewBoard() {
+  S.bdFilter = S.bdFilter || 'all';
+  setHead('員工留言、主管交辦事項都在這裡；交辦做完按「✅ 已完成」就會移到已完成區',
+    `<button class="btn btn-ghost btn-sm" data-act="boardPost" data-id="留言">💬 留言</button>` + (S.isManager ? `<button class="btn btn-red" data-act="boardPost" data-id="交辦">＋ 交辦事項</button>` : ''));
+  $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
+      <div class="seg">${[['all', '全部'], ['mine', '指派給我'], ['task', '交辦事項'], ['msg', '留言']].map(([k, n]) => `<button data-act="boardFilter" data-id="${k}" class="${S.bdFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    </div><div id="bdBody"><div class="loading">載入中…</div></div>`;
+  loadBoard();
+}
+function loadBoard() {
+  return api('adminListBoard').then(r => {
+    CACHE.board = r.items; CACHE.boardMe = r.me;
+    updateBoardBadge();
+    if (S.view === 'board' && $('#bdBody')) renderBoard();
+  });
+}
+function updateBoardBadge() {
+  const el = document.querySelector('[data-badge=board]'); if (!el || !CACHE.board) return;
+  const me = CACHE.boardMe || {};
+  const n = CACHE.board.filter(it => it.type === '交辦' && !it.done && (!it.assignee || it.assignee === me.name)).length;
+  el.textContent = n ? n : ''; el.classList.toggle('badge', !!n);
+}
+function bdCard(it) {
+  const c = bdCan(it), me = CACHE.boardMe || {};
+  const overdue = it.type === '交辦' && !it.done && it.due && it.due < S.today;
+  return `<div class="card bd-item ${it.type === '交辦' ? 'bd-task' : ''} ${it.pinned ? 'bd-pin' : ''} ${it.done ? 'bd-isdone' : ''}" style="margin-bottom:12px">
+    <div class="item-head" style="align-items:flex-start"><div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${it.pinned ? '<span class="chip chip-yellow">📌 置頂</span>' : ''}
+        <span class="chip ${it.type === '交辦' ? 'chip-red' : 'chip-gray'}">${it.type === '交辦' ? '📋 交辦' : '💬 留言'}</span>
+        ${it.type === '交辦' ? `<span class="chip ${it.assignee === me.name ? 'chip-yellow' : 'chip-gray'}">👤 ${esc(it.assignee || '不指定')}</span>` : ''}
+        ${it.due ? `<span class="chip ${overdue ? 'chip-red' : 'chip-gray'}">📅 ${esc(it.due.slice(5).replace('-', '/'))}${overdue ? ' 已過期' : ' 前'}</span>` : ''}
+        ${it.done ? `<span class="chip chip-green">✅ ${esc(it.doneBy)} 完成・${esc(bdTime(it.doneAt))}</span>` : ''}
+      </div>
+      <div class="meta" style="margin-top:6px">✍️ ${esc(it.by)}　·　${esc(bdTime(it.at))}</div></div>
+      <div class="bd-acts">
+        ${c.done ? `<button class="btn btn-red btn-sm" data-act="boardDone" data-id="${esc(it.id)}">✅ 已完成</button>` : ''}
+        ${c.undo ? `<button class="btn btn-ghost btn-sm" data-act="boardUndo" data-id="${esc(it.id)}">↩︎ 還原</button>` : ''}
+        ${c.pin ? `<button class="btn btn-ghost btn-sm" data-act="boardPin" data-id="${esc(it.id)}">${it.pinned ? '取消置頂' : '📌 置頂'}</button>` : ''}
+        ${c.del ? `<button class="btn btn-ghost btn-sm" data-act="boardDel" data-id="${esc(it.id)}">刪除</button>` : ''}
+      </div></div>
+    <div class="bd-text">${esc(it.text)}</div>
+    ${it.replies.length ? `<div class="bd-replies">${it.replies.map((r, i) => `<div class="bd-reply"><b>${esc(r.by)}</b>${esc(r.text)}<span class="muted">${esc(bdTime(r.at))}</span>${r.email && r.email === me.email ? `<button class="x" data-act="boardDelReply" data-id="${esc(it.id)}|${i}" title="刪除我的回覆">✕</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${it.done ? '' : `<div class="bd-rform"><input class="input" id="rp-${esc(it.id)}" placeholder="回覆…（例如：收到、處理中）" maxlength="500"><button class="btn btn-ghost btn-sm" data-act="boardReply" data-id="${esc(it.id)}">送出</button></div>`}
+  </div>`;
+}
+function renderBoard() {
+  const me = CACHE.boardMe || {}, f = S.bdFilter || 'all';
+  const all = (CACHE.board || []).filter(it => f === 'all' || (f === 'task' && it.type === '交辦') || (f === 'msg' && it.type === '留言') || (f === 'mine' && it.type === '交辦' && it.assignee === me.name));
+  const todo = all.filter(it => it.type === '交辦' && !it.done).sort((a, b) => (b.pinned - a.pinned) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || b.at.localeCompare(a.at));
+  const msgs = all.filter(it => it.type === '留言');
+  const done = all.filter(it => it.done).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+  const sec = (title, n, html, empty) => `<div class="bd-sec">${title} <span class="chip chip-gray">${n}</span></div>${html || `<div class="card empty">${empty}</div>`}`;
+  $('#bdBody').innerHTML =
+    (f !== 'msg' ? sec('📋 交辦事項（進行中）', todo.length, todo.map(bdCard).join(''), '目前沒有進行中的交辦事項 🎉') : '') +
+    (f === 'all' || f === 'msg' ? sec('💬 留言', msgs.length, msgs.map(bdCard).join(''), '還沒有人留言') : '') +
+    (f !== 'msg' ? `<details class="bd-done" ${done.length && f !== 'all' ? 'open' : ''}><summary class="bd-sec" style="cursor:pointer">✅ 已完成 <span class="chip chip-green">${done.length}</span><span class="muted" style="font-weight:400;font-size:.82rem">（保留 60 天）</span></summary>${done.length ? done.map(bdCard).join('') : '<div class="card empty">還沒有完成的交辦</div>'}</details>` : '');
+  $('#bdBody').querySelectorAll('.bd-rform .input').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); inp.nextElementSibling.click(); } }));
+}
+function boardPost(type) {
+  const task = type === '交辦';
+  openModal(task ? '新增交辦事項' : '發布留言', `
+    <div class="field"><label>${task ? '要交辦的事情' : '留言內容'}</label><textarea class="input" name="text" rows="5" maxlength="2000" required placeholder="${task ? '例如：週五前把 12 月場租帳對完' : '例如：西門館冷氣遙控器電池沒電了，已換新'}"></textarea></div>
+    ${task ? `<div class="grid g2">
+      <div class="field"><label>指派給</label><select class="input" name="assignee"><option value="">不指定（誰都可以按完成）</option>${(S.staff || []).map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
+      <div class="field"><label>期限（選填）</label><input class="input" type="date" name="due"></div></div>` : ''}
+    ${S.isManager ? `<label class="row" style="gap:6px"><input type="checkbox" name="pinned"> 📌 置頂</label>` : ''}`,
+    {
+      submit: task ? '送出交辦' : '發布留言',
+      onSubmit: f => api('adminPostBoard', { type, text: f.text, assignee: f.assignee || '', due: f.due || '', pinned: !!f.pinned }).then(() => { toast(task ? '交辦事項已送出' : '留言已發布', 'ok'); if (task) S.bdFilter = S.bdFilter === 'msg' ? 'all' : S.bdFilter; return loadBoard(); })
+    });
+}
+
 function viewWorklog() {
   CACHE.wlFrom = CACHE.wlFrom || addDays(S.today, -7); CACHE.wlTo = CACHE.wlTo || S.today; CACHE.wlVenue = CACHE.wlVenue || '';
   setHead('交接、異常、今日重點都記在這裡', `<button class="btn btn-red" data-act="editLog" data-id="">＋ 寫日誌</button>`);
@@ -2840,6 +2945,14 @@ document.addEventListener('click', e => {
     editShift: () => editShift(id),
     newShiftOn: () => editShift('', id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
+    boardFilter: () => { S.bdFilter = id; viewBoard(); },
+    boardPost: () => boardPost(id),
+    boardDone: () => api('adminDoneBoard', id, true).then(() => { toast('已完成，移到已完成區', 'ok'); return loadBoard(); }),
+    boardUndo: () => api('adminDoneBoard', id, false).then(() => { toast('已還原成進行中', 'ok'); return loadBoard(); }),
+    boardPin: () => { const it = (CACHE.board || []).find(x => x.id === id); return api('adminPinBoard', id, !(it && it.pinned)).then(() => loadBoard()); },
+    boardDel: () => { const it = (CACHE.board || []).find(x => x.id === id) || {}; return confirmBox(it.type === '交辦' ? '刪除這件交辦事項？' : '刪除這則留言？', `<p>${esc(String(it.text || '').slice(0, 80))}</p><p class="muted">刪除後無法復原。</p>`, '刪除').then(ok => ok && api('adminDeleteBoard', id).then(() => { toast('已刪除', 'ok'); return loadBoard(); })); },
+    boardReply: () => { const inp = document.getElementById('rp-' + id); const v = inp ? inp.value.trim() : ''; if (!v) { toast('請先輸入回覆內容', 'err'); return; } return api('adminReplyBoard', id, v).then(() => loadBoard()); },
+    boardDelReply: () => { const [bid, idx] = String(id).split('|'); return api('adminDeleteBoardReply', bid, +idx).then(() => loadBoard()); },
     syncShifts: () => { toast('正在讀取員工排班日曆…'); return api('adminSyncShifts').then(r => { afterWrite('shifts'); const n = r.updated + r.added + r.removed; toast(n ? `已從日曆同步：修改 ${r.updated}、新增 ${r.added}、刪除 ${r.removed} 個班` : '日曆和系統一致，沒有需要同步的班', 'ok'); if (r.skipped && r.skipped.length) setTimeout(() => toast(`有 ${r.skipped.length} 個日曆行程看不出是誰的班（標題要寫「名字 場館」）：${r.skipped.slice(0, 3).join('、')}`, 'err'), 1500); loadShifts(); }); },
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
