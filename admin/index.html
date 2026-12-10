@@ -176,6 +176,10 @@
     .nav a.featured:hover { background: rgba(255, 216, 77, .26); }
     .side-user { margin-top: auto; padding: 12px 14px 16px; border-top: 1px solid rgba(255, 255, 255, .15); }
     .side-user .name { font-weight: 900; font-size: .85rem; }
+    .av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; display: inline-grid; place-items: center; background: var(--yellow-soft); color: #8A6A00; font-weight: 900; font-size: .8rem; vertical-align: middle; overflow: hidden; }
+    .av.lg { width: 64px; height: 64px; font-size: 1.4rem; } .av.sm { width: 22px; height: 22px; font-size: .7rem; } .av.md { width: 40px; height: 40px; font-size: 1rem; }
+    .side-me { display: flex; gap: 10px; align-items: center; } .side-me .av { width: 44px; height: 44px; border: 2px solid rgba(255,255,255,.6); cursor: pointer; background: rgba(255,255,255,.15); color: #fff; }
+    .bd-author { display: inline-flex; align-items: center; gap: 6px; }
     .side-user .role { font-size: .7rem; opacity: .75; overflow-wrap: anywhere; }
     .side-user .row { margin-top: 10px; gap: 6px; }
     .side-user button { font-size: .7rem; color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 4px 12px; }
@@ -492,7 +496,7 @@
     <div class="nav-label" style="padding-left:24px">外部系統</div>
     <nav class="nav" id="extNav"></nav>
     <div class="side-user">
-      <div class="name" id="meName"></div><div class="role" id="meRole"></div>
+      <div class="side-me"><span id="meAv" data-act="myAvatar" title="更換我的頭像"></span><div style="min-width:0"><div class="name" id="meName"></div><div class="role" id="meRole"></div></div></div>
       <div class="role" id="syncState" style="margin-top:6px"></div>
       <div class="row"><button type="button" data-act="logout">登出</button></div>
     </div>
@@ -608,7 +612,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['myAvatar', 'setAvatar', 'clearAvatar', 'boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'board', name: '布告欄', icon: 'board' },
@@ -655,7 +659,7 @@ function initFirebase() {
     const saved = JSON.parse(store.get('mx_admin_session') || 'null');
     if (saved && saved.email === (user.email || '').toLowerCase() && saved.token) {
       applySession(saved); enterApp();
-      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, finAccess: !!res.finAccess, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports }); saveSession(); renderNav(); loadBoard().catch(() => {}); }).catch(() => {});
+      api('adminBootstrap').then(res => { Object.assign(S, { links: res.links, staff: res.staff, isManager: res.isManager, finAccess: !!res.finAccess, me: res.me, eventTypes: res.eventTypes || S.eventTypes, reports: res.reports || S.reports, avatars: res.avatars || S.avatars }); saveSession(); renderNav(); renderMeAvatar(); loadBoard().catch(() => {}); }).catch(() => {});
     } else {
       loginMsg('驗證中…');
       exchangeToken(user);
@@ -703,16 +707,16 @@ function reloginSilently() {
 }
 
 function applySession(x) {
-  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, finAccess: !!x.finAccess, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues, reports: x.reports || S.reports });
+  Object.assign(S, { token: x.token, me: x.me, isManager: !!x.isManager, finAccess: !!x.finAccess, links: x.links || S.links, staff: x.staff || S.staff, eventTypes: x.eventTypes || S.eventTypes, venues: x.venues || S.venues, reports: x.reports || S.reports, avatars: x.avatars || S.avatars || {} });
 }
 function saveSession() {
-  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, finAccess: !!S.finAccess, links: S.links, staff: S.staff, venues: S.venues, reports: S.reports }));
+  store.set('mx_admin_session', JSON.stringify({ token: S.token, email: S.me.email, me: S.me, isManager: S.isManager, finAccess: !!S.finAccess, links: S.links, staff: S.staff, venues: S.venues, reports: S.reports, avatars: S.avatars }));
 }
 
 function enterApp() {
   S.today = taipeiToday();
   S.taskDate = S.today; S.taskVenue = store.get('mx_venue') || S.venues[0]; S.weekStart = weekStartOf(S.today);
-  $('#meName').textContent = S.me.name; $('#meRole').textContent = S.me.role + '・' + S.me.email;
+  $('#meName').textContent = S.me.name; $('#meRole').textContent = S.me.role + '・' + S.me.email; renderMeAvatar();
   if ($('#meChip')) $('#meChip').textContent = S.me.name + '・' + S.me.role;
   $('#login').hidden = true; $('#app').hidden = false;
   startLive();
@@ -744,7 +748,7 @@ function startLive() {
       LIVE[part] = doc.data(); delete STALE[part];
       if (part === 'courses') updateVideoBadge();
       if (part === 'board') { CACHE.board = LIVE.board.items || []; updateBoardBadge(); }
-      if (part === 'meta') { S.staff = LIVE.meta.staff || S.staff; S.links = LIVE.meta.links || S.links; S.eventTypes = LIVE.meta.eventTypes || S.eventTypes; renderNav(); }
+      if (part === 'meta') { S.staff = LIVE.meta.staff || S.staff; S.links = LIVE.meta.links || S.links; S.eventTypes = LIVE.meta.eventTypes || S.eventTypes; if (LIVE.meta.avatars) { S.avatars = LIVE.meta.avatars; renderMeAvatar(); if (S.view === 'board' && $('#bdBody')) renderBoard(); } renderNav(); }
       syncState();
       if ((VIEW_PARTS[S.view] || []).indexOf(part) >= 0) {
         clearTimeout(rerenderTimer);
@@ -1081,7 +1085,7 @@ function bdCard(it) {
         ${it.due ? `<span class="chip ${overdue ? 'chip-red' : 'chip-gray'}">📅 ${esc(it.due.slice(5).replace('-', '/'))}${overdue ? ' 已過期' : ' 前'}</span>` : ''}
         ${it.done ? `<span class="chip chip-green">✅ ${esc(it.doneBy)} 完成・${esc(bdTime(it.doneAt))}</span>` : ''}
       </div>
-      <div class="meta" style="margin-top:6px">✍️ ${esc(it.by)}　·　${esc(bdTime(it.at))}</div></div>
+      <div class="meta" style="margin-top:6px"><span class="bd-author">${avatarHtml(it.by, 'sm')}${esc(it.by)}</span>　·　${esc(bdTime(it.at))}</div></div>
       <div class="bd-acts">
         ${c.done ? `<button class="btn btn-red btn-sm" data-act="boardDone" data-id="${esc(it.id)}">✅ 已完成</button>` : ''}
         ${c.undo ? `<button class="btn btn-ghost btn-sm" data-act="boardUndo" data-id="${esc(it.id)}">↩︎ 還原</button>` : ''}
@@ -1089,7 +1093,7 @@ function bdCard(it) {
         ${c.del ? `<button class="btn btn-ghost btn-sm" data-act="boardDel" data-id="${esc(it.id)}">刪除</button>` : ''}
       </div></div>
     <div class="bd-text">${esc(it.text)}</div>
-    ${it.replies.length ? `<div class="bd-replies">${it.replies.map((r, i) => `<div class="bd-reply"><b>${esc(r.by)}</b>${esc(r.text)}<span class="muted">${esc(bdTime(r.at))}</span>${r.email && r.email === me.email ? `<button class="x" data-act="boardDelReply" data-id="${esc(it.id)}|${i}" title="刪除我的回覆">✕</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${it.replies.length ? `<div class="bd-replies">${it.replies.map((r, i) => `<div class="bd-reply">${avatarHtml(r.by, 'sm')} <b>${esc(r.by)}</b>${esc(r.text)}<span class="muted">${esc(bdTime(r.at))}</span>${r.email && r.email === me.email ? `<button class="x" data-act="boardDelReply" data-id="${esc(it.id)}|${i}" title="刪除我的回覆">✕</button>` : ''}</div>`).join('')}</div>` : ''}
     ${it.done ? '' : `<div class="bd-rform"><input class="input" id="rp-${esc(it.id)}" placeholder="回覆…（例如：收到、處理中）" maxlength="500"><button class="btn btn-ghost btn-sm" data-act="boardReply" data-id="${esc(it.id)}">送出</button></div>`}
   </div>`;
 }
@@ -1581,6 +1585,33 @@ function loadImgs(root) {
     if (IMGC[id]) return set(IMGC[id]);
     api('adminCourseImage', id).then(r => { IMGC[id] = 'data:' + r.type + ';base64,' + r.data; set(IMGC[id]); }).catch(() => { im.alt = '圖片讀取失敗'; });
   });
+}
+/* ---------- 成員頭像 ---------- */
+function avatarHtml(name, cls) {
+  const url = (S.avatars || {})[name];
+  if (url) return `<img class="av ${cls || ''}" src="${esc(url)}" alt="${esc(name)}">`;
+  const ch = String(name || '?').replace(/^(執行總監|營運長|主理人|總監|經理)/, '').trim().slice(0, 1) || '?';
+  return `<span class="av ${cls || ''}">${esc(ch.toUpperCase())}</span>`;
+}
+function renderMeAvatar() { const el = $('#meAv'); if (el && S.me) el.innerHTML = avatarHtml(S.me.name); }
+/** 選圖 → 置中裁成正方形 240px JPEG */
+function avatarFromFile(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => {
+      const side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = Math.max(0, (img.height - side) / 2 - side * 0.08);
+      const c = document.createElement('canvas'); c.width = c.height = 240;
+      c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 240, 240);
+      let q = 0.86, u = c.toDataURL('image/jpeg', q); while (u.length > 46000 && q > 0.4) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+      res(u); }; img.onerror = rej; img.src = fr.result; };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+function pickAvatar(email) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; toast('上傳頭像中…');
+    avatarFromFile(f).then(u => api('adminSetAvatar', email, u)).then(r => { S.avatars = r.avatars || S.avatars; saveSession(); renderMeAvatar(); toast('頭像已更新', 'ok'); if ($('#adminList')) loadAdmins(); if (S.view === 'board' && $('#bdBody')) renderBoard(); }); };
+  inp.click();
 }
 function shrinkImage(file, max, q) {
   max = max || 1400; q = q || 0.82;
@@ -2857,7 +2888,7 @@ function loadAdmins() {
   api('adminListAdmins').then(res => {
     CACHE.admins = res.items;
     $('#adminList').innerHTML = `<div style="overflow-x:auto"><table class="tbl m-cards"><thead><tr><th>姓名</th><th>Google 信箱</th><th>角色</th><th>狀態</th><th>最後登入</th><th></th></tr></thead><tbody>
-      ${res.items.map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="m-full m-order">${esc(a.email || '—')}</td><td><span class="chip chip-yellow">${esc(a.role)}</span></td>
+      ${res.items.map(a => `<tr><td><span class="bd-author">${a.avatar ? `<img class="av md" src="${esc(a.avatar)}">` : avatarHtml(a.name, 'md')}<b>${esc(a.name)}</b></span></td><td class="m-full m-order">${esc(a.email || '—')}</td><td><span class="chip chip-yellow">${esc(a.role)}</span></td>
       <td>${a.status === '啟用' ? '<span class="chip chip-green">啟用</span>' : '<span class="chip chip-gray">停用</span>'}</td><td class="muted m-hide">${esc(a.lastLogin || '')}</td>
       <td class="m-act" style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-act="editAdmin" data-id="${esc(a.name)}">編輯</button>${a.email !== S.me.email ? `<button class="btn btn-ghost btn-sm" data-act="delAdmin" data-id="${esc(a.name)}">移除</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <div class="muted" style="margin-top:10px">新增後，對方到這個後台網址按「使用 Google 帳號登入」就能進來，不需要密碼。<br>行政櫃台：可勾選工作、寫日誌、處理場租、登記活動。主管：另可排班、管理課程與工作項目、刪除訂單。最高管理員：另可管理帳號。僅觀看：所有頁面都能看，但不能勾選、新增或修改任何資料。</div>`;
@@ -2867,6 +2898,7 @@ function loadAdmins() {
 function editAdmin(name) {
   const a = (CACHE.admins || []).find(x => x.name === name) || { role: '行政櫃台', status: '啟用' };
   openModal(name ? '編輯成員' : '新增成員', `
+    ${name && a.email ? `<div class="row" style="gap:12px;margin-bottom:12px">${a.avatar ? `<img class="av lg" src="${esc(a.avatar)}">` : avatarHtml(a.name, 'lg')}<button type="button" class="btn btn-ghost btn-sm" data-act="setAvatar" data-id="${esc(a.email)}">📷 更換頭像</button>${a.avatar ? `<button type="button" class="btn btn-ghost btn-sm" data-act="clearAvatar" data-id="${esc(a.email)}">移除</button>` : ''}</div>` : ''}
     <div class="grid g2">
       <div class="field"><label>姓名</label><input class="input" name="name" value="${esc(a.name || '')}" placeholder="選填"></div>
       <div class="field"><label>登入用的 Google 帳號</label><input class="input" type="email" name="email" value="${esc(a.email || '')}" required placeholder="name@gmail.com"></div>
@@ -2962,6 +2994,9 @@ document.addEventListener('click', e => {
     editShift: () => editShift(id),
     newShiftOn: () => editShift('', id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
+    myAvatar: () => pickAvatar(S.me.email),
+    setAvatar: () => { closeModal(); pickAvatar(id); },
+    clearAvatar: () => api('adminSetAvatar', id, '').then(r => { S.avatars = r.avatars || {}; saveSession(); renderMeAvatar(); closeModal(); toast('已移除頭像', 'ok'); loadAdmins(); }),
     boardFilter: () => { S.bdFilter = id; viewBoard(); },
     boardPost: () => boardPost(id),
     boardDone: () => { const it = bdFind(id); const t = nowStamp(); return boardWrite(() => { it.done = true; it.doneBy = S.me.name; it.doneAt = t; }, 'adminDoneBoard', [id, true], '已完成，移到已完成區'); },
