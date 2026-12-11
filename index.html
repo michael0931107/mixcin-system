@@ -1258,6 +1258,8 @@
           </div>
         </div>
 
+        <div id="enrollCard" class="mb-3 d-none"></div>
+
         <div class="row g-3">
           <div class="col-lg-8">
             <div id="adminMemberSwitchBox" class="mx-card p-3 mb-3 d-none">
@@ -1481,6 +1483,7 @@
             <button type="button" data-sp="class" onclick="showStaffPane('class')"><i class="bi bi-clipboard-check"></i>上課與米幣</button>
             <button type="button" data-sp="shop" onclick="showStaffPane('shop')"><i class="bi bi-bag"></i>商店與兌換<span class="sn-badge d-none" id="snRedeemBadge"></span></button>
             <button type="button" data-sp="tasks" onclick="showStaffPane('tasks')"><i class="bi bi-flag"></i>任務</button>
+            <button type="button" data-sp="enroll" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
             <button type="button" data-sp="admin" class="d-none" id="snAdminBtn" onclick="showStaffPane('admin')"><i class="bi bi-shield-lock"></i>員工帳號</button>
           </div>
 
@@ -1850,6 +1853,37 @@
 
           </div>
 
+          <div class="staff-pane" id="sp-enroll">
+          <div class="mx-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+              <div>
+                <div class="eyebrow">Contract &amp; Fee</div>
+                <h4 class="fw-bold m-0">2027 合約與繳費</h4>
+                <div class="small mt-1" style="color:var(--mx-muted)">團員註冊時自行回報，工作人員核對後勾「已確認」。應繳 / 實收金額之後會用來做競演團損益表。</div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <input type="text" class="form-control form-control-sm" id="enrollSearch" placeholder="搜尋姓名" oninput="drawEnrollAdmin()" style="width:130px">
+                <select class="form-select form-select-sm" id="enrollFilter" onchange="drawEnrollAdmin()" style="width:150px">
+                  <option value="">全部</option>
+                  <option value="new">有回報、待核對</option>
+                  <option value="needC">合約未確認</option>
+                  <option value="needP">費用未確認</option>
+                  <option value="none">尚未回報</option>
+                  <option value="out">已退出</option>
+                </select>
+                <button type="button" class="btn btn-line btn-sm" onclick="loadEnrollAdmin()"><i class="bi bi-arrow-clockwise"></i></button>
+              </div>
+            </div>
+            <div class="row g-2 mb-3" id="enrollSummary"></div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle" style="min-width:860px">
+                <thead><tr><th>團員</th><th style="width:150px">合約</th><th style="width:150px">繳費</th><th style="width:100px">應繳</th><th style="width:100px">實收</th><th>備註</th><th></th></tr></thead>
+                <tbody id="enrollTbody"><tr><td colspan="7" class="text-center small" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          </div>
+
           <div class="staff-pane" id="sp-admin">
           <!-- 員工管理（Admin） -->
           <div class="mx-card p-4 mt-4 d-none" id="staffAdminCard">
@@ -1906,6 +1940,33 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="enrollModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-head-dark">
+          <div class="small mb-1" style="opacity:.85">確認身分完成・最後一步</div>
+          <h5 class="fw-bold m-0">2027 合約與繳費確認</h5>
+        </div>
+        <div class="modal-body px-4">
+          <div class="mb-3" id="enrollWho"></div>
+          <label class="form-label">合約是否已繳交？</label>
+          <div class="mb-3" id="enrollContractOpts"></div>
+          <label class="form-label">費用是否已繳款？</label>
+          <div class="mb-3" id="enrollPayOpts"></div>
+          <div class="mb-3 d-none" id="enrollLast5Box">
+            <label class="form-label">匯款帳號末五碼 <span class="small fw-normal" style="color:var(--mx-muted)">（選填，方便我們對帳）</span></label>
+            <input type="text" class="form-control" id="enrollLast5" inputmode="numeric" maxlength="5" placeholder="例如 12345">
+          </div>
+          <div class="small" style="color:var(--mx-muted)"><i class="bi bi-info-circle me-1"></i>送出後工作人員會再核對；已核對的項目就不能再修改。之後也可以到「我的檔案」更新。</div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-line" onclick="enrollLater()">稍後再填</button>
+          <button type="button" class="btn btn-mixcin" onclick="submitEnroll()"><i class="bi bi-send-fill me-1"></i>送出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="regModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
       <div class="modal-content">
@@ -2302,6 +2363,7 @@
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
+      saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2387,7 +2449,11 @@
       setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
       removeStaff: ['email', 'idToken'],
-      getRosterStatus: ['idToken']
+      getRosterStatus: ['idToken'],
+      getMyEnrollment: ['asNo', 'idToken'],
+      saveMyEnrollment: ['asNo', 'data', 'idToken'],
+      listEnrollments: ['idToken'],
+      saveEnrollmentAdmin: ['entry', 'idToken']
     };
 
     function api(fn, ...args) {
@@ -2652,6 +2718,7 @@
           }
           if (b.homeError) toast(b.homeError, true);
           saveBootCache({ linked: b.linked || [], home: b.home });
+          if (session.isMember) checkEnrollment(true);
         })
         .catch(function (err) {
           if (seq !== bootSeq) return;
@@ -2774,7 +2841,141 @@
       if (id === 'class') { loadFitbookSettings(); initPracticeForm(); loadPractices(); }
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
+      if (id === 'enroll') loadEnrollAdmin();
       if (id === 'admin' && session.isAdmin) loadStaffList();
+    }
+
+    // ---------- 2027 合約與繳費 ----------
+    const ENROLL_C = ['紙本', '電子檔', '尚未繳交'];
+    const ENROLL_P = ['匯款', '現金', '刷卡', '尚未繳款'];
+    let myEnroll = null;
+    function enrollNeeds(e) { return !!(e && !e.skip && (!e.contract || !e.payMethod)); }
+    function checkEnrollment(autoOpen) {
+      if (!session.isMember || !currentNo) return;
+      const no = currentNo;
+      api('getMyEnrollment', no, idToken).then(e => {
+        if (no !== currentNo) return;
+        myEnroll = e || null;
+        renderEnrollCard();
+        let later = false; try { later = sessionStorage.getItem('mx_enroll_later_' + no) === '1'; } catch (x) {}
+        const open = document.getElementById('enrollModal').classList.contains('show');
+        if (autoOpen && enrollNeeds(myEnroll) && !later && !open) openEnrollModal();
+      }).catch(() => {});
+    }
+    function enrollTag(v, ok, none) {
+      if (!v) return '<span class="tag tag-red">尚未回報</span>';
+      return `<span class="tag ${ok ? 'tag-soft' : (v.indexOf(none) === 0 ? 'tag-red' : 'tag-gold')}">${esc(v)}${ok ? '・已確認' : (v.indexOf(none) === 0 ? '' : '・待核對')}</span>`;
+    }
+    function renderEnrollCard() {
+      const box = document.getElementById('enrollCard');
+      const e = myEnroll;
+      if (!box) return;
+      if (!e || e.skip) { box.classList.add('d-none'); return; }
+      box.classList.remove('d-none');
+      const pay = e.payMethod ? e.payMethod + (e.payLast5 ? '（末五碼 ' + e.payLast5 + '）' : '') : '';
+      box.innerHTML = `<div class="mx-card p-3 d-flex flex-wrap align-items-center gap-3">
+        <div class="flex-grow-1">
+          <div class="eyebrow">2027 Contract &amp; Fee</div>
+          <div class="fw-bold">2027 合約與繳費</div>
+          <div class="small mt-1 d-flex flex-wrap gap-2 align-items-center">合約 ${enrollTag(e.contract, e.contractOk, '尚未')}　費用 ${enrollTag(pay, e.payOk, '尚未')}</div>
+        </div>
+        ${e.contractOk && e.payOk ? '' : `<button type="button" class="btn ${enrollNeeds(e) ? 'btn-mixcin' : 'btn-line'} btn-sm" onclick="openEnrollModal()">${enrollNeeds(e) ? '立即回報' : '修改'}</button>`}
+      </div>`;
+    }
+    function enrollOpts(name, opts, val, locked) {
+      return '<div class="btn-group w-100 flex-wrap" role="group">' + opts.map((o, i) =>
+        `<input type="radio" class="btn-check" name="${name}" id="${name}${i}" value="${o}" ${o === val ? 'checked' : ''} ${locked ? 'disabled' : ''}><label class="btn btn-line" for="${name}${i}">${o}</label>`).join('') + '</div>' +
+        (locked ? '<div class="small mt-1" style="color:var(--mx-muted)"><i class="bi bi-lock-fill me-1"></i>工作人員已核對</div>' : '');
+    }
+    function openEnrollModal() {
+      const e = myEnroll || {};
+      const m = me();
+      document.getElementById('enrollWho').innerHTML = '團員：<b>' + esc((m && m.name) || e.name || '') + '</b>';
+      document.getElementById('enrollContractOpts').innerHTML = enrollOpts('enC', ENROLL_C, e.contract, e.contractOk);
+      document.getElementById('enrollPayOpts').innerHTML = enrollOpts('enP', ENROLL_P, e.payMethod, e.payOk);
+      document.getElementById('enrollLast5').value = e.payLast5 || '';
+      document.querySelectorAll('#enrollPayOpts input').forEach(i => i.addEventListener('change', syncEnrollLast5));
+      syncEnrollLast5();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('enrollModal')).show();
+    }
+    function syncEnrollLast5() {
+      const v = (document.querySelector('#enrollPayOpts input:checked') || {}).value;
+      document.getElementById('enrollLast5Box').classList.toggle('d-none', v !== '匯款' || !!(myEnroll && myEnroll.payOk));
+    }
+    function enrollLater() {
+      try { sessionStorage.setItem('mx_enroll_later_' + currentNo, '1'); } catch (x) {}
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('enrollModal')).hide();
+      renderEnrollCard();
+    }
+    function submitEnroll() {
+      const c = (document.querySelector('#enrollContractOpts input:checked') || {}).value || '';
+      const p = (document.querySelector('#enrollPayOpts input:checked') || {}).value || '';
+      if (!c) return toast('請選擇合約是否已繳交', true);
+      if (!p) return toast('請選擇費用是否已繳款', true);
+      const last5 = document.getElementById('enrollLast5').value.trim();
+      if (p === '匯款' && last5 && !/^\d{5}$/.test(last5)) return toast('末五碼要剛好 5 個數字', true);
+      api('saveMyEnrollment', currentNo, { contract: c, payMethod: p, payLast5: last5 }, idToken).then(() => {
+        toast('已送出，謝謝！工作人員核對後會更新狀態');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('enrollModal')).hide();
+        checkEnrollment(false);
+      }).catch(err => toast(errMsg(err), true));
+    }
+
+    // 員工後台
+    let enrollRows = [];
+    function loadEnrollAdmin() {
+      api('listEnrollments', idToken).then(list => { enrollRows = list || []; drawEnrollAdmin(); }).catch(err => toast(errMsg(err), true));
+    }
+    function enrollIsOut(r) { return /退出/.test(r.rosterNote || '') || /老師/.test(r.name || ''); }
+    function drawEnrollAdmin() {
+      const live = enrollRows.filter(r => !enrollIsOut(r));
+      const sum = (k) => live.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+      const due = sum('due'), paid = sum('paid');
+      const tile = (k, v, dark) => `<div class="col-6 col-md-2"><div class="stat-tile${dark ? ' dark' : ''}"><div class="k">${k}</div><div class="v" style="font-size:calc(22px * var(--fs))">${v}</div></div></div>`;
+      document.getElementById('enrollSummary').innerHTML =
+        tile('名單人數', live.length) +
+        tile('合約已確認', live.filter(r => r.contractOk).length + ' / ' + live.length) +
+        tile('費用已確認', live.filter(r => r.payOk).length + ' / ' + live.length) +
+        tile('應收合計', '$' + due.toLocaleString()) +
+        tile('實收合計', '$' + paid.toLocaleString(), true) +
+        tile('未收', '$' + Math.max(0, due - paid).toLocaleString());
+      const q = document.getElementById('enrollSearch').value.trim();
+      const f = document.getElementById('enrollFilter').value;
+      const rows = enrollRows.map((r, i) => [r, i]).filter(([r]) => {
+        if (q && (r.name || '').indexOf(q) < 0) return false;
+        if (f === 'out') return enrollIsOut(r);
+        if (enrollIsOut(r) && f) return false;
+        if (f === 'new') return !!r.reportedAt && (!r.contractOk || !r.payOk);
+        if (f === 'needC') return !r.contractOk;
+        if (f === 'needP') return !r.payOk;
+        if (f === 'none') return !r.contract && !r.payMethod;
+        return true;
+      });
+      const sel = (cls, opts, v) => `<select class="form-select form-select-sm ${cls}"><option value="">—</option>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+      document.getElementById('enrollTbody').innerHTML = rows.length ? rows.map(([r, i]) => `<tr id="enr-${i}" style="${enrollIsOut(r) ? 'opacity:.5' : ''}">
+        <td><div class="fw-bold">${esc(r.name)}</div><div class="small" style="color:var(--mx-muted)">${esc(r.studentNo || '尚未註冊')}${r.group ? '・' + esc(r.group) : ''}${r.rosterNote ? '<br>' + esc(r.rosterNote) : ''}${r.reportedAt ? '<br><i class="bi bi-person-check"></i> 團員回報 ' + esc(r.reportedAt.slice(5, 10)) : ''}</div></td>
+        <td>${sel('en-c', ENROLL_C, r.contract)}<label class="small d-flex align-items-center gap-1 mt-1"><input type="checkbox" class="en-cok" ${r.contractOk ? 'checked' : ''}>已確認</label></td>
+        <td>${sel('en-p', ENROLL_P, r.payMethod)}<input type="text" class="form-control form-control-sm mt-1 en-l5" maxlength="5" inputmode="numeric" placeholder="末五碼" value="${esc(r.payLast5)}"><label class="small d-flex align-items-center gap-1 mt-1"><input type="checkbox" class="en-pok" ${r.payOk ? 'checked' : ''}>已確認</label></td>
+        <td><input type="number" min="0" class="form-control form-control-sm en-due" value="${r.due === '' ? '' : r.due}"></td>
+        <td><input type="number" min="0" class="form-control form-control-sm en-paid" value="${r.paid === '' ? '' : r.paid}"></td>
+        <td><input type="text" class="form-control form-control-sm en-note" maxlength="300" value="${esc(r.note)}"></td>
+        <td><button type="button" class="btn btn-mixcin btn-sm" onclick="saveEnrollRow(${i})">儲存</button></td>
+      </tr>`).join('') : '<tr><td colspan="7" class="text-center small" style="color:var(--mx-muted)">沒有符合的團員</td></tr>';
+    }
+    function saveEnrollRow(i) {
+      const r = enrollRows[i], tr = document.getElementById('enr-' + i);
+      if (!r || !tr) return;
+      const v = (c) => tr.querySelector(c).value.trim();
+      const entry = {
+        name: r.name, studentNo: r.studentNo, contract: v('.en-c'), payMethod: v('.en-p'), payLast5: v('.en-l5'),
+        contractOk: tr.querySelector('.en-cok').checked, payOk: tr.querySelector('.en-pok').checked,
+        due: v('.en-due'), paid: v('.en-paid'), note: v('.en-note')
+      };
+      api('saveEnrollmentAdmin', entry, idToken).then(() => {
+        Object.assign(enrollRows[i], entry, { due: entry.due === '' ? '' : Number(entry.due), paid: entry.paid === '' ? '' : Number(entry.paid) });
+        toast('已儲存：' + r.name);
+        drawEnrollAdmin();
+      }).catch(err => toast(errMsg(err), true));
     }
 
     // ---------- 角色造型全解鎖名單 ----------
@@ -3200,6 +3401,7 @@
     function onChangeAs() {
       currentNo = document.getElementById('asSelect').value;
       dmReadOnly = false; dmOther = '';
+      checkEnrollment(true);
       updateHeroAndLabels();
       autoFillRegFormWithMember(me());
       renderCurrentProfile();
