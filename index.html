@@ -2363,7 +2363,7 @@
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
-      saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
+      resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2437,6 +2437,7 @@
       acceptTask: ['taskId', 'asNo', 'idToken'],
       saveTask: ['task', 'idToken'],
       resolveTaskEntry: ['entryId', 'success', 'idToken'],
+      resolveTaskEntries: ['entryIds', 'success', 'idToken'],
       listShopItems: ['idToken'],
       saveShopItem: ['item', 'idToken'],
       getAllMembersForAdmin: ['idToken'],
@@ -4634,8 +4635,13 @@
                   <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
                 <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
               </div>
+              ${t.takers.some(x => x.status === '進行中') ? `<div class="d-flex flex-wrap align-items-center gap-2 mt-2 p-2 rounded" style="background:var(--mx-cream,#fbf3e6)">
+                <label class="small fw-bold d-flex align-items-center gap-1 me-auto"><input type="checkbox" class="form-check-input m-0" onchange="taskSelAll('${esc(t.id)}', this.checked)">全選進行中（${t.takers.filter(x => x.status === '進行中').length} 人）</label>
+                <button class="btn btn-sm btn-mixcin" onclick="resolveSelected('${esc(t.id)}', true)"><i class="bi bi-check2-all me-1"></i>勾選的全部成功 +${t.reward}</button>
+                <button class="btn btn-sm btn-line" onclick="resolveSelected('${esc(t.id)}', false)">勾選的全部失敗</button>
+              </div>` : ''}
               ${t.takers.length ? `<div class="mt-2">${t.takers.map(x => `
-                <div class="acc-row"><span>${esc(x.name)} <span class="tag tag-line ms-1">${esc(x.status)}</span></span>
+                <div class="acc-row"><span>${x.status === '進行中' ? `<input type="checkbox" class="form-check-input m-0 me-2 tsel" data-task="${esc(t.id)}" value="${esc(x.entryId)}">` : ''}${esc(x.name)} <span class="tag tag-line ms-1">${esc(x.status)}</span></span>
                   ${x.status === '進行中' ? `<span class="d-flex gap-2">
                     <button class="btn btn-sm btn-mixcin" onclick="resolveEntry('${esc(x.entryId)}', true)">成功 +${t.reward}</button>
                     <button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button></span>` : ''}
@@ -4681,6 +4687,17 @@
         .then(() => { toast('任務已儲存'); resetTaskForm(); loadStaffTasks(); })
         .catch(err => toast(errMsg(err), true));
     });
+
+    function taskSelAll(taskId, on) {
+      document.querySelectorAll('.tsel').forEach(c => { if (c.dataset.task === taskId) c.checked = on; });
+    }
+    function resolveSelected(taskId, ok) {
+      const ids = [...document.querySelectorAll('.tsel')].filter(c => c.dataset.task === taskId && c.checked).map(c => c.value);
+      if (!ids.length) return toast('請先勾選要結算的團員（可以用「全選」）', true);
+      api('resolveTaskEntries', ids, ok, idToken)
+        .then(res => { toast(`已結算 ${res.done} 人（共 ${res.delta > 0 ? '+' : ''}${res.delta} 米幣）${res.skipped ? `，${res.skipped} 筆先前已結算` : ''}`); loadStaffTasks(); })
+        .catch(err => toast(errMsg(err), true));
+    }
 
     function resolveEntry(entryId, ok) {
       api('resolveTaskEntry', entryId, ok, idToken)
