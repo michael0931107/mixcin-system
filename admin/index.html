@@ -1525,7 +1525,7 @@ function renderCourses() {
         ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
         ${S.isManager && c.status === '進行中' ? `<button class="btn btn-ghost btn-sm" data-act="subsEdit" data-id="${esc(c.id)}" title="時段不變，某幾堂換老師">代課</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-act="viewCourse" data-id="${esc(c.id)}" title="看每一堂的日期">📅 日期</button>
-        ${c.type === '期課' ? `<button class="btn btn-ghost btn-sm" data-act="shootEdit" data-id="${esc(c.id)}" title="結業拍地點、服裝，填好後家長看得到">🎬 結業拍／服裝</button>` : ''}
+        ${c.type === '期課' && (c.video || {}).stage !== '不需影片' ? `<button class="btn btn-ghost btn-sm" data-act="shootEdit" data-id="${esc(c.id)}" title="結業拍地點、服裝，填好後家長看得到">🎬 結業拍／服裝</button>` : ''}
         ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
@@ -1830,11 +1830,11 @@ function renderVideos() {
     <div class="muted" style="margin-top:10px">期課最後一堂就是結業拍：那堂下課後會自動移到「待上傳」。不用拍影片的班（例如 1 對 1）按「更改」選「不需影片」就不會再提醒。</div>`;
 }
 
-function setVideoStage(id, stage, note, link) {
+function setVideoStage(id, stage, note, link, quiet) {
   return api('adminSetVideoStage', id, stage, note, link).then(() => {
     const c = (CACHE.courses || []).find(x => x.id === id);
     if (c) { c.video = Object.assign({}, c.video, { stage, updated: S.today + ' ' + S.me.name }, note != null ? { note } : {}, link != null ? { link } : {}); }
-    afterWrite('courses'); toast(stage ? `已改成「${stage}」` : '已改回自動判斷', 'ok');
+    afterWrite('courses'); if (!quiet) toast(stage ? `已改成「${stage}」` : '已改回自動判斷', 'ok');
     if (S.view === 'videos') renderVideos(); else if (S.view === 'dashboard') renderVideoTodo();
     updateVideoBadge();
   });
@@ -2419,6 +2419,8 @@ function editCourse(id, tpl) {
     </div>
     <div class="field"><label>分類（可選現有的，或輸入新名稱）</label><input class="input" name="category" list="crsCatList2" value="${esc(c.category || (COURSE_UI.filter && COURSE_UI.filter !== UNCAT ? COURSE_UI.filter : ''))}" maxlength="30" placeholder="未分類"><datalist id="crsCatList2">${courseCats().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
     <div class="field"><label>教室</label><select class="input" name="room">${ROOMS.map(([v, r]) => `<option value="${v}|${r}" ${v === c.venue && r === c.roomType ? 'selected' : ''}>${v}・${r}</option>`).join('')}</select></div>
+    <label class="row" id="shootBox" style="gap:8px;margin:0 0 14px;align-items:flex-start" ${isTerm || isSingle ? '' : 'hidden'}><input type="checkbox" name="hasShoot" ${!(tpl && tpl.continueFrom) && (c.video || {}).stage === '不需影片' ? '' : 'checked'} style="margin-top:3px">
+      <span><b>有結業拍</b><br><span class="muted">最後一堂拍攝，會進入「結業影片」追蹤上傳、剪輯、交付。不拍影片（例如一對一）就取消勾選，之後也能再改。</span></span></label>
     <div id="singleBox" ${isSingle ? '' : 'hidden'}>
       <div class="grid g2">
         <div class="field"><label>上課日期</label><input class="input" type="date" name="sDate" value="${esc(s1.date || S.today)}"></div>
@@ -2501,13 +2503,17 @@ function editCourse(id, tpl) {
           if (bad >= 0) { toast(`第 ${bad + 1} 堂的日期或時間不正確`, 'err'); return Promise.reject(); }
           const extra = { type: '期課', sessions, hold: single ? false : !!form.querySelector('[name=hold]').checked, isPublic: single ? false : !!form.querySelector('[name=isPublic]').checked,
             intro: f.intro || '', audience: f.audience || '', price: f.price || '', continueFrom: (tpl && tpl.continueFrom) || '' };
+          const wantShoot = !!form.querySelector('[name=hasShoot]').checked, wasSkip = !!id && (c.video || {}).stage === '不需影片';
+          const syncShoot = cid => (!wantShoot && !wasSkip) ? setVideoStage(cid, '不需影片', null, null, true) : (wantShoot && wasSkip) ? setVideoStage(cid, '', null, null, true) : Promise.resolve();
           const send = force => api('adminSaveCourse', Object.assign(base, extra, { force: !!force })).then(r => {
             if (r && r.conflicts && r.conflicts.length) {
               return confirmBox('有幾堂的教室已經有人用了', `<p>以下堂數在要上課的教室，跟日曆上的行程重疊：</p><ul style="margin:8px 0 0 18px">${r.conflicts.slice(0, 15).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.conflicts.length > 15 ? `<p class="muted">…還有 ${r.conflicts.length - 15} 個</p>` : ''}<p style="margin-top:10px">按「返回」回去換別間教室或時間；確定要排在一起再按「仍要儲存」。</p>`, '仍要儲存')
                 .then(ok => { if (!ok) throw new Error('cancel'); return send(true); });
             }
-            afterWrite('courses', 'rooms'); toast(single ? `單堂課程（${md(sessions[0].date)}）已同步到教室日曆` : `期課 ${sessions.length} 堂已同步到教室日曆${extra.hold ? '，後面時段已卡位' : ''}`, 'ok'); viewCourses();
-            if (fin && !fin.actual && (!fin.price || !fin.students)) setTimeout(() => toast('⚠️ 這班還沒填學費／人數，財務報表會先算 0', 'err'), 1800);
+            return syncShoot((r && r.id) || id).catch(() => toast('結業拍設定沒存到，請到結業影片按「更改」', 'err')).then(() => {
+              afterWrite('courses', 'rooms'); toast(single ? `單堂課程（${md(sessions[0].date)}）已同步到教室日曆` : `期課 ${sessions.length} 堂已同步到教室日曆${extra.hold ? '，後面時段已卡位' : ''}${wantShoot ? '' : '（不拍結業影片）'}`, 'ok'); viewCourses();
+              if (fin && !fin.actual && (!fin.price || !fin.students)) setTimeout(() => toast('⚠️ 這班還沒填學費／人數，財務報表會先算 0', 'err'), 1800);
+            });
           });
           return send(false);
         }
@@ -2542,7 +2548,7 @@ function editCourse(id, tpl) {
 
   form.querySelectorAll('input[name=ctype]').forEach(r => r.addEventListener('change', () => {
     const k = form.querySelector('input[name=ctype]:checked').value;
-    form.querySelector('#weeklyBox').hidden = k !== '每週'; form.querySelector('#termBox').hidden = k !== '期課'; form.querySelector('#singleBox').hidden = k !== '單堂';
+    form.querySelector('#weeklyBox').hidden = k !== '每週'; form.querySelector('#termBox').hidden = k !== '期課'; form.querySelector('#singleBox').hidden = k !== '單堂'; form.querySelector('#shootBox').hidden = k === '每週';
     form.querySelectorAll('.fin-term').forEach(x => { x.hidden = k === '每週'; });
   }));
   const sS = form.querySelector('[name=sStart]'), sE = form.querySelector('[name=sEnd]');
