@@ -2038,7 +2038,7 @@
           <div class="row g-2 mb-2">
             <div class="col-7"><label class="form-label">日期</label><input type="date" class="form-control" id="yiDate"></div>
             <div class="col-5"><label class="form-label">分類</label>
-              <select class="form-select" id="yiCat"><option>大事件</option><option>徵選</option><option>成果發表</option><option>比賽</option><option>演出</option><option>集訓</option><option>行政</option></select></div>
+              <select class="form-select" id="yiCat"><option>大事件</option><option>徵選</option><option>成果發表</option><option>比賽</option><option>演出</option><option>集訓</option><option>連假</option><option>行政</option></select></div>
           </div>
           <label class="small d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input m-0" id="yiMonthOnly">日期未定，只記月份</label>
           <label class="form-label">名稱</label>
@@ -3061,7 +3061,7 @@
     // ---------- 競演團年曆 ----------
     let yearShown = new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0);
     let yearItems = [];
-    const YEAR_CAT_COLOR = { '大事件': '#AF001A', '徵選': '#7B4BC4', '成果發表': '#C9A227', '比賽': '#2A3038', '演出': '#E8475A', '集訓': '#1E9E55', '行政': '#6B6B6B', '商業演出': '#E8475A', '街舞賽事': '#2A3038', '活動': '#C9A227' };
+    const YEAR_CAT_COLOR = { '大事件': '#AF001A', '徵選': '#7B4BC4', '成果發表': '#C9A227', '比賽': '#2A3038', '演出': '#E8475A', '集訓': '#1E9E55', '連假': '#2F80C8', '行政': '#6B6B6B', '商業演出': '#E8475A', '街舞賽事': '#2A3038', '活動': '#C9A227' };
     function yearShift(d) { yearShown += d; loadYearPlan(); }
     function loadYearPlan() {
       document.getElementById('yearLabel').textContent = yearShown + ' 年';
