@@ -392,6 +392,14 @@
     .as-box option { color: var(--mx-ink); }
     .stat-tile { background: #fff; border: 1px solid var(--mx-sand); border-radius: var(--mx-radius); padding: 16px 18px; cursor: default; height: 100%; }
     .stat-tile[onclick] { cursor: pointer; }
+    .bell-btn { position: relative; }
+    .bell-btn .bell-dot { position: absolute; top: 4px; left: 22px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: #9a9a9a; }
+    .bell-btn.on .bell-dot { background: #1e9e55; }
+    .bell-btn.off .bell-dot { background: var(--mx-red); }
+    .bell-btn .bell-txt { margin-left: 4px; }
+    @media (max-width: 420px) { .bell-btn .bell-txt { display: none; } }
+    .push-status { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: #f6f3ee; margin-bottom: 14px; }
+    .push-status i { font-size: 30px; }
     .stat-tile.dark { background: var(--mx-charcoal); border-color: var(--mx-charcoal); color: #fff; }
     .stat-tile .k { font-size: calc(12px * var(--fs)); color: var(--mx-muted); font-weight: 700; letter-spacing: .06em; }
     .stat-tile.dark .k { color: var(--mx-mist); }
@@ -833,6 +841,9 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn-ghost bell-btn d-none" id="btnBell" onclick="openPushPanel()" aria-label="通知設定" title="通知設定">
+        <i class="bi bi-bell"></i><span class="bell-dot"></span><span class="bell-txt">通知</span>
+      </button>
       <span id="roleChip" class="role-chip d-none"></span>
       <div class="user-pill d-none d-sm-inline-flex" id="userPill">
         <span class="dot"></span><span id="userBadge">連線中…</span>
@@ -1976,6 +1987,18 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="pushModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85">這台裝置</div><h5 class="fw-bold m-0">通知設定</h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body px-4" id="pushModalBody"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="enrollModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -2650,6 +2673,7 @@
       if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
       applyIdentityUI();
       toast('已登出');
+      updateBell();
     }
 
     function copySiteLink() {
@@ -2905,6 +2929,7 @@
     }
     function pushHidden() { try { return localStorage.getItem('mx_push_card_off') === '1'; } catch (e) { return false; } }
     function renderPushCard() {
+      updateBell();
       const box = document.getElementById('pushCard');
       if (!box) return;
       const st = pushState();
@@ -2956,7 +2981,7 @@
         return api('registerPush', tok, pushDevice(), idToken).then(() => {
           try { localStorage.setItem('mx_push_tok', tok); localStorage.setItem('mx_push_at', String(Date.now())); } catch (e) {}
         });
-      }).then(() => { toast('通知已開啟 🔔'); renderPushCard(); })
+      }).then(() => { toast('通知已開啟 🔔'); renderPushCard(); if (document.getElementById('pushModal').classList.contains('show')) openPushPanel(); })
         .catch(err => { if (errMsg(err) !== '沒有允許通知') toast('開啟通知失敗：' + errMsg(err), true); });
     }
     let pushListening = false;
@@ -2982,6 +3007,41 @@
       if (!go || !/^tab-[a-z]+$/.test(go)) return;
       setTimeout(() => goTab(go), 300);
       try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    }
+
+    // 右上角鈴鐺：一眼看出這台裝置有沒有開通知
+    function pushLocalOk() { try { return !!localStorage.getItem('mx_push_tok'); } catch (e) { return false; } }
+    function pushInfo() {
+      const st = pushState();
+      if (st === 'granted' && pushLocalOk()) return { cls: 'on', icon: 'bi-bell-fill', color: '#1e9e55', title: '✅ 通知已開啟', sub: '這台裝置會收到錄取、米幣入帳、新任務、活動提醒等通知。' };
+      if (st === 'granted') return { cls: 'off', icon: 'bi-bell', color: 'var(--mx-red)', title: '已允許，但還沒完成登記', sub: '按下方「完成開啟」就好。', act: 'enable' };
+      if (st === 'default') return { cls: 'off', icon: 'bi-bell', color: 'var(--mx-red)', title: '通知還沒開啟', sub: '按下方「開啟通知」，再按手機跳出的「允許」。', act: 'enable' };
+      if (st === 'denied') return { cls: 'off', icon: 'bi-bell-slash', color: 'var(--mx-red)', title: '通知被封鎖了', sub: IS_IOS ? '到 iPhone「設定 → 通知 → MIXCIN」打開「允許通知」，再回來按「重新檢查」。' : '到手機「設定 → 應用 → Chrome → 通知」打開，並在網址列左邊的「網站設定」把通知改成允許，再回來按「重新檢查」。', act: 'recheck' };
+      if (st === 'ios-install') return { cls: 'off', icon: 'bi-box-arrow-up', color: 'var(--mx-red)', title: '要先加到主畫面', sub: 'iPhone 要從桌面圖示打開才收得到通知：用 Safari 按「分享」→「加入主畫面」，再從桌面的 MIXCIN 打開。' };
+      if (st === 'web') return { cls: '', icon: 'bi-phone', color: '#777', title: '這裡是網頁版，收不到通知', sub: '請改用 App 版：' + (IS_IOS ? '用 Safari 打開 App 版 →「分享」→「加入主畫面」。' : '打開 App 版後按「安裝」。'), act: 'goapp' };
+      return { cls: '', icon: 'bi-bell-slash', color: '#777', title: '這個瀏覽器不支援通知', sub: '請改用手機的 Chrome（Android）或 Safari（iPhone）。' };
+    }
+    function updateBell() {
+      const b = document.getElementById('btnBell');
+      if (!b) return;
+      b.classList.toggle('d-none', !session.email);
+      const i = pushInfo();
+      b.classList.remove('on', 'off');
+      if (i.cls) b.classList.add(i.cls);
+      b.title = i.title;
+    }
+    function openPushPanel() {
+      const i = pushInfo();
+      let btns = '';
+      if (i.act === 'enable') btns = `<button type="button" class="btn btn-mixcin" onclick="enablePush()"><i class="bi bi-bell-fill me-1"></i>${pushState() === 'granted' ? '完成開啟' : '開啟通知'}</button>`;
+      if (i.act === 'recheck') btns = '<button type="button" class="btn btn-line" onclick="openPushPanel()">重新檢查</button>';
+      if (i.act === 'goapp') btns = `<a class="btn btn-mixcin" href="${APP_URL}" target="_blank" rel="noopener">打開 App 版</a>`;
+      if (i.cls === 'on') btns = '<button type="button" class="btn btn-mixcin" onclick="testPushSelf()"><i class="bi bi-phone-vibrate me-1"></i>傳一則測試給自己</button>';
+      document.getElementById('pushModalBody').innerHTML = `
+        <div class="push-status"><i class="bi ${i.icon}" style="color:${i.color}"></i><div><div class="fw-bold">${i.title}</div><div class="small" style="color:var(--mx-muted)">${i.sub}</div></div></div>
+        <div class="d-flex flex-wrap gap-2 justify-content-end">${btns}</div>
+        <div class="small mt-3" style="color:var(--mx-muted)">每支手機要各自開啟一次；家長和孩子的手機都開，就都會收到。</div>`;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('pushModal')).show();
     }
 
     // 員工後台：手動發公告
