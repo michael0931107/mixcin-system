@@ -957,6 +957,7 @@
         <li class="nav-item"><button class="nav-link active" data-bs-target="#tab-home" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z" fill="#FFD84D"/><path d="M10 20v-5h4v5" fill="#fff"/></svg>大廳</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-booking" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#fff"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 14.5l2.2 2.2 4.5-4.5" stroke="#AF001A"/></svg>課程預約</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-calendar" data-bs-toggle="tab" type="button" id="calTabBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#FFD84D"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="2" fill="#AF001A"/></svg>活動日曆</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-target="#tab-year" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#fff"/><path d="M3 8h18"/><path d="M7 12h2M11 12h2M15 12h2M7 16h2M11 16h2" stroke="#AF001A"/></svg>年曆</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-tasks" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h10l-1.5 3.5L15 11H5" fill="#AF001A"/></svg>任務</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-forum" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="#fff"/><path d="M8 10h8" stroke="#AF001A"/></svg>討論區</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-family" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3.2" fill="#fff"/><circle cx="16.5" cy="9.5" r="2.7" fill="#FFD84D"/><path d="M2.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5zM14 18.5c.5-2.6 1.8-4 3.6-4 1.9 0 3.2 1.4 3.8 4z" fill="#AF001A"/></svg>團員</button></li>
@@ -984,6 +985,8 @@
         </div>
 
         <div id="pushCard" class="mb-3 d-none"></div>
+
+        <div id="noticeBoard" class="mb-3 d-none"></div>
 
         <div id="consentAlert" class="notice notice-red mb-3 d-none">
           <i class="bi bi-shield-exclamation"></i>
@@ -1034,6 +1037,24 @@
       </div>
 
       <!-- 任務 -->
+      <div class="tab-pane fade" id="tab-year">
+        <div class="sec-head">
+          <div class="sec-no">★</div>
+          <div>
+            <div class="eyebrow">Annual Calendar</div>
+            <h2 class="sec-title">競演團年曆</h2>
+            <div class="sec-sub">一整年的大事件一次看：工作人員記錄的重要時程（★），加上活動日曆裡的演出與比賽。</div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <button type="button" class="btn btn-line btn-sm" onclick="yearShift(-1)"><i class="bi bi-chevron-left"></i></button>
+          <div class="fw-bold" style="font-size:calc(22px * var(--fs))" id="yearLabel">—</div>
+          <button type="button" class="btn btn-line btn-sm" onclick="yearShift(1)"><i class="bi bi-chevron-right"></i></button>
+          <button type="button" class="btn btn-mixcin btn-sm ms-auto staff-only d-none" id="yearAddBtn" onclick="openYearItem()"><i class="bi bi-plus-lg me-1"></i>新增大事件</button>
+        </div>
+        <div class="row g-3" id="yearGrid"><div class="col-12 small" style="color:var(--mx-muted)">載入中…</div></div>
+      </div>
+
       <div class="tab-pane fade" id="tab-tasks">
         <div class="sec-head">
           <div class="sec-no">03</div>
@@ -1501,7 +1522,7 @@
             <button type="button" data-sp="shop" onclick="showStaffPane('shop')"><i class="bi bi-bag"></i>商店與兌換<span class="sn-badge d-none" id="snRedeemBadge"></span></button>
             <button type="button" data-sp="tasks" onclick="showStaffPane('tasks')"><i class="bi bi-flag"></i>任務</button>
             <button type="button" data-sp="enroll" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
-            <button type="button" data-sp="push" onclick="showStaffPane('push')"><i class="bi bi-bell"></i>推播通知</button>
+            <button type="button" data-sp="push" onclick="showStaffPane('push')"><i class="bi bi-megaphone"></i>公告與推播</button>
             <button type="button" data-sp="admin" class="d-none" id="snAdminBtn" onclick="showStaffPane('admin')"><i class="bi bi-shield-lock"></i>員工帳號</button>
           </div>
 
@@ -1904,30 +1925,35 @@
 
           <div class="staff-pane" id="sp-push">
           <div class="mx-card p-4">
-            <div class="eyebrow">Push Notification</div>
-            <h4 class="fw-bold m-0">推播通知</h4>
-            <div class="small mt-1 mb-3" style="color:var(--mx-muted)">團員在 App 裡開啟通知後，下列事件會自動推到手機：活動審核結果、活動前一天提醒（每晚 7 點）、米幣入帳、新任務、合約／繳費核對完成、悄悄話、討論區被提到。這裡可以另外手動發公告。</div>
+            <div class="eyebrow">Notice &amp; Push</div>
+            <h4 class="fw-bold m-0">公告與推播</h4>
+            <div class="small mt-1 mb-3" style="color:var(--mx-muted)">發布的公告會放進大廳的「公布欄」，團員登入時會跳出最新公告；勾「同時推播」會再送到有開通知的手機。另外，活動審核結果、活動前一天提醒（每晚 7 點）、米幣入帳、新任務、合約／繳費核對、悄悄話、討論區被提到，都會自動推播。</div>
             <div class="row g-2 mb-3" id="pushStats"></div>
             <div class="row g-3">
               <div class="col-md-4">
-                <label class="form-label">發送對象</label>
+                <label class="form-label">對象</label>
                 <select class="form-select" id="pushTarget" onchange="document.getElementById('pushGroupBox').classList.toggle('d-none', this.value !== 'group')">
-                  <option value="all">全部（所有開啟通知的人）</option>
+                  <option value="all">全部團員與家長</option>
                   <option value="group">某個組別</option>
                 </select>
                 <div class="mt-2 d-none" id="pushGroupBox"><select class="form-select" id="pushGroup"></select></div>
+                <label class="small d-flex align-items-center gap-2 mt-3"><input type="checkbox" class="form-check-input m-0" id="pushAlso" checked>同時推播到手機</label>
+                <label class="small d-flex align-items-center gap-2 mt-2"><input type="checkbox" class="form-check-input m-0" id="noticePin">置頂</label>
               </div>
               <div class="col-md-8">
                 <label class="form-label">標題</label>
                 <input type="text" class="form-control mb-2" id="pushTitle" maxlength="60" placeholder="例如：明天停課通知">
                 <label class="form-label">內容</label>
-                <textarea class="form-control" id="pushBody" rows="3" maxlength="200" placeholder="例如：颱風來襲，明天 12/15 所有課程停課，補課時間另行通知。"></textarea>
+                <textarea class="form-control" id="pushBody" rows="5" maxlength="2000" placeholder="例如：颱風來襲，明天 12/15 所有課程停課，補課時間另行通知。"></textarea>
               </div>
             </div>
             <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
               <button type="button" class="btn btn-line" onclick="testPushSelf()"><i class="bi bi-phone-vibrate me-1"></i>傳測試給自己</button>
-              <button type="button" class="btn btn-mixcin" onclick="sendPushAdmin()"><i class="bi bi-send-fill me-1"></i>發送通知</button>
+              <button type="button" class="btn btn-mixcin" onclick="sendPushAdmin()"><i class="bi bi-send-fill me-1"></i>發布公告</button>
             </div>
+            <hr>
+            <div class="fw-bold mb-2">公布欄上的公告</div>
+            <div id="staffNoticeList" class="small" style="color:var(--mx-muted)">載入中…</div>
           </div>
           </div>
 
@@ -1987,6 +2013,48 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="noticeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85" id="noticeModalKicker">📢 最新公告</div><h5 class="fw-bold m-0" id="noticeModalTitle"></h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body px-4" id="noticeModalBody"></div>
+        <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+          <label class="small d-flex align-items-center gap-2" id="noticeSnoozeBox"><input type="checkbox" class="form-check-input m-0" id="noticeSnooze">今天內不再提醒</label>
+          <button type="button" class="btn btn-mixcin" onclick="closeNoticeModal()">知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="yearItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-head-dark"><div class="small mb-1" style="opacity:.85">競演團年曆</div><h5 class="fw-bold m-0" id="yearItemHead">新增大事件</h5></div>
+        <div class="modal-body px-4">
+          <input type="hidden" id="yiId">
+          <div class="row g-2 mb-2">
+            <div class="col-7"><label class="form-label">日期</label><input type="date" class="form-control" id="yiDate"></div>
+            <div class="col-5"><label class="form-label">分類</label>
+              <select class="form-select" id="yiCat"><option>大事件</option><option>徵選</option><option>成果發表</option><option>比賽</option><option>演出</option><option>集訓</option><option>行政</option></select></div>
+          </div>
+          <label class="small d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input m-0" id="yiMonthOnly">日期未定，只記月份</label>
+          <label class="form-label">名稱</label>
+          <input type="text" class="form-control mb-2" id="yiTitle" maxlength="80" placeholder="例如：2027 成果發表會">
+          <label class="form-label">說明（選填）</label>
+          <textarea class="form-control" id="yiNote" rows="2" maxlength="300"></textarea>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-line me-auto d-none" id="yiDel" onclick="deleteYearItem()"><i class="bi bi-trash"></i> 刪除</button>
+          <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-mixcin" onclick="saveYearItem()">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="pushModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -2422,7 +2490,7 @@
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
-      sendPushAdmin: '通知發送中…', testPush: '測試通知發送中…', resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
+      sendPushAdmin: '通知發送中…', saveNotice: '公告發布中…', deleteNotice: '刪除中…', saveYearItem: '儲存中…', deleteYearItem: '刪除中…', testPush: '測試通知發送中…', resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2502,6 +2570,12 @@
       sendPushAdmin: ['target', 'title', 'body', 'idToken'],
       getPushStats: ['idToken'],
       testPush: ['idToken'],
+      getNotices: ['idToken'],
+      saveNotice: ['data', 'idToken'],
+      deleteNotice: ['id', 'idToken'],
+      getYearPlan: ['year', 'idToken'],
+      saveYearItem: ['item', 'idToken'],
+      deleteYearItem: ['id', 'idToken'],
       listShopItems: ['idToken'],
       saveShopItem: ['item', 'idToken'],
       getAllMembersForAdmin: ['idToken'],
@@ -2785,7 +2859,7 @@
           if (b.homeError) toast(b.homeError, true);
           saveBootCache({ linked: b.linked || [], home: b.home });
           if (session.isMember) checkEnrollment(true);
-          if (session.email) { renderPushCard(); syncPush(); openDeepLink(); }
+          if (session.email) { renderPushCard(); syncPush(); openDeepLink(); setTimeout(() => loadNotices(true), 1200); }
         })
         .catch(function (err) {
           if (seq !== bootSeq) return;
@@ -2911,6 +2985,140 @@
       if (id === 'enroll') loadEnrollAdmin();
       if (id === 'push') loadPushAdmin();
       if (id === 'admin' && session.isAdmin) loadStaffList();
+    }
+
+    // ---------- 公布欄 ----------
+    let notices = [];
+    function noticeDate(iso) { return iso ? iso.slice(5, 10).replace('-', '/') : ''; }
+    function noticeBodyHtml(t) { return esc(t || '').replace(/\n/g, '<br>'); }
+    function loadNotices(popup) {
+      if (!session.email) return;
+      api('getNotices', idToken).then(list => {
+        notices = list || [];
+        renderNoticeBoard();
+        if (popup) popupLatestNotice();
+      }).catch(() => {});
+    }
+    function renderNoticeBoard(all) {
+      const box = document.getElementById('noticeBoard');
+      if (!box) return;
+      if (!notices.length) { box.classList.add('d-none'); return; }
+      const list = all ? notices : notices.slice(0, 3);
+      box.innerHTML = `<div class="mx-card p-3">
+        <div class="d-flex align-items-center mb-2"><div class="fw-bold" style="font-size:calc(18px * var(--fs))"><i class="bi bi-megaphone-fill me-2" style="color:var(--mx-red)"></i>公布欄</div>
+          ${notices.length > 3 ? `<button type="button" class="btn btn-sm btn-line ms-auto" onclick="renderNoticeBoard(${!all})">${all ? '收起' : '查看全部（' + notices.length + '）'}</button>` : ''}</div>
+        ${list.map(n => `<div class="acc-row" style="cursor:pointer" onclick="showNotice('${esc(n.id)}')">
+          <span class="d-flex align-items-center gap-2" style="min-width:0">${n.pinned ? '<span class="tag tag-red">置頂</span>' : ''}${n.group ? `<span class="tag tag-line">${esc(n.group)}</span>` : ''}<b class="text-truncate">${esc(n.title)}</b></span>
+          <span class="small" style="color:var(--mx-muted);white-space:nowrap">${noticeDate(n.at)}</span></div>`).join('')}
+      </div>`;
+      box.classList.remove('d-none');
+    }
+    function showNotice(id, popup) {
+      const n = notices.find(x => x.id === id);
+      if (!n) return;
+      document.getElementById('noticeModalKicker').textContent = (popup ? '📢 最新公告' : '📢 公布欄') + '・' + noticeDate(n.at) + (n.by ? '・' + n.by : '');
+      document.getElementById('noticeModalTitle').textContent = n.title;
+      document.getElementById('noticeModalBody').innerHTML = `<div style="line-height:1.8">${noticeBodyHtml(n.body) || '<span style="color:var(--mx-muted)">（沒有內文）</span>'}</div>` +
+        (popup && notices.length > 1 ? `<div class="mt-3 small"><a href="#" onclick="closeNoticeModal();goTab('tab-home');document.getElementById('noticeBoard').scrollIntoView({behavior:'smooth'});return false;">查看公布欄全部 ${notices.length} 則公告 →</a></div>` : '');
+      document.getElementById('noticeSnoozeBox').classList.toggle('d-none', !popup);
+      document.getElementById('noticeSnooze').checked = false;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('noticeModal')).show();
+    }
+    function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    let noticePopped = false;
+    function popupLatestNotice() {
+      if (!notices.length || noticePopped) return;
+      let snooze = ''; try { snooze = localStorage.getItem('mx_notice_snooze') || ''; } catch (e) {}
+      if (snooze === todayKey()) return;
+      if (document.querySelector('.modal.show')) return;   // 有其他視窗（例如合約確認）時先不跳
+      const latest = notices.slice().sort((a, b) => a.at < b.at ? 1 : -1)[0];
+      noticePopped = true;
+      showNotice(latest.id, true);
+    }
+    function closeNoticeModal() {
+      if (document.getElementById('noticeSnooze').checked) { try { localStorage.setItem('mx_notice_snooze', todayKey()); } catch (e) {} }
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('noticeModal')).hide();
+    }
+    function loadStaffNotices() {
+      api('getNotices', idToken).then(list => {
+        document.getElementById('staffNoticeList').innerHTML = (list || []).length ? list.map(n => `<div class="acc-row">
+          <span style="min-width:0">${n.pinned ? '<span class="tag tag-red me-1">置頂</span>' : ''}${n.group ? `<span class="tag tag-line me-1">${esc(n.group)}</span>` : ''}<b style="color:var(--mx-ink)">${esc(n.title)}</b> <span class="small">${noticeDate(n.at)}${n.by ? '・' + esc(n.by) : ''}</span></span>
+          <span class="d-flex gap-1"><button class="btn btn-sm btn-line" onclick="toggleNoticePin('${esc(n.id)}')">${n.pinned ? '取消置頂' : '置頂'}</button>
+          <button class="btn btn-sm btn-line" onclick="removeNotice('${esc(n.id)}')"><i class="bi bi-trash"></i></button></span></div>`).join('') : '還沒有公告';
+        window._staffNotices = list || [];
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function toggleNoticePin(id) {
+      const n = (window._staffNotices || []).find(x => x.id === id);
+      if (!n) return;
+      api('saveNotice', { id: n.id, title: n.title, body: n.body, group: n.group, pinned: !n.pinned, push: false }, idToken)
+        .then(() => { loadStaffNotices(); loadNotices(false); }).catch(err => toast(errMsg(err), true));
+    }
+    function removeNotice(id) {
+      api('deleteNotice', id, idToken).then(() => { toast('已從公布欄移除'); loadStaffNotices(); loadNotices(false); }).catch(err => toast(errMsg(err), true));
+    }
+
+    // ---------- 競演團年曆 ----------
+    let yearShown = new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0);
+    let yearItems = [];
+    const YEAR_CAT_COLOR = { '大事件': '#AF001A', '徵選': '#7B4BC4', '成果發表': '#C9A227', '比賽': '#2A3038', '演出': '#E8475A', '集訓': '#1E9E55', '行政': '#6B6B6B', '商業演出': '#E8475A', '街舞賽事': '#2A3038', '活動': '#C9A227' };
+    function yearShift(d) { yearShown += d; loadYearPlan(); }
+    function loadYearPlan() {
+      document.getElementById('yearLabel').textContent = yearShown + ' 年';
+      document.getElementById('yearAddBtn').classList.toggle('d-none', !session.isStaff);
+      const y = yearShown;
+      api('getYearPlan', y, idToken).then(list => { if (y !== yearShown) return; yearItems = list || []; drawYearPlan(); })
+        .catch(err => toast(errMsg(err), true));
+    }
+    function drawYearPlan() {
+      const nowM = new Date().getFullYear() === yearShown ? new Date().getMonth() : -1;
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        const key = yearShown + '-' + String(m).padStart(2, '0');
+        const its = yearItems.filter(x => x.date.slice(0, 7) === key);
+        html += `<div class="col-sm-6 col-lg-4"><div class="mx-card p-3 h-100" style="${m - 1 === nowM ? 'border-color:var(--mx-red);box-shadow:4px 4px 0 var(--mx-red)' : ''}">
+          <div class="d-flex align-items-baseline gap-2 mb-2"><div class="fw-bold" style="font-size:calc(24px * var(--fs));color:var(--mx-red)">${m}月</div><div class="small" style="color:var(--mx-muted)">${its.length ? its.length + ' 件' : ''}</div></div>
+          ${its.length ? its.map(x => `<div class="d-flex gap-2 py-1" style="border-top:1px dashed #e6ded2;${(x.kind === 'plan' && session.isStaff) || x.kind === 'event' ? 'cursor:pointer' : ''}" ${x.kind === 'plan' && session.isStaff ? `onclick="openYearItem('${esc(x.id)}')"` : x.kind === 'event' ? `onclick="goTab('tab-calendar')"` : ''}>
+              <div class="small fw-bold" style="width:38px;flex:none;color:var(--mx-muted)">${x.date.length > 7 ? Number(x.date.slice(8, 10)) + '日' : '整月'}</div>
+              <div style="min-width:0"><div class="fw-bold">${x.kind === 'plan' ? '★ ' : ''}${esc(x.title)}</div>
+                <div class="small"><span class="tag" style="background:${YEAR_CAT_COLOR[x.cat] || '#888'};color:#fff;border-color:transparent">${esc(x.cat)}</span> <span style="color:var(--mx-muted)">${esc(x.note)}</span></div></div>
+            </div>`).join('') : '<div class="small" style="color:var(--mx-muted)">—</div>'}
+        </div></div>`;
+      }
+      document.getElementById('yearGrid').innerHTML = html;
+    }
+    function openYearItem(id) {
+      const x = id ? yearItems.find(i => i.id === id) : null;
+      document.getElementById('yearItemHead').textContent = x ? '編輯大事件' : '新增大事件';
+      document.getElementById('yiId').value = x ? x.id : '';
+      const monthOnly = !!(x && x.date.length === 7);
+      document.getElementById('yiMonthOnly').checked = monthOnly;
+      document.getElementById('yiDate').value = x ? (monthOnly ? x.date + '-01' : x.date) : yearShown + '-01-01';
+      document.getElementById('yiCat').value = x ? x.cat : '大事件';
+      document.getElementById('yiTitle').value = x ? x.title : '';
+      document.getElementById('yiNote').value = x ? x.note : '';
+      document.getElementById('yiDel').classList.toggle('d-none', !x);
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('yearItemModal')).show();
+    }
+    function saveYearItem() {
+      let date = document.getElementById('yiDate').value;
+      if (!date) return toast('請選擇日期', true);
+      if (document.getElementById('yiMonthOnly').checked) date = date.slice(0, 7);
+      const item = { id: document.getElementById('yiId').value, date: date, cat: document.getElementById('yiCat').value,
+        title: document.getElementById('yiTitle').value.trim(), note: document.getElementById('yiNote').value.trim() };
+      if (!item.title) return toast('請輸入名稱', true);
+      api('saveYearItem', item, idToken).then(() => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('yearItemModal')).hide();
+        toast('已儲存'); yearShown = Number(date.slice(0, 4)); loadYearPlan();
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function deleteYearItem() {
+      const id = document.getElementById('yiId').value;
+      if (!id) return;
+      api('deleteYearItem', id, idToken).then(() => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('yearItemModal')).hide();
+        toast('已刪除'); loadYearPlan();
+      }).catch(err => toast(errMsg(err), true));
     }
 
     // ---------- 推播通知 ----------
@@ -3055,6 +3263,7 @@
 
     // 員工後台：手動發公告
     function loadPushAdmin() {
+      loadStaffNotices();
       const g = document.getElementById('pushGroup');
       if (!g.options.length) g.innerHTML = ['街舞組', 'K-POP組', '舞道修練組', 'Solo & Battle組', '國際演出部', '舞蹈啦啦部'].map(x => `<option>${x}</option>`).join('');
       api('getPushStats', idToken).then(st => {
@@ -3065,12 +3274,14 @@
     function sendPushAdmin() {
       const title = document.getElementById('pushTitle').value.trim();
       const body = document.getElementById('pushBody').value.trim();
-      if (!title) return toast('請輸入通知標題', true);
-      const mode = document.getElementById('pushTarget').value;
-      const target = { mode: mode, group: document.getElementById('pushGroup').value };
-      api('sendPushAdmin', target, title, body, idToken).then(r => {
-        toast(`已送出 ${r.sent} 台裝置`);
+      if (!title) return toast('請輸入公告標題', true);
+      const group = document.getElementById('pushTarget').value === 'group' ? document.getElementById('pushGroup').value : '';
+      const data = { title: title, body: body, group: group, pinned: document.getElementById('noticePin').checked, push: document.getElementById('pushAlso').checked };
+      api('saveNotice', data, idToken).then(r => {
+        toast('公告已發布' + (data.push ? `，推播送出 ${r.sent} 台裝置` : ''));
         document.getElementById('pushTitle').value = ''; document.getElementById('pushBody').value = '';
+        document.getElementById('noticePin').checked = false;
+        loadStaffNotices(); loadNotices(false);
       }).catch(err => toast(errMsg(err), true));
     }
     function testPushSelf() {
@@ -3330,6 +3541,7 @@
       if (id === 'tab-dm') loadDm();
       if (id === 'tab-shop') loadShop();
       if (id === 'tab-member') renderCurrentProfile();
+      if (id === 'tab-year') loadYearPlan();
     }
 
     function goTab(id) {
