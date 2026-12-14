@@ -3016,7 +3016,7 @@
       if (st === 'granted' && pushLocalOk()) return { cls: 'on', icon: 'bi-bell-fill', color: '#1e9e55', title: '✅ 通知已開啟', sub: '這台裝置會收到錄取、米幣入帳、新任務、活動提醒等通知。' };
       if (st === 'granted') return { cls: 'off', icon: 'bi-bell', color: 'var(--mx-red)', title: '已允許，但還沒完成登記', sub: '按下方「完成開啟」就好。', act: 'enable' };
       if (st === 'default') return { cls: 'off', icon: 'bi-bell', color: 'var(--mx-red)', title: '通知還沒開啟', sub: '按下方「開啟通知」，再按手機跳出的「允許」。', act: 'enable' };
-      if (st === 'denied') return { cls: 'off', icon: 'bi-bell-slash', color: 'var(--mx-red)', title: '通知被封鎖了', sub: IS_IOS ? '到 iPhone「設定 → 通知 → MIXCIN」打開「允許通知」，再回來按「重新檢查」。' : '到手機「設定 → 應用 → Chrome → 通知」打開，並在網址列左邊的「網站設定」把通知改成允許，再回來按「重新檢查」。', act: 'recheck' };
+      if (st === 'denied') return { cls: 'off', icon: 'bi-bell-slash', color: 'var(--mx-red)', title: '通知被封鎖了', sub: IS_IOS ? '到 iPhone「設定 → 通知 → MIXCIN」打開「允許通知」，再回來按「重新檢查」。' : '到手機「設定 → 應用 → 你用的瀏覽器（Chrome / Opera…）→ 通知」打開，並在網址列左邊的「網站設定」把通知改成允許，再回來按「重新檢查」。', act: 'recheck' };
       if (st === 'ios-install') return { cls: 'off', icon: 'bi-box-arrow-up', color: 'var(--mx-red)', title: '要先加到主畫面', sub: 'iPhone 要從桌面圖示打開才收得到通知：用 Safari 按「分享」→「加入主畫面」，再從桌面的 MIXCIN 打開。' };
       if (st === 'web') return { cls: '', icon: 'bi-phone', color: '#777', title: '這裡是網頁版，收不到通知', sub: '請改用 App 版：' + (IS_IOS ? '用 Safari 打開 App 版 →「分享」→「加入主畫面」。' : '打開 App 版後按「安裝」。'), act: 'goapp' };
       return { cls: '', icon: 'bi-bell-slash', color: '#777', title: '這個瀏覽器不支援通知', sub: '請改用手機的 Chrome（Android）或 Safari（iPhone）。' };
@@ -6040,6 +6040,13 @@
       txt.innerHTML = /CriOS|FxiOS/.test(ua) ? '請改用 <b>Safari</b> 打開這個網址，再按「分享」→「加入主畫面」' : '點下方 <b>分享</b> <span style="font-size:15px">⎋</span> →「<b>加入主畫面</b>」，之後從桌面圖示直接開啟';
       setTimeout(function () { hint.classList.add('on'); if (!/CriOS|FxiOS/.test(ua) && !/iPad/.test(ua)) document.getElementById('pwaArrow').classList.add('on'); }, 2500);
     }
+    var android = /Android/.test(ua);
+    if (android) setTimeout(function () {
+      if (deferred || hint.classList.contains('on')) return;
+      var menu = /OPR\/|OPT\//.test(ua) ? '右下角 <b>O</b> 或 <b>⋮</b> 選單' : /SamsungBrowser/.test(ua) ? '右下角 <b>≡</b> 選單' : '右上角 <b>⋮</b> 選單';
+      txt.innerHTML = '點' + menu + ' →「<b>加到主畫面</b>」或「<b>安裝應用程式</b>」';
+      hint.classList.add('on');
+    }, 4000);
     var deferred = null;
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault(); deferred = e;
