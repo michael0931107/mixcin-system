@@ -968,6 +968,8 @@
           </div>
         </div>
 
+        <div id="pushCard" class="mb-3 d-none"></div>
+
         <div id="consentAlert" class="notice notice-red mb-3 d-none">
           <i class="bi bi-shield-exclamation"></i>
           <div><b>有工作人員申請查閱孩子的悄悄話</b>，請到「悄悄話」頁面審核。</div>
@@ -1484,6 +1486,7 @@
             <button type="button" data-sp="shop" onclick="showStaffPane('shop')"><i class="bi bi-bag"></i>商店與兌換<span class="sn-badge d-none" id="snRedeemBadge"></span></button>
             <button type="button" data-sp="tasks" onclick="showStaffPane('tasks')"><i class="bi bi-flag"></i>任務</button>
             <button type="button" data-sp="enroll" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
+            <button type="button" data-sp="push" onclick="showStaffPane('push')"><i class="bi bi-bell"></i>推播通知</button>
             <button type="button" data-sp="admin" class="d-none" id="snAdminBtn" onclick="showStaffPane('admin')"><i class="bi bi-shield-lock"></i>員工帳號</button>
           </div>
 
@@ -1880,6 +1883,35 @@
                 <thead><tr><th>團員</th><th style="width:150px">合約</th><th style="width:150px">繳費</th><th style="width:100px">應繳</th><th style="width:100px">實收</th><th>備註</th><th></th></tr></thead>
                 <tbody id="enrollTbody"><tr><td colspan="7" class="text-center small" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
               </table>
+            </div>
+          </div>
+          </div>
+
+          <div class="staff-pane" id="sp-push">
+          <div class="mx-card p-4">
+            <div class="eyebrow">Push Notification</div>
+            <h4 class="fw-bold m-0">推播通知</h4>
+            <div class="small mt-1 mb-3" style="color:var(--mx-muted)">團員在 App 裡開啟通知後，下列事件會自動推到手機：活動審核結果、活動前一天提醒（每晚 7 點）、米幣入帳、新任務、合約／繳費核對完成、悄悄話、討論區被提到。這裡可以另外手動發公告。</div>
+            <div class="row g-2 mb-3" id="pushStats"></div>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">發送對象</label>
+                <select class="form-select" id="pushTarget" onchange="document.getElementById('pushGroupBox').classList.toggle('d-none', this.value !== 'group')">
+                  <option value="all">全部（所有開啟通知的人）</option>
+                  <option value="group">某個組別</option>
+                </select>
+                <div class="mt-2 d-none" id="pushGroupBox"><select class="form-select" id="pushGroup"></select></div>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label">標題</label>
+                <input type="text" class="form-control mb-2" id="pushTitle" maxlength="60" placeholder="例如：明天停課通知">
+                <label class="form-label">內容</label>
+                <textarea class="form-control" id="pushBody" rows="3" maxlength="200" placeholder="例如：颱風來襲，明天 12/15 所有課程停課，補課時間另行通知。"></textarea>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
+              <button type="button" class="btn btn-line" onclick="testPushSelf()"><i class="bi bi-phone-vibrate me-1"></i>傳測試給自己</button>
+              <button type="button" class="btn btn-mixcin" onclick="sendPushAdmin()"><i class="bi bi-send-fill me-1"></i>發送通知</button>
             </div>
           </div>
           </div>
@@ -2363,7 +2395,7 @@
       fitbookImport: '匯入出席紀錄中…', fitbookBind: '綁定中…', submitRegistration: '報名送出中…',
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
-      resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
+      sendPushAdmin: '通知發送中…', testPush: '測試通知發送中…', resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
       savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
@@ -2438,6 +2470,11 @@
       saveTask: ['task', 'idToken'],
       resolveTaskEntry: ['entryId', 'success', 'idToken'],
       resolveTaskEntries: ['entryIds', 'success', 'idToken'],
+      registerPush: ['token', 'device', 'idToken'],
+      unregisterPush: ['token', 'idToken'],
+      sendPushAdmin: ['target', 'title', 'body', 'idToken'],
+      getPushStats: ['idToken'],
+      testPush: ['idToken'],
       listShopItems: ['idToken'],
       saveShopItem: ['item', 'idToken'],
       getAllMembersForAdmin: ['idToken'],
@@ -2720,6 +2757,7 @@
           if (b.homeError) toast(b.homeError, true);
           saveBootCache({ linked: b.linked || [], home: b.home });
           if (session.isMember) checkEnrollment(true);
+          if (session.email) { renderPushCard(); syncPush(); openDeepLink(); }
         })
         .catch(function (err) {
           if (seq !== bootSeq) return;
@@ -2843,7 +2881,127 @@
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
       if (id === 'enroll') loadEnrollAdmin();
+      if (id === 'push') loadPushAdmin();
       if (id === 'admin' && session.isAdmin) loadStaffList();
+    }
+
+    // ---------- 推播通知 ----------
+    const APP_URL = 'https://michael0931107.github.io/mixcin-system/app/';
+    const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    function pushSupported() {
+      try {
+        return !!(window.MX_APP && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window && window.firebase && firebase.messaging);
+      } catch (e) { return false; }
+    }
+    function pushState() {
+      if (!window.MX_APP) return 'web';
+      if (!pushSupported()) return IS_IOS && !IS_STANDALONE ? 'ios-install' : 'unsupported';
+      return Notification.permission;   // default / granted / denied
+    }
+    function pushHidden() { try { return localStorage.getItem('mx_push_card_off') === '1'; } catch (e) { return false; } }
+    function renderPushCard() {
+      const box = document.getElementById('pushCard');
+      if (!box) return;
+      const st = pushState();
+      if (st === 'granted' || st === 'unsupported' || (pushHidden() && st !== 'default')) { box.classList.add('d-none'); return; }
+      const close = '<button type="button" class="btn btn-sm btn-line" onclick="hidePushCard()">之後再說</button>';
+      let icon = 'bi-bell-fill', title = '', sub = '', act = '';
+      if (st === 'web') {
+        title = '安裝 MIXCIN App，錄取、米幣、新任務馬上通知你';
+        sub = IS_IOS ? '用 Safari 打開 App 版 → 按「分享」→「加入主畫面」' : '打開 App 版後按「安裝」，一鍵加到桌面';
+        act = `<a class="btn btn-sm btn-mixcin" href="${APP_URL}" target="_blank" rel="noopener">前往安裝</a>` + close;
+        icon = 'bi-phone';
+      } else if (st === 'ios-install') {
+        title = '先把 App 加到主畫面，就能開啟通知';
+        sub = 'iPhone 要從「桌面圖示」打開才收得到通知：按下方「分享」→「加入主畫面」';
+        act = close; icon = 'bi-box-arrow-up';
+      } else if (st === 'denied') {
+        title = '通知被關閉了';
+        sub = IS_IOS ? '到 iPhone「設定 → 通知 → MIXCIN」打開「允許通知」' : '到瀏覽器或手機的「網站設定 → 通知」把 MIXCIN 改成允許';
+        act = close; icon = 'bi-bell-slash';
+      } else {
+        title = '開啟通知，重要消息不漏接';
+        sub = '活動錄取、活動前一天提醒、米幣入帳、新任務、悄悄話都會直接推到手機';
+        act = '<button type="button" class="btn btn-sm btn-mixcin" onclick="enablePush()"><i class="bi bi-bell-fill me-1"></i>開啟通知</button>';
+      }
+      box.innerHTML = `<div class="mx-card p-3 d-flex flex-wrap align-items-center gap-3">
+        <i class="bi ${icon}" style="font-size:28px;color:var(--mx-red)"></i>
+        <div class="flex-grow-1" style="min-width:200px"><div class="fw-bold">${title}</div><div class="small" style="color:var(--mx-muted)">${sub}</div></div>
+        <div class="d-flex gap-2">${act}</div></div>`;
+      box.classList.remove('d-none');
+    }
+    function hidePushCard() {
+      try { localStorage.setItem('mx_push_card_off', '1'); } catch (e) {}
+      document.getElementById('pushCard').classList.add('d-none');
+    }
+    function pushToken() {
+      return navigator.serviceWorker.ready.then(reg => firebase.messaging().getToken({ serviceWorkerRegistration: reg }));
+    }
+    function pushDevice() {
+      const ua = navigator.userAgent;
+      return (IS_IOS ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : 'Desktop') + (IS_STANDALONE ? ' App' : ' 瀏覽器');
+    }
+    function enablePush() {
+      if (!pushSupported()) return renderPushCard();
+      Notification.requestPermission().then(p => {
+        if (p !== 'granted') { renderPushCard(); throw new Error('沒有允許通知'); }
+        return pushToken();
+      }).then(tok => {
+        if (!tok) throw new Error('拿不到通知代碼，請重新開啟 App 再試一次');
+        return api('registerPush', tok, pushDevice(), idToken).then(() => {
+          try { localStorage.setItem('mx_push_tok', tok); localStorage.setItem('mx_push_at', String(Date.now())); } catch (e) {}
+        });
+      }).then(() => { toast('通知已開啟 🔔'); renderPushCard(); })
+        .catch(err => { if (errMsg(err) !== '沒有允許通知') toast('開啟通知失敗：' + errMsg(err), true); });
+    }
+    let pushListening = false;
+    function syncPush() {
+      if (pushState() !== 'granted' || !session.email) return;
+      if (!pushListening) {
+        pushListening = true;
+        try { firebase.messaging().onMessage(m => { const n = m.notification || {}; toast((n.title || '新通知') + (n.body ? '｜' + n.body : '')); }); } catch (e) {}
+      }
+      pushToken().then(tok => {
+        if (!tok) return;
+        let old = '', at = 0;
+        try { old = localStorage.getItem('mx_push_tok') || ''; at = Number(localStorage.getItem('mx_push_at') || 0); } catch (e) {}
+        if (tok === old && Date.now() - at < 3 * 86400000) return;
+        return api('registerPush', tok, pushDevice(), idToken).then(() => {
+          try { localStorage.setItem('mx_push_tok', tok); localStorage.setItem('mx_push_at', String(Date.now())); } catch (e) {}
+        });
+      }).catch(() => {});
+    }
+    /** 點通知打開 App 時，直接跳到對應頁面（?go=tab-xxx） */
+    function openDeepLink() {
+      const go = new URLSearchParams(location.search).get('go');
+      if (!go || !/^tab-[a-z]+$/.test(go)) return;
+      setTimeout(() => goTab(go), 300);
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    }
+
+    // 員工後台：手動發公告
+    function loadPushAdmin() {
+      const g = document.getElementById('pushGroup');
+      if (!g.options.length) g.innerHTML = ['街舞組', 'K-POP組', '舞道修練組', 'Solo & Battle組', '國際演出部', '舞蹈啦啦部'].map(x => `<option>${x}</option>`).join('');
+      api('getPushStats', idToken).then(st => {
+        const tile = (k, v) => `<div class="col-6 col-md-3"><div class="stat-tile"><div class="k">${k}</div><div class="v" style="font-size:calc(22px * var(--fs))">${v}</div></div></div>`;
+        document.getElementById('pushStats').innerHTML = tile('已開啟通知的裝置', st.devices) + tile('已開啟通知的帳號', st.accounts);
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function sendPushAdmin() {
+      const title = document.getElementById('pushTitle').value.trim();
+      const body = document.getElementById('pushBody').value.trim();
+      if (!title) return toast('請輸入通知標題', true);
+      const mode = document.getElementById('pushTarget').value;
+      const target = { mode: mode, group: document.getElementById('pushGroup').value };
+      api('sendPushAdmin', target, title, body, idToken).then(r => {
+        toast(`已送出 ${r.sent} 台裝置`);
+        document.getElementById('pushTitle').value = ''; document.getElementById('pushBody').value = '';
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function testPushSelf() {
+      api('testPush', idToken).then(r => toast(`測試通知已送出（${r.sent} 台裝置）`)).catch(err => toast(errMsg(err), true));
     }
 
     // ---------- 2027 合約與繳費 ----------
