@@ -1,5 +1,8 @@
 // MIXCIN App 測試版 service worker：只快取 App 外殼，資料一律走網路
-const SHELL = 'mixcin-app-v1';
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+firebase.initializeApp({ apiKey: 'AIzaSyCpsZG8X_Q7cnr5sXZuVIAwaV8Q2yeiGOA', authDomain: 'mixcin-rep.firebaseapp.com', projectId: 'mixcin-rep', storageBucket: 'mixcin-rep.firebasestorage.app', messagingSenderId: '843065326334', appId: '1:843065326334:web:aa14ebf70ca13bb49a83af' });
+firebase.messaging();   // 背景通知由 Firebase 自動顯示，點了會打開通知裡的連結
+const SHELL = 'mixcin-app-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
