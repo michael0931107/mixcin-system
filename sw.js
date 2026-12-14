@@ -2,7 +2,17 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 firebase.initializeApp({ apiKey: 'AIzaSyCpsZG8X_Q7cnr5sXZuVIAwaV8Q2yeiGOA', authDomain: 'mixcin-rep.firebaseapp.com', projectId: 'mixcin-rep', storageBucket: 'mixcin-rep.firebasestorage.app', messagingSenderId: '843065326334', appId: '1:843065326334:web:aa14ebf70ca13bb49a83af' });
 firebase.messaging();   // 背景通知由 Firebase 自動顯示，點了會打開通知裡的連結
-const SHELL = 'mixcin-app-v3';
+const SHELL = 'mixcin-app-v4';
+// App 開著時由頁面自己跳的通知：點了打開對應頁面
+self.addEventListener('notificationclick', e => {
+  const link = e.notification.data && e.notification.data.mxLink;
+  if (!link) return;
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    const w = ws.find(c => c.url.indexOf(self.registration.scope) === 0);
+    return w ? w.focus().then(c => c.navigate(link)) : clients.openWindow(link);
+  }));
+});
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

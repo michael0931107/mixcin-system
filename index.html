@@ -2989,7 +2989,16 @@
       if (pushState() !== 'granted' || !session.email) return;
       if (!pushListening) {
         pushListening = true;
-        try { firebase.messaging().onMessage(m => { const n = m.notification || {}; toast((n.title || '新通知') + (n.body ? '｜' + n.body : '')); }); } catch (e) {}
+        // App 開著的時候 Firebase 不會自動跳系統通知：自己跳一次，畫面上也顯示提示
+        try {
+          firebase.messaging().onMessage(m => {
+            const n = m.notification || {}, d = m.data || {};
+            toast((n.title || '新通知') + (n.body ? '｜' + n.body : ''));
+            navigator.serviceWorker.ready.then(reg => reg.showNotification(n.title || 'MIXCIN', {
+              body: n.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'mx-' + Date.now(), data: { mxLink: d.link || '' }
+            })).catch(() => {});
+          });
+        } catch (e) {}
       }
       pushToken().then(tok => {
         if (!tok) return;
