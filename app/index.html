@@ -1604,6 +1604,22 @@
 
                 <div id="dynamicFields"></div>
 
+                <div class="note-box note-public mb-3">
+                  <label class="form-label mb-1"><i class="bi bi-wallet2 me-1"></i>薪資 <span class="tag tag-soft ms-1">團員、家長看得到</span></label>
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-4">
+                      <select class="form-select" id="payTypeSelect" onchange="document.getElementById('payAmountWrap').style.display=this.value==='有酬'?'':'none'">
+                        <option value="">不顯示</option>
+                        <option value="無酬">無酬</option>
+                        <option value="有酬">有酬</option>
+                      </select>
+                    </div>
+                    <div class="col-md-8" id="payAmountWrap" style="display:none">
+                      <input type="text" class="form-control" id="payAmountInput" maxlength="60" placeholder="例如：每人 1,500 元（活動結束後發放）">
+                    </div>
+                  </div>
+                </div>
+
                 <div class="row g-3 mb-3">
                   <div class="col-md-6">
                     <div class="note-box note-public">
@@ -3651,6 +3667,13 @@
         });
     }
 
+    function setPayFields(type, amount) {
+      const sel = document.getElementById('payTypeSelect'), inp = document.getElementById('payAmountInput');
+      if (!sel) return;
+      sel.value = type || ''; inp.value = amount || '';
+      document.getElementById('payAmountWrap').style.display = sel.value === '有酬' ? '' : 'none';
+    }
+
     function showEventModal(ev) {
       const cf = ev.customFields || {};
       const open = cf.openForReg === 'no' ? '<span class="tag tag-gray">僅內部活動</span>' : '<span class="tag tag-soft">開放報名</span>';
@@ -3665,6 +3688,10 @@
 
       const lead = ev.leadTeacher || cf.leadTeacher || '';
       if (lead) html += row('帶團老師', esc(lead));
+      const payType = ev.payType || cf.payType || '';
+      if (payType) html += row('薪資', payType === '有酬'
+        ? `<span class="tag tag-soft me-1">有酬</span>${esc(ev.payAmount || cf.payAmount || '金額另行通知')}`
+        : '<span class="tag tag-gray">無酬</span>');
       const pubNotes = ev.publicNotes || cf.publicNotes || '';
       if (pubNotes) html += row(session.isStaff ? '<i class="bi bi-eye-fill"></i> 前台備註' : '注意事項', esc(pubNotes).replace(/\n/g, '<br>'));
 
@@ -6012,6 +6039,7 @@
       const cf = ev.customFields || {};
       form.publicNotes.value = cf.publicNotes || ev.publicNotes || '';
       document.getElementById('openForRegSelect').value = cf.openForReg || 'yes';
+      setPayFields(cf.payType || '', cf.payAmount || '');
       resetRehearsals(cf.rehearsals || []);
       document.getElementById('notifyModeSelect').value = cf.notifyMode || 'group';
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -6098,6 +6126,7 @@
       renderCategoryFields();
       resetRehearsals();
       document.getElementById('notifyModeSelect').value = 'group';
+      setPayFields('', '');
     }
 
     document.getElementById('staffEventForm').addEventListener('submit', function (e) {
@@ -6113,6 +6142,8 @@
       let teams = '尚未確定 / 籌備中', participants = '', customFields = { openForReg: openForReg };
       try { customFields.rehearsals = collectRehearsals(); } catch (err) { return toast(err.message, true); }
       customFields.notifyMode = document.getElementById('notifyModeSelect').value;
+      customFields.payType = document.getElementById('payTypeSelect').value;
+      customFields.payAmount = customFields.payType === '有酬' ? document.getElementById('payAmountInput').value.trim() : '';
 
       // 保留原本的日曆同步 ID
       const old = globalEvents.find(x => x.eventId === form.eventId.value);
