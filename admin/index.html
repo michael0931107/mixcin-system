@@ -1492,7 +1492,7 @@ function courseCats() { return [...new Set((CACHE.courses || []).map(c => c.cate
 
 function viewCourses() {
   const vidBtn = `<a class="btn btn-ghost" style="text-decoration:none" href="https://drive.google.com/drive/folders/1P5ziA8jafLiLJSHrxA3M044p2GFtt44h" target="_blank" rel="noopener">🎬 課堂影片</a>`;
-  setHead('', vidBtn + (S.isManager ? ` <button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button> <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增教室課程</button>` : ''));
+  setHead('', vidBtn + ` <button class="btn btn-ghost" data-act="webTools">🧰 網頁工具</button>` + (S.isManager ? ` <button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button> <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增教室課程</button>` : ''));
   DATA.courses().then(res => { CACHE.courses = res.items; renderCourses(); });
 }
 
@@ -1525,6 +1525,7 @@ function renderCourses() {
         ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
         ${S.isManager && c.status === '進行中' ? `<button class="btn btn-ghost btn-sm" data-act="subsEdit" data-id="${esc(c.id)}" title="時段不變，某幾堂換老師">代課</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-act="viewCourse" data-id="${esc(c.id)}" title="看每一堂的日期">📅 日期</button>
+        <button class="btn btn-ghost btn-sm" data-act="musicEdit" data-id="${esc(c.id)}" title="跟老師要的上課音樂：上傳檔案或貼連結"${(c.music || []).length ? '' : ' style="color:var(--red)"'}>${musicChip(c)}</button>
         ${c.type === '期課' && (c.video || {}).stage !== '不需影片' ? `<button class="btn btn-ghost btn-sm" data-act="shootEdit" data-id="${esc(c.id)}" title="結業拍地點、服裝，填好後家長看得到">🎬 結業拍／服裝</button>` : ''}
         ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
@@ -1694,6 +1695,104 @@ function shootEdit(id) {
     if (e.target.files.length > adds.length) toast('最多 6 張，多的沒有加進來', 'err');
   });
   $('#shCopy').addEventListener('click', () => copyText(link).then(ok => toast(ok ? '連結已複製' : '複製失敗', ok ? 'ok' : 'err')));
+}
+
+/* ---------- 網頁工具 ---------- */
+const WEB_TOOLS = [
+  { icon: '🤖', name: 'AI神助手', desc: '寫文案、回家長訊息、整理名單、排課表', url: 'https://claude.ai/new' },
+  { icon: '📸', name: 'IG影片照片下載器', desc: '貼上 IG 貼文或 Reels 連結，下載影片和照片', url: 'https://saveclip.app/zh-tw9' },
+  { icon: '🎧', name: 'YT影片音樂下載器', desc: '貼上 YouTube 連結，轉成 MP3 音樂檔', url: 'https://yt-to-mp3.cc/' }
+];
+function webTools() {
+  openModal('🧰 網頁工具', `<div style="display:grid;gap:10px">${WEB_TOOLS.map(t => `
+    <a href="${esc(t.url)}" target="_blank" rel="noopener" class="card" style="display:flex;gap:12px;align-items:center;padding:12px 14px;text-decoration:none;color:inherit">
+      <span style="font-size:1.6rem">${t.icon}</span>
+      <span style="flex:1;min-width:0"><b>${esc(t.name)}</b><br><span class="muted" style="font-size:.85rem">${esc(t.desc)}</span></span>
+      <span class="muted">↗</span></a>`).join('')}</div>
+    <p class="muted" style="margin-top:10px;font-size:.82rem">下載的音樂可以到課程的「🎵 音樂」上傳，或直接貼音樂網站連結。</p>`,
+    { buttons: '<button type="button" class="btn btn-ghost" data-act="closeModal">關閉</button>' });
+}
+
+/* ---------- 課程音樂：跟老師要的上課音樂 ---------- */
+const MUSIC_MAX_MB = 25;
+function musicChip(c) {
+  const n = (c.music || []).length;
+  return n ? `🎵 音樂 ${n}` : '🎵 缺音樂';
+}
+function musicEdit(id) {
+  const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
+  const canEdit = !isViewer();
+  const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const listHtml = list => list.length ? list.map(m => `
+    <div class="row" style="gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:center">
+      <span style="font-size:1.3rem">${m.kind === 'file' ? '🎼' : '🔗'}</span>
+      <span style="flex:1;min-width:0"><a href="${esc(m.url)}" target="_blank" rel="noopener"><b>${esc(m.name)}</b></a><br>
+        <span class="muted" style="font-size:.8rem">${m.kind === 'file' ? '上傳的檔案' + (m.size ? '・' + fmtSize(m.size) : '') : '音樂網站連結'}${m.by ? '・' + esc(m.by) : ''}${m.at ? '・' + esc(m.at) : ''}</span></span>
+      ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm mu-del" data-id="${esc(m.id)}">刪除</button>` : ''}
+    </div>`).join('') : '<div class="muted" style="padding:10px 0">還沒有音樂，請跟老師要上課音樂。</div>';
+  openModal('🎵 課程音樂：' + c.name, `
+    <div class="muted" style="margin-bottom:6px">老師：${esc(c.teacher || '未填')}</div>
+    <div id="muList">${listHtml(c.music || [])}</div>
+    ${canEdit ? `
+    <div class="card" style="padding:12px 14px;margin-top:14px">
+      <b>🔗 貼音樂網站連結</b><span class="muted" style="font-size:.82rem">（YouTube、Spotify、雲端硬碟…）</span>
+      <div class="grid g2" style="margin-top:8px">
+        <div class="field"><label>歌名（選填）</label><input class="input" id="muLinkName" maxlength="100" placeholder="例如：Supernova 剪輯版"></div>
+        <div class="field"><label>連結</label><input class="input" id="muUrl" placeholder="https://…"></div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="muAddLink">＋ 加入連結</button>
+    </div>
+    <div class="card" style="padding:12px 14px;margin-top:10px">
+      <b>⬆️ 上傳老師剪輯的音樂檔</b><span class="muted" style="font-size:.82rem">（MP3、M4A、WAV…，一個檔案 ${MUSIC_MAX_MB}MB 以內）</span>
+      <div class="field" style="margin-top:8px"><label>歌名（選填，空白就用檔名）</label><input class="input" id="muFileName" maxlength="100"></div>
+      <input type="file" id="muFile" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac">
+      <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" id="muUpload">＋ 上傳</button><span class="muted" id="muMsg"></span></div>
+    </div>` : ''}`,
+    { wide: true, buttons: '<button type="button" class="btn btn-ghost" data-act="closeModal">關閉</button>' });
+  const m = $('#modalRoot');
+  const render = list => {
+    c.music = list;
+    m.querySelector('#muList').innerHTML = listHtml(list);
+    bindDel();
+    if (S.view === 'courses') renderCourses();
+  };
+  const bindDel = () => m.querySelectorAll('.mu-del').forEach(b => b.addEventListener('click', () => {
+    const it = (c.music || []).find(x => x.id === b.dataset.id); if (!it) return;
+    confirmBox('刪除這首音樂？', `<p><b>${esc(it.name)}</b></p>${it.kind === 'file' ? '<p>上傳的檔案會移到雲端垃圾桶。</p>' : ''}`, '刪除').then(ok => {
+      if (!ok) return;
+      b.disabled = true;
+      api('adminSaveCourseMusic', id, { remove: it.id }).then(r => { render(r.music || []); afterWrite('courses'); toast('已刪除', 'ok'); }).catch(() => { b.disabled = false; });
+    });
+  }));
+  bindDel();
+  // 先讀最新的清單
+  api('adminCourseMusic', id).then(r => { if (m.querySelector('#muList')) render(r.music || []); }).catch(() => {});
+  if (!canEdit) return;
+  m.querySelector('#muAddLink').addEventListener('click', e => {
+    const url = m.querySelector('#muUrl').value.trim(), name = m.querySelector('#muLinkName').value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) { toast('請貼上完整的網址（http 開頭）', 'err'); return; }
+    e.target.disabled = true;
+    api('adminSaveCourseMusic', id, { add: { kind: 'link', name, url } }).then(r => {
+      render(r.music || []); afterWrite('courses'); toast('已加入連結', 'ok');
+      m.querySelector('#muUrl').value = ''; m.querySelector('#muLinkName').value = '';
+    }).finally(() => { e.target.disabled = false; });
+  });
+  m.querySelector('#muUpload').addEventListener('click', e => {
+    const file = m.querySelector('#muFile').files[0];
+    if (!file) { toast('請先選擇音樂檔', 'err'); return; }
+    if (file.size > MUSIC_MAX_MB * 1048576) { toast(`檔案超過 ${MUSIC_MAX_MB}MB，請先上傳到雲端再貼連結`, 'err'); return; }
+    const name = m.querySelector('#muFileName').value.trim() || file.name.replace(/\.[^.]+$/, '');
+    const msg = m.querySelector('#muMsg');
+    e.target.disabled = true; msg.textContent = '上傳中，檔案較大時要等一下…';
+    new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); })
+      .then(data => api('adminSaveCourseMusic', id, { add: { kind: 'file', name, type: file.type || 'audio/mpeg', data } }))
+      .then(r => {
+        render(r.music || []); afterWrite('courses'); toast('已上傳', 'ok');
+        m.querySelector('#muFile').value = ''; m.querySelector('#muFileName').value = ''; msg.textContent = '';
+      })
+      .catch(() => { msg.textContent = ''; })
+      .finally(() => { e.target.disabled = false; });
+  });
 }
 
 function termHoldChip(c) {
@@ -3032,6 +3131,8 @@ document.addEventListener('click', e => {
     editBk: () => editBooking(id),
     viewCourse: () => viewCourse(id),
     shootEdit: () => shootEdit(id),
+    musicEdit: () => musicEdit(id),
+    webTools: () => webTools(),
     bkFilter: () => { S.bookingFilter = id; document.querySelectorAll('[data-act=bkFilter]').forEach(b => b.classList.toggle('on', b === el)); renderBookings(); },
     approve: () => {
       const mode = el.getAttribute('data-mode');
