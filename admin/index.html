@@ -1033,7 +1033,7 @@ function bdCan(it) {
   return {
     done: it.type === '交辦' && !it.done && (mgr || !it.assignee || it.assignee === me.name),
     undo: it.type === '交辦' && it.done && (mgr || it.doneBy === me.name),
-    del: it.type === '交辦' ? mgr : mine,
+    del: it.type === '交辦' ? mgr : (mine || mgr),
     pin: mgr && !it.done
   };
 }
@@ -1093,7 +1093,7 @@ function bdCard(it) {
         ${c.del ? `<button class="btn btn-ghost btn-sm" data-act="boardDel" data-id="${esc(it.id)}">刪除</button>` : ''}
       </div></div>
     <div class="bd-text">${esc(it.text)}</div>
-    ${it.replies.length ? `<div class="bd-replies">${it.replies.map((r, i) => `<div class="bd-reply">${avatarHtml(r.by, 'sm')} <b>${esc(r.by)}</b>${esc(r.text)}<span class="muted">${esc(bdTime(r.at))}</span>${r.email && r.email === me.email ? `<button class="x" data-act="boardDelReply" data-id="${esc(it.id)}|${i}" title="刪除我的回覆">✕</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${it.replies.length ? `<div class="bd-replies">${it.replies.map((r, i) => `<div class="bd-reply">${avatarHtml(r.by, 'sm')} <b>${esc(r.by)}</b>${esc(r.text)}<span class="muted">${esc(bdTime(r.at))}</span>${(r.email && r.email === me.email) || me.manager ? `<button class="x" data-act="boardDelReply" data-id="${esc(it.id)}|${i}" title="${r.email && r.email === me.email ? '刪除我的回覆' : '刪除這則回覆（主管）'}">✕</button>` : ''}</div>`).join('')}</div>` : ''}
     ${it.done ? '' : `<div class="bd-rform"><input class="input" id="rp-${esc(it.id)}" placeholder="回覆…（例如：收到、處理中）" maxlength="500"><button class="btn btn-ghost btn-sm" data-act="boardReply" data-id="${esc(it.id)}">送出</button></div>`}
   </div>`;
 }
@@ -3124,7 +3124,7 @@ document.addEventListener('click', e => {
     boardPin: () => { const it = bdFind(id); const on = !it.pinned; return boardWrite(() => { it.pinned = on; }, 'adminPinBoard', [id, on]); },
     boardDel: () => { const it = bdFind(id); return confirmBox(it.type === '交辦' ? '刪除這件交辦事項？' : '刪除這則留言？', `<p>${esc(String(it.text || '').slice(0, 80))}</p><p class="muted">刪除後無法復原。</p>`, '刪除').then(ok => ok && boardWrite(() => { CACHE.board = CACHE.board.filter(x => x.id !== id); }, 'adminDeleteBoard', [id], '已刪除')); },
     boardReply: () => { const inp = document.getElementById('rp-' + id); const v = inp ? inp.value.trim() : ''; if (!v) { toast('請先輸入回覆內容', 'err'); return; } const it = bdFind(id); return boardWrite(() => { it.replies = (it.replies || []).concat([{ by: S.me.name, email: CACHE.boardMe.email, at: nowStamp(), text: v }]); }, 'adminReplyBoard', [id, v]); },
-    boardDelReply: () => { const [bid, idx] = String(id).split('|'); const it = bdFind(bid); return boardWrite(() => { it.replies = it.replies.filter((_, i) => i !== +idx); }, 'adminDeleteBoardReply', [bid, +idx]); },
+    boardDelReply: () => { const [bid, idx] = String(id).split('|'); const it = bdFind(bid); return confirmBox('刪除這則回覆？', `<p>${esc(String((it.replies[+idx] || {}).text || '').slice(0, 80))}</p><p class="muted">刪除後無法復原。</p>`, '刪除').then(ok => ok && boardWrite(() => { it.replies = it.replies.filter((_, i) => i !== +idx); }, 'adminDeleteBoardReply', [bid, +idx], '已刪除')); },
     syncShifts: () => { toast('正在讀取員工排班日曆…'); return api('adminSyncShifts').then(r => { afterWrite('shifts'); const n = r.updated + r.added + r.removed; toast(n ? `已從日曆同步：修改 ${r.updated}、新增 ${r.added}、刪除 ${r.removed} 個班` : '日曆和系統一致，沒有需要同步的班', 'ok'); if (r.skipped && r.skipped.length) setTimeout(() => toast(`有 ${r.skipped.length} 個日曆行程看不出是誰的班（標題要寫「名字 場館」）：${r.skipped.slice(0, 3).join('、')}`, 'err'), 1500); loadShifts(); }); },
     copyWeek: () => confirmBox('複製本週班表到下週？', `<p>會把 ${prettyDate(S.weekStart)} 這一週的所有班，原樣複製到下一週並同步日曆。</p>`, '複製').then(ok => ok && api('adminCopyWeekShifts', S.weekStart).then(r => { afterWrite('shifts'); toast(`已複製 ${r.count} 個班`, 'ok'); S.weekStart = addDays(S.weekStart, 7); loadShifts(); })),
     newBooking: () => newBooking(),
