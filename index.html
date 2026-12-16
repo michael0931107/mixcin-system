@@ -799,6 +799,18 @@
     .yn-wrap.open .yn-body { display: block; }
     .yn-body p { margin: 0 0 6px; } .yn-body p:last-child { margin-bottom: 0; }
     .yn-body ul { margin: 0 0 6px; padding-left: 18px; } .yn-body li::marker { color: var(--mx-red); }
+    .sc-head { position: relative; cursor: pointer; padding-right: 40px; user-select: none; }
+    .sc-chev { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--mx-paper, #FFF6E5); color: var(--mx-red); border: 2px solid var(--mx-line, #1B1416); }
+    .sc-chev i { transition: transform .2s; }
+    .mx-card.sc-closed .sc-chev i { transform: rotate(-90deg); }
+    .mx-card.sc-closed > .sc-body { display: none; }
+    .mx-card.sc-closed > .sc-head { margin-bottom: 0 !important; }
+    .mx-card.sc-closed { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+    .task-fold { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px 10px; border: 1.5px dashed #d9cdbb; border-radius: 10px; background: #fff;
+      font-weight: 900; font-size: calc(13px * var(--fs)); color: var(--mx-ink); text-align: left; }
+    .task-fold i.bi-chevron-down { transition: transform .2s; }
+    .task-fold.open i.bi-chevron-down { transform: rotate(180deg); }
     .tabs-all-btn.on { background: var(--mx-yellow); color: var(--mx-ink); }
     .tabs-all-btn { font-size: 13px; padding: 6px 10px; align-self: flex-start; }
     .mx-tabs.expanded ~ .tabs-hint { display: none !important; }
@@ -1562,7 +1574,7 @@
             </button>
           </div>
 
-          <div class="collapse show mb-4" id="formCollapseArea">
+          <div class="collapse mb-4" id="formCollapseArea">
             <div class="mx-card p-4">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
@@ -1941,17 +1953,20 @@
               <h4 class="fw-bold m-0">任務管理</h4>
               <div class="small mt-1" style="color:var(--mx-muted)">發布任務後，團員可以在「任務」頁承接。結算時按「成功」加分、「失敗」扣分。</div>
             </div>
-            <form id="taskForm" class="row g-2 align-items-end mb-3" novalidate>
+            <button type="button" class="btn btn-ink btn-sm mb-2" data-bs-toggle="collapse" data-bs-target="#taskFormWrap"><i class="bi bi-plus-circle me-1"></i>發布新任務 / 收合表單</button>
+            <div class="collapse" id="taskFormWrap">
+            <form id="taskForm" class="row g-2 align-items-end mb-3 tracker-box" novalidate>
               <input type="hidden" id="taskIdInput">
               <div class="col-md-6"><label class="form-label">任務名稱</label><input type="text" class="form-control" id="taskTitleInput" maxlength="80" placeholder="IG REELS 挑戰"></div>
               <div class="col-md-3"><label class="form-label">截止日</label><input type="date" class="form-control" id="taskDeadlineInput"></div>
               <div class="col-md-3"><label class="form-label">狀態</label><select class="form-select" id="taskStatusInput"><option>開放</option><option>結束</option><option>下架</option></select></div>
               <div class="col-12"><label class="form-label">任務說明</label><textarea class="form-control" id="taskDescInput" rows="2" maxlength="1000" placeholder="兩人一組拍攝一支短影音…"></textarea></div>
-              <div class="col-4 col-md-3"><label class="form-label">成功 +分</label><input type="number" class="form-control" id="taskRewardInput" min="0" value="10"></div>
+              <div class="col-4 col-md-3"><label class="form-label">成功 +分</label><input type="number" class="form-control" id="taskRewardInput" min="0" value="1"></div>
               <div class="col-4 col-md-3"><label class="form-label">失敗 −分</label><input type="number" class="form-control" id="taskPenaltyInput" min="0" value="0"></div>
               <div class="col-4 col-md-3"><label class="form-label">名額（0=不限）</label><input type="number" class="form-control" id="taskMaxInput" min="0" value="0"></div>
               <div class="col-md-3 d-flex gap-2"><button type="submit" class="btn btn-mixcin flex-grow-1">儲存任務</button><button type="button" class="btn btn-line" onclick="resetTaskForm()">清空</button></div>
             </form>
+            </div>
             <div id="staffTaskList"></div>
           </div>
 
@@ -2712,8 +2727,8 @@
       listTasks: ['asNo', 'idToken'],
       acceptTask: ['taskId', 'asNo', 'idToken'],
       saveTask: ['task', 'idToken'],
-      resolveTaskEntry: ['entryId', 'success', 'idToken'],
-      resolveTaskEntries: ['entryIds', 'success', 'idToken'],
+      resolveTaskEntry: ['entryId', 'success', 'idToken', 'amount'],
+      resolveTaskEntries: ['entryIds', 'success', 'idToken', 'amounts'],
       registerPush: ['token', 'device', 'idToken'],
       unregisterPush: ['token', 'idToken'],
       sendPushAdmin: ['target', 'title', 'body', 'idToken'],
@@ -3112,7 +3127,38 @@
     // 員工後台的資料比較多，第一次打開後台時才載入
     // 員工後台：打開哪一類才載入哪一類的資料，避免一次發十幾個請求
     let staffPaneLoaded = {};
+    // 員工後台：每張卡片點標題可以摺疊；每個分類預設只展開第一張，你的選擇會記在這台裝置
+    function initStaffCollapse() {
+      document.querySelectorAll('.staff-pane').forEach(pane => {
+        const cards = [...pane.querySelectorAll(':scope > .mx-card')];
+        cards.forEach((card, i) => {
+          if (card.dataset.col) return;
+          const h4 = card.querySelector('h4');
+          if (!h4) return;
+          const head = [...card.children].find(ch => ch.contains(h4));
+          if (!head) return;
+          card.dataset.col = '1';
+          const body = document.createElement('div'); body.className = 'sc-body';
+          let n = head.nextSibling;
+          while (n) { const nx = n.nextSibling; body.appendChild(n); n = nx; }
+          card.appendChild(body);
+          head.classList.add('sc-head');
+          head.insertAdjacentHTML('beforeend', '<span class="sc-chev"><i class="bi bi-chevron-down"></i></span>');
+          const key = 'mx_sc_' + pane.id + '_' + h4.textContent.trim().slice(0, 10);
+          let st = null; try { st = localStorage.getItem(key); } catch (e) {}
+          card.classList.toggle('sc-closed', st ? st === '0' : i > 0);
+          head.addEventListener('click', e => {
+            if (e.target.closest('button:not(.sc-chev),a,input,select,label,textarea')) return;
+            const closed = card.classList.toggle('sc-closed');
+            try { localStorage.setItem(key, closed ? '0' : '1'); } catch (x) {}
+          });
+        });
+      });
+    }
+    function openCardOf(el) { const c = el && el.closest('.mx-card[data-col]'); if (c) c.classList.remove('sc-closed'); }
+
     function loadStaffArea() {
+      initStaffCollapse();
       if (staffLoaded || !session.isStaff) return;
       staffLoaded = true;
       staffPaneLoaded = {};
@@ -5344,17 +5390,26 @@
                   <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
                 <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
               </div>
-              ${t.takers.some(x => x.status === '進行中') ? `<div class="d-flex flex-wrap align-items-center gap-2 mt-2 p-2 rounded" style="background:var(--mx-cream,#fbf3e6)">
-                <label class="small fw-bold d-flex align-items-center gap-1 me-auto"><input type="checkbox" class="form-check-input m-0" onchange="taskSelAll('${esc(t.id)}', this.checked)">全選進行中（${t.takers.filter(x => x.status === '進行中').length} 人）</label>
-                <button class="btn btn-sm btn-mixcin" onclick="resolveSelected('${esc(t.id)}', true)"><i class="bi bi-check2-all me-1"></i>勾選的全部成功 +${t.reward}</button>
-                <button class="btn btn-sm btn-line" onclick="resolveSelected('${esc(t.id)}', false)">勾選的全部失敗</button>
-              </div>` : ''}
-              ${t.takers.length ? `<div class="mt-2">${t.takers.map(x => `
-                <div class="acc-row"><span>${x.status === '進行中' ? `<input type="checkbox" class="form-check-input m-0 me-2 tsel" data-task="${esc(t.id)}" value="${esc(x.entryId)}">` : ''}${esc(x.name)} <span class="tag tag-line ms-1">${esc(x.status)}</span></span>
-                  ${x.status === '進行中' ? `<span class="d-flex gap-2">
-                    <button class="btn btn-sm btn-mixcin" onclick="resolveEntry('${esc(x.entryId)}', true)">成功 +${t.reward}</button>
-                    <button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button></span>` : ''}
-                </div>`).join('')}</div>` : ''}
+              ${t.takers.length ? (() => {
+                const doing = t.takers.filter(x => x.status === '進行中').length;
+                const open = taskOpen.has(t.id);
+                return `<button type="button" class="task-fold ${open ? 'open' : ''}" onclick="toggleTaskFold('${esc(t.id)}', this)">
+                  <i class="bi bi-people-fill"></i> 承接名單 ${t.takers.length} 人${doing ? `<span class="tag tag-gold ms-1">待結算 ${doing}</span>` : '<span class="tag tag-soft ms-1">已全部結算</span>'}<i class="bi bi-chevron-down ms-auto"></i></button>
+                <div class="task-fold-body ${open ? '' : 'd-none'}" id="tfb_${esc(t.id)}">
+                ${doing ? `<div class="d-flex flex-wrap align-items-center gap-2 mt-2 p-2 rounded" style="background:var(--mx-cream,#fbf3e6)">
+                  <label class="small fw-bold d-flex align-items-center gap-1 me-auto"><input type="checkbox" class="form-check-input m-0" onchange="taskSelAll('${esc(t.id)}', this.checked)">全選進行中（${doing} 人）</label>
+                  <span class="small">勾選的每人</span><input type="number" class="form-control form-control-sm tamt-all" style="width:72px" min="0" max="1000" value="${t.reward}" oninput="taskAmtAll('${esc(t.id)}', this.value)" title="一次改全部勾選者的米幣">
+                  <button class="btn btn-sm btn-mixcin" onclick="resolveSelected('${esc(t.id)}', true)"><i class="bi bi-check2-all me-1"></i>勾選的全部成功</button>
+                  <button class="btn btn-sm btn-line" onclick="resolveSelected('${esc(t.id)}', false)">勾選的全部失敗</button>
+                </div>` : ''}
+                <div class="mt-2">${t.takers.map(x => `
+                  <div class="acc-row"><span>${x.status === '進行中' ? `<input type="checkbox" class="form-check-input m-0 me-2 tsel" data-task="${esc(t.id)}" value="${esc(x.entryId)}">` : ''}${esc(x.name)} <span class="tag tag-line ms-1">${esc(x.status)}</span></span>
+                    ${x.status === '進行中' ? `<span class="d-flex gap-2 align-items-center">
+                      <span class="small">+</span><input type="number" class="form-control form-control-sm tamt" data-task="${esc(t.id)}" data-entry="${esc(x.entryId)}" style="width:68px" min="0" max="1000" value="${t.reward}" title="這位成功時發的米幣（預設 ${t.reward}）">
+                      <button class="btn btn-sm btn-mixcin" onclick="resolveEntry('${esc(x.entryId)}', true)">成功</button>
+                      <button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button></span>` : ''}
+                  </div>`).join('')}</div></div>`;
+              })() : ''}
             </div>`).join('') : '<div class="board-empty">還沒有任務</div>';
         })
         .catch(err => toast(errMsg(err), true));
@@ -5363,6 +5418,7 @@
     function editTask(id) {
       const t = staffTasks.find(x => x.id === id);
       if (!t) return;
+      bootstrap.Collapse.getOrCreateInstance(document.getElementById('taskFormWrap'), { toggle: false }).show();
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('taskTitleInput').value = t.title;
       document.getElementById('taskDeadlineInput').value = t.deadline;
@@ -5397,19 +5453,35 @@
         .catch(err => toast(errMsg(err), true));
     });
 
+    const taskOpen = new Set();
+    function toggleTaskFold(id, btn) {
+      const body = document.getElementById('tfb_' + id);
+      const open = body.classList.toggle('d-none') === false;
+      btn.classList.toggle('open', open);
+      if (open) taskOpen.add(id); else taskOpen.delete(id);
+    }
+    function taskAmtAll(taskId, v) {
+      document.querySelectorAll('.tsel').forEach(c => {
+        if (c.dataset.task !== taskId || !c.checked) return;
+        const inp = document.querySelector(`.tamt[data-entry="${c.value}"]`); if (inp) inp.value = v;
+      });
+    }
+    const taskAmtOf = entryId => { const el = document.querySelector(`.tamt[data-entry="${entryId}"]`); return el && el.value !== '' ? Number(el.value) : ''; };
     function taskSelAll(taskId, on) {
       document.querySelectorAll('.tsel').forEach(c => { if (c.dataset.task === taskId) c.checked = on; });
     }
     function resolveSelected(taskId, ok) {
       const ids = [...document.querySelectorAll('.tsel')].filter(c => c.dataset.task === taskId && c.checked).map(c => c.value);
       if (!ids.length) return toast('請先勾選要結算的團員（可以用「全選」）', true);
-      api('resolveTaskEntries', ids, ok, idToken)
+      const amounts = {};
+      if (ok) ids.forEach(id => { const v = taskAmtOf(id); if (v !== '') amounts[id] = v; });
+      api('resolveTaskEntries', ids, ok, idToken, amounts)
         .then(res => { toast(`已結算 ${res.done} 人（共 ${res.delta > 0 ? '+' : ''}${res.delta} 米幣）${res.skipped ? `，${res.skipped} 筆先前已結算` : ''}`); loadStaffTasks(); })
         .catch(err => toast(errMsg(err), true));
     }
 
     function resolveEntry(entryId, ok) {
-      api('resolveTaskEntry', entryId, ok, idToken)
+      api('resolveTaskEntry', entryId, ok, idToken, ok ? taskAmtOf(entryId) : '')
         .then(res => { toast(`已結算（${res.delta > 0 ? '+' : ''}${res.delta} 米幣）`); loadStaffTasks(); })
         .catch(err => toast(errMsg(err), true));
     }
@@ -5663,6 +5735,7 @@
     function editPractice(id) {
       const p = practiceCache.find(x => x.id === id);
       if (!p) return;
+      openCardOf(document.getElementById('practiceForm'));
       initPracticeForm();
       document.getElementById('prId').value = p.id;
       document.getElementById('prTitle').value = p.title;
@@ -5986,6 +6059,7 @@
     function editShop(id) {
       const i = staffShopItems.find(x => x.id === id);
       if (!i) return;
+      openCardOf(document.getElementById('shopIdInput'));
       document.getElementById('shopIdInput').value = i.id;
       document.getElementById('shopNameInput').value = i.name;
       document.getElementById('shopCostInput').value = i.cost;
@@ -6458,6 +6532,7 @@
     function editEvent(id) {
       const ev = globalEvents.find(x => x.eventId === id);
       if (!ev) return;
+      bootstrap.Collapse.getOrCreateInstance(document.getElementById('formCollapseArea'), { toggle: false }).show();
       const collapseEl = document.getElementById('formCollapseArea');
       bootstrap.Collapse.getOrCreateInstance(collapseEl, { toggle: false }).show();
 
