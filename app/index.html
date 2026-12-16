@@ -789,6 +789,16 @@
     .tabs-wrap { display: flex; align-items: flex-start; gap: 8px; }
     .tabs-wrap .mx-tabs { flex: 1; min-width: 0; }
     .tabs-all-btn { flex: none; background: var(--mx-ink); color: #fff; border: 2.5px solid var(--mx-line); border-radius: 14px; box-shadow: 3px 3px 0 var(--mx-line); padding: 7px 12px; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .yn-toggle { border: 0; background: var(--mx-paper, #FFF6E5); color: var(--mx-red); font-weight: 900; font-size: calc(12px * var(--fs)); border-radius: 999px; padding: 1px 10px; margin-left: 2px; }
+    .yn-toggle i { margin-left: 3px; display: inline-block; transition: transform .2s; }
+    .yn-toggle .yn-less, .yn-wrap.open .yn-toggle .yn-more { display: none; }
+    .yn-wrap.open .yn-toggle .yn-less { display: inline; }
+    .yn-wrap.open .yn-toggle i { transform: rotate(180deg); }
+    .yn-body { display: none; margin-top: 6px; padding: 10px 12px; background: var(--mx-paper, #FFF6E5); border-left: 3px solid var(--mx-red); border-radius: 8px;
+      font-size: calc(13px * var(--fs)); color: var(--mx-slate, #444); line-height: 1.7; cursor: default; }
+    .yn-wrap.open .yn-body { display: block; }
+    .yn-body p { margin: 0 0 6px; } .yn-body p:last-child { margin-bottom: 0; }
+    .yn-body ul { margin: 0 0 6px; padding-left: 18px; } .yn-body li::marker { color: var(--mx-red); }
     .tabs-all-btn.on { background: var(--mx-yellow); color: var(--mx-ink); }
     .tabs-all-btn { font-size: 13px; padding: 6px 10px; align-self: flex-start; }
     .mx-tabs.expanded ~ .tabs-hint { display: none !important; }
@@ -3209,6 +3219,19 @@
       api('getYearPlan', y, idToken).then(list => { if (y !== yearShown) return; yearItems = list || []; drawYearPlan(); })
         .catch(err => toast(errMsg(err), true));
     }
+    // 年曆說明：長的內容摺疊起來，點「查看說明」才展開；▪ 分隔的項目排成清單
+    function yearNoteLong(n) { return !!n && (n.length > 28 || /\n|▪|■|•/.test(n)); }
+    function yearNoteHtml(n) {
+      const parts = String(n).split(/\s*[▪■•]\s*/).map(t => t.trim()).filter(Boolean);
+      const para = t => esc(t).replace(/\n/g, '<br>');
+      if (parts.length < 2) return `<p>${para(n)}</p>`;
+      const last = parts[parts.length - 1];
+      const m = last.match(/^(.{2,24}?)\s+(請|詳細|期待|備註|注意)/);   // 最後一項後面接的說明文字另起一段
+      const items = parts.slice(1, -1).concat([m ? m[1] : last]);
+      const tail = m ? last.slice(m[1].length).trim() : '';
+      return `<p>${para(parts[0])}</p><ul>${items.map(t => `<li>${para(t)}</li>`).join('')}</ul>${tail ? `<p>${para(tail)}</p>` : ''}`;
+    }
+
     function drawYearPlan() {
       const nowM = new Date().getFullYear() === yearShown ? new Date().getMonth() : -1;
       let html = '';
@@ -3219,8 +3242,11 @@
           <div class="d-flex align-items-baseline gap-2 mb-2"><div class="fw-bold" style="font-size:calc(24px * var(--fs));color:var(--mx-red)">${m}月</div><div class="small" style="color:var(--mx-muted)">${its.length ? its.length + ' 件' : ''}</div></div>
           ${its.length ? its.map(x => `<div class="d-flex gap-2 py-1" style="border-top:1px dashed #e6ded2;${(x.kind === 'plan' && session.isStaff) || x.kind === 'event' ? 'cursor:pointer' : ''}" ${x.kind === 'plan' && session.isStaff ? `onclick="openYearItem('${esc(x.id)}')"` : x.kind === 'event' ? `onclick="goTab('tab-calendar')"` : ''}>
               <div class="small fw-bold" style="width:38px;flex:none;color:var(--mx-muted)">${x.date.length > 7 ? Number(x.date.slice(8, 10)) + '日' : '整月'}</div>
-              <div style="min-width:0"><div class="fw-bold">${x.kind === 'plan' ? '★ ' : ''}${esc(x.title)}</div>
-                <div class="small"><span class="tag" style="background:${YEAR_CAT_COLOR[x.cat] || '#888'};color:#fff;border-color:transparent">${esc(x.cat)}</span> <span style="color:var(--mx-muted)">${esc(x.note)}</span></div></div>
+              <div class="yn-wrap" style="min-width:0;flex:1"><div class="fw-bold">${x.kind === 'plan' ? '★ ' : ''}${esc(x.title)}</div>
+                <div class="small"><span class="tag" style="background:${YEAR_CAT_COLOR[x.cat] || '#888'};color:#fff;border-color:transparent">${esc(x.cat)}</span> ${yearNoteLong(x.note)
+                  ? `<button type="button" class="yn-toggle" onclick="event.stopPropagation();this.closest('.yn-wrap').classList.toggle('open')"><span class="yn-more">查看說明</span><span class="yn-less">收合</span><i class="bi bi-chevron-down"></i></button>`
+                  : `<span style="color:var(--mx-muted)">${esc(x.note)}</span>`}</div>
+                ${yearNoteLong(x.note) ? `<div class="yn-body" onclick="event.stopPropagation()">${yearNoteHtml(x.note)}</div>` : ''}</div>
             </div>`).join('') : '<div class="small" style="color:var(--mx-muted)">—</div>'}
         </div></div>`;
       }
