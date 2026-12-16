@@ -1681,7 +1681,7 @@ function courseCats() { return [...new Set((CACHE.courses || []).map(c => c.cate
 
 function viewCourses() {
   const vidBtn = `<a class="btn btn-ghost" style="text-decoration:none" href="https://drive.google.com/drive/folders/1P5ziA8jafLiLJSHrxA3M044p2GFtt44h" target="_blank" rel="noopener">🎬 課堂影片</a>`;
-  setHead('', vidBtn + ` <button class="btn btn-ghost" data-act="webTools">🧰 網頁工具</button>` + (S.isManager ? ` <button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button> <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增教室課程</button>` : ''));
+  setHead('', vidBtn + ` <button class="btn btn-ghost" data-act="webTools">🧰 網頁工具</button>` + (S.isManager ? ` <button class="btn btn-ghost" data-act="newCourseCat">＋ 新增分類</button>` : '') + (!isViewer() ? ` <button class="btn btn-red" data-act="editCourse" data-id="">＋ 新增教室課程</button>` : ''));
   DATA.courses().then(res => { CACHE.courses = res.items; renderCourses(); });
 }
 
@@ -1710,13 +1710,13 @@ function renderCourses() {
       <td class="c-act" style="text-align:right;white-space:nowrap">${c.folderUrl
         ? `<a class="btn btn-ghost btn-sm" style="text-decoration:none" href="${esc(c.folderUrl)}" target="_blank" rel="noopener" title="開啟雲端資料夾">📁 影片</a><button class="btn btn-ghost btn-sm" data-act="copyFolder" data-id="${esc(c.id)}" title="複製連結給家長">複製連結</button>`
         : (c.type === '期課' && S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="mkFolder" data-id="${esc(c.id)}">＋ 雲端資料夾</button>` : '')}${baiduBtn(c)}
-        ${S.isManager && c.type === '期課' && c.holdState !== '已接續' ? `<button class="btn btn-ghost btn-sm" data-act="continueCourse" data-id="${esc(c.id)}" title="用同樣設定建立下一期">接續下一期</button>` : ''}
+        ${!isViewer() && c.type === '期課' && c.holdState !== '已接續' ? `<button class="btn btn-ghost btn-sm" data-act="continueCourse" data-id="${esc(c.id)}" title="用同樣設定建立下一期">接續下一期</button>` : ''}
         ${S.isManager && c.type === '期課' && c.holdUntil ? `<button class="btn btn-ghost btn-sm" data-act="endCourse" data-id="${esc(c.id)}" title="不再續開，釋放後面卡住的時段">課程結束</button>` : ''}
         ${S.isManager && c.status === '進行中' ? `<button class="btn btn-ghost btn-sm" data-act="subsEdit" data-id="${esc(c.id)}" title="時段不變，某幾堂換老師">代課</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-act="viewCourse" data-id="${esc(c.id)}" title="看每一堂的日期">📅 日期</button>
         <button class="btn btn-ghost btn-sm" data-act="musicEdit" data-id="${esc(c.id)}" title="跟老師要的上課音樂：上傳檔案或貼連結"${(c.music || []).length ? '' : ' style="color:var(--red)"'}>${musicChip(c)}</button>
         ${c.type === '期課' && (c.video || {}).stage !== '不需影片' ? `<button class="btn btn-ghost btn-sm" data-act="shootEdit" data-id="${esc(c.id)}" title="結業拍地點、服裝，填好後家長看得到">🎬 結業拍／服裝</button>` : ''}
-        ${S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
+        ${!isViewer() ? `<button class="btn btn-ghost btn-sm" data-act="editCourse" data-id="${esc(c.id)}">編輯</button>` : ''}</td></tr>`;
   const group = g => {
     const list = items.filter(c => (c.category || UNCAT) === g);
     const closed = COURSE_UI.collapsed.includes(g);
@@ -2750,7 +2750,7 @@ function editCourse(id, tpl) {
         </div>
       </div>
     </div>
-    ${isSuper() ? `<div class="card" id="finBox" style="padding:12px 14px;margin-bottom:12px">
+    ${!isViewer() ? `<div class="card" id="finBox" style="padding:12px 14px;margin-bottom:12px">
       <div style="margin-bottom:8px"><b>💰 學費與師資</b> <span class="muted" style="font-size:.82rem">財務報表直接抓這裡，存檔後報表就會更新</span> <span class="muted" id="finLoad" style="font-size:.82rem">讀取中…</span></div>
       <div class="grid g2 fin-term" ${isTerm || isSingle ? '' : 'hidden'}>
         <div class="field"><label>每人學費（NT$／整期；單堂＝這一堂）</label><input class="input" name="fin_price" inputmode="numeric" placeholder="例如 4800"></div>
@@ -2777,7 +2777,7 @@ function editCourse(id, tpl) {
     </div>
     <div class="muted">狀態改成「暫停／已結束」會從日曆移除這堂課的所有時段。</div>`,
     {
-      wide: true, submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
+      wide: true, submit: '儲存並同步日曆', left: id && S.isManager ? `<button class="btn btn-danger left" data-act="delCourse" data-id="${esc(id)}">刪除課程</button>` : '',
       onSubmit: (f, form) => {
         const [venue, roomType] = f.room.split('|');
         const base = { id, name: f.name, teacher: f.teacher, category: (f.category || '').trim(), venue, roomType, status: f.status, notes: f.notes };
@@ -2841,7 +2841,7 @@ function editCourse(id, tpl) {
   }));
   const sS = form.querySelector('[name=sStart]'), sE = form.querySelector('[name=sEnd]');
   sS.addEventListener('change', () => { if (sE.value <= sS.value) sE.value = TIMES.find(t => t > sS.value) || sE.value; });
-  if (isSuper()) loadCourseFin(form, id || (tpl && tpl.continueFrom) || '', !id && !!(tpl && tpl.continueFrom));
+  if (!isViewer()) loadCourseFin(form, id || (tpl && tpl.continueFrom) || '', !id && !!(tpl && tpl.continueFrom));
   list.addEventListener('click', e => { if (e.target.classList.contains('x')) { e.target.closest('.sess-row').remove(); renumber(); } });
   list.addEventListener('change', e => {   // 改了開始時間，結束時間自動維持原本的長度
     if (e.target.dataset.k === 'room') { e.target.classList.toggle('moved', !!e.target.value); return; }
