@@ -1085,6 +1085,7 @@
             <div class="sec-sub">常態課在 FitBook 預約，點下方按鈕會直接開啟 FitBook。</div>
           </div>
         </div>
+        <div class="mx-card p-4 mb-3 d-none" id="bigCard"></div>
         <div class="row g-3">
           <div class="col-lg-7">
             <div class="mx-card-dark p-4 h-100">
@@ -1766,6 +1767,24 @@
           </div>
 
           <div class="staff-pane" id="sp-class">
+          <!-- 大團課出缺勤 -->
+          <div class="mx-card p-4 mt-4">
+            <div class="mb-3">
+              <div class="eyebrow">Weekend Team Class</div>
+              <h4 class="fw-bold m-0">大團課出缺勤</h4>
+              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。下課後上傳 FitBook 約課明細，系統自動核對簽到、記缺席，並推播給沒到也沒請假的家長。</div>
+            </div>
+            <div class="tracker-box mb-3">
+              <div class="row g-2 align-items-end">
+                <div class="col-md-7"><label class="form-label small mb-1">FitBook 約課明細（.xlsx）</label><input type="file" class="form-control form-control-sm" id="bigFbFile" accept=".xlsx,.xls,.csv"></div>
+                <div class="col-md-5"><button type="button" class="btn btn-mixcin btn-sm w-100" id="bigFbBtn" onclick="bigFitbookUpload()"><i class="bi bi-cloud-arrow-up me-1"></i>核對簽到並通知缺席</button></div>
+              </div>
+              <div id="bigFbResult" class="small mt-2"></div>
+            </div>
+            <div id="bigTabs" class="d-flex flex-wrap gap-2 mb-3"></div>
+            <div id="bigBody"><div class="board-empty">載入中…</div></div>
+          </div>
+
           <!-- 小團練排程 -->
           <div class="mx-card p-4 mt-4">
             <div class="mb-3">
@@ -2066,6 +2085,44 @@
           <button type="button" class="btn btn-line me-auto d-none" id="yiDel" onclick="deleteYearItem()"><i class="bi bi-trash"></i> 刪除</button>
           <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
           <button type="button" class="btn btn-mixcin" onclick="saveYearItem()">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="bigLeaveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-head-dark"><div class="small mb-1" style="opacity:.85" id="blSub">大團課</div><h5 class="fw-bold m-0" id="blHead">請假</h5></div>
+        <div class="modal-body px-4">
+          <input type="hidden" id="blSid">
+          <div class="small mb-2" style="color:var(--mx-muted)" id="blHint"></div>
+          <label class="form-label">原因</label>
+          <textarea class="form-control" id="blReason" rows="3" maxlength="200" placeholder="例如：發燒看醫生、學校活動、家庭旅遊"></textarea>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-mixcin" onclick="submitBigLeave()">送出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="bigSessModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark"><div class="small mb-1" style="opacity:.85" id="bsSub">大團課核對</div><h5 class="fw-bold m-0" id="bsHead">—</h5></div>
+        <div class="modal-body px-4">
+          <div class="small mb-2" style="color:var(--mx-muted)">勾選有到的人。請假的人不用勾；其餘沒勾的會記缺席。</div>
+          <div class="d-flex gap-2 mb-2"><button type="button" class="btn-mini" onclick="bsAll(true)">全部有到</button><button type="button" class="btn-mini" onclick="bsAll(false)">全部清除</button></div>
+          <div id="bsList"></div>
+        </div>
+        <div class="modal-footer border-0 pt-0 flex-column align-items-stretch">
+          <label class="small d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input m-0" id="bsNotify" checked>推播通知「缺席且沒請假」的團員與家長（同一堂只通知一次）</label>
+          <div class="d-flex gap-2 justify-content-end">
+            <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
+            <button type="button" class="btn btn-mixcin" id="bsSave" onclick="saveBigSessionForm()">儲存並結算</button>
+          </div>
         </div>
       </div>
     </div>
@@ -2507,7 +2564,7 @@
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
       sendPushAdmin: '通知發送中…', saveNotice: '公告發布中…', deleteNotice: '刪除中…', saveYearItem: '儲存中…', deleteYearItem: '刪除中…', testPush: '測試通知發送中…', resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
-      savePractice: '小團練儲存中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
+      savePractice: '小團練儲存中…', requestBigLeave: '送出中…', cancelBigLeave: '取消請假中…', saveBigSession: '結算中…', cancelBigSession: '更新中…', saveBigMembers: '儲存名單中…', bigFromFitbook: '核對簽到中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
     function busyOn(text) {
@@ -2523,6 +2580,15 @@
 
     // 呼叫 Apps Script 後端（doPost）
     const API_ARGS = {
+      getMyBigClass: ['asNo', 'idToken'],
+      requestBigLeave: ['asNo', 'sessionId', 'reason', 'idToken'],
+      cancelBigLeave: ['asNo', 'leaveId', 'idToken'],
+      listBigClasses: ['idToken'],
+      getBigSession: ['sessionId', 'idToken'],
+      saveBigSession: ['sessionId', 'presentKeys', 'notify', 'idToken'],
+      cancelBigSession: ['sessionId', 'cancel', 'notify', 'idToken'],
+      saveBigMembers: ['classId', 'names', 'idToken'],
+      bigFromFitbook: ['rows', 'idToken'],
       getSession: ['idToken'],
       bootstrap: ['asNo', 'idToken'],
       redeemShopItem: ['itemId', 'qty', 'asNo', 'idToken'],
@@ -2995,7 +3061,7 @@
       staffPaneLoaded[id] = true;
       if (id === 'events') loadRecentRegs();
       if (id === 'members') { loadRosterStatus(); loadConsentRequests(); loadPublicFields(); loadCharUnlock(); }
-      if (id === 'class') { loadFitbookSettings(); initPracticeForm(); loadPractices(); }
+      if (id === 'class') { loadFitbookSettings(); initPracticeForm(); loadPractices(); loadBigAdmin(); }
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
       if (id === 'enroll') loadEnrollAdmin();
@@ -3558,6 +3624,7 @@
       if (id === 'tab-shop') loadShop();
       if (id === 'tab-member') renderCurrentProfile();
       if (id === 'tab-year') loadYearPlan();
+      if (id === 'tab-booking') loadMyBig();
     }
 
     function goTab(id) {
@@ -4221,6 +4288,7 @@
 
           renderMyRehearsals(h.myRehearsals || []);
           renderMyPractices(h.myPractices || []);
+          loadMyBig();
 
           document.getElementById('homeTaskCount').innerText = h.openTasks.filter(t => t.myStatus === '進行中').length;
           document.getElementById('homeTasks').innerHTML = h.openTasks.length ? h.openTasks.map(t => `
@@ -5186,6 +5254,182 @@
           <div class="flex-grow-1"><b>${esc(x.title)}</b>${x.status === 'cancelled' ? ' <span class="tag tag-soft">停課</span>' : ''}
             <div class="small" style="color:var(--mx-muted)">週${wdOf(x.date)} ${esc(x.start)}–${esc(x.end)} · ${esc(x.where)}${x.teacher ? ' · ' + esc(x.teacher) : ''}</div></div>
         </div>`).join('') : '<div class="board-empty">目前沒有排定的小團練</div>';
+    }
+
+
+    // ---------- 大團課：團員 / 家長 ----------
+    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '缺席': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
+    let myBig = null;
+    function loadMyBig() {
+      const el = document.getElementById('bigCard');
+      if (!el) return;
+      if (!session.isMember || !currentNo) { el.classList.add('d-none'); return; }
+      const no = currentNo;
+      api('getMyBigClass', no, idToken).then(d => {
+        if (no !== currentNo) return;
+        myBig = d; renderMyBig();
+      }).catch(() => el.classList.add('d-none'));
+    }
+    function renderMyBig() {
+      const el = document.getElementById('bigCard'), d = myBig;
+      if (!d || !d.enrolled) { el.classList.add('d-none'); return; }
+      el.classList.remove('d-none');
+      const c = d.cls, st = d.stats;
+      const row = x => {
+        let act = '';
+        if (x.state === '請假' && x.canLeave) act = `<button class="btn-mini" onclick="cancelBigLeave('${esc(x.leaveId)}')">取消請假</button>`;
+        else if (x.canLeave) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',false)">請假</button>`;
+        else if (x.canExplain) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',true)">填寫缺席原因</button>`;
+        else if (x.status === 'scheduled' && x.state === '未上課') act = '<span class="small" style="color:var(--mx-muted)">已過請假期限</span>';
+        return `<div class="board-item">${dateBox(x.date)}
+          <div class="flex-grow-1"><span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
+            ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
+            ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}</div>
+          <div class="text-nowrap">${act}</div></div>`;
+      };
+      const need = d.past.filter(x => x.canExplain);
+      el.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+          <div><div class="eyebrow">My Team Class</div>
+            <h4 class="fw-bold m-0">${esc(c.title)}</h4>
+            <div class="small" style="color:var(--mx-muted)">每週${WD[c.weekday]} ${esc(c.start)}–${esc(c.end)}${c.place ? ' · ' + esc(c.place) : ''} · ${esc(d.name)}</div></div>
+          <div class="d-flex gap-2 text-center">
+            <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-ink)">${st.present}</div><div class="small">出席</div></div>
+            <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:#B7791F">${st.leave}</div><div class="small">請假</div></div>
+            <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-red)">${st.absent}</div><div class="small">缺席</div></div>
+          </div>
+        </div>
+        ${need.length ? `<div class="alert alert-danger py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>有 ${need.length} 堂缺席還沒填原因，請在下方補填。</div>` : ''}
+        <div class="small mb-2" style="color:var(--mx-muted)">不能來請在<b>上課前 ${2} 小時</b>前請假；沒簽到也沒請假會記缺席，並通知家長。</div>
+        <div class="row g-3">
+          <div class="col-md-6"><div class="small fw-bold mb-1">接下來的課</div><div class="board-list">${d.upcoming.length ? d.upcoming.map(row).join('') : '<div class="board-empty">沒有排定的課</div>'}</div></div>
+          <div class="col-md-6"><div class="small fw-bold mb-1">最近紀錄</div><div class="board-list">${d.past.length ? d.past.map(row).join('') : '<div class="board-empty">還沒有上課紀錄</div>'}</div></div>
+        </div>`;
+    }
+    function openBigLeave(sid, date, explain) {
+      document.getElementById('blSid').value = sid;
+      document.getElementById('blSub').textContent = (myBig && myBig.cls ? myBig.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
+      document.getElementById('blHead').textContent = explain ? '填寫缺席原因' : '請假';
+      document.getElementById('blHint').textContent = explain ? '這堂已記為缺席。填寫原因讓老師知道發生什麼事（仍算缺席）。' : '送出後老師就會知道。上課前 2 小時前都可以取消。';
+      document.getElementById('blReason').value = '';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).show();
+    }
+    function submitBigLeave() {
+      const sid = document.getElementById('blSid').value, reason = document.getElementById('blReason').value.trim();
+      if (!reason) return toast('請填寫原因', true);
+      api('requestBigLeave', currentNo, sid, reason, idToken).then(r => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).hide();
+        toast(r.kind === '請假' ? '已請假' : '已送出缺席原因');
+        loadMyBig();
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function cancelBigLeave(id) {
+      if (!confirm('確定取消這次請假？')) return;
+      api('cancelBigLeave', currentNo, id, idToken).then(() => { toast('已取消請假'); loadMyBig(); }).catch(err => toast(errMsg(err), true));
+    }
+
+    // ---------- 大團課：員工 ----------
+    let bigData = null, bigSel = '', bigShowAll = false, bigSess = null;
+    function loadBigAdmin() {
+      return api('listBigClasses', idToken).then(d => { bigData = d; if (!bigSel && d.classes.length) bigSel = d.classes[0].id; renderBigAdmin(); })
+        .catch(err => { document.getElementById('bigBody').innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function renderBigAdmin() {
+      const d = bigData;
+      document.getElementById('bigTabs').innerHTML = d.classes.map(c => `<button type="button" class="btn btn-sm ${c.id === bigSel ? 'btn-mixcin' : 'btn-line'}" onclick="bigSel='${c.id}';renderBigAdmin()">週${WD[c.weekday]} ${esc(c.title)} <span class="tag tag-gray ms-1">${c.members.length}</span></button>`).join('');
+      const c = d.classes.find(x => x.id === bigSel);
+      if (!c) { document.getElementById('bigBody').innerHTML = '<div class="board-empty">尚未建立大團課</div>'; return; }
+      const from = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), to = new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10);
+      const ss = bigShowAll ? c.sessions : c.sessions.filter(s => s.date >= from && s.date <= to);
+      const stTag = s => s.status === 'done' ? '<span class="tag tag-soft">已結算</span>' : s.status === 'cancelled' ? '<span class="tag tag-gray">停課</span>' : (s.date <= d.today ? '<span class="tag tag-gold">待核對</span>' : '<span class="tag tag-gray">未上課</span>');
+      const sessRows = ss.map(s => `<tr${s.status === 'cancelled' ? ' style="opacity:.55"' : ''}><td class="text-nowrap">${esc(s.date.slice(5).replace('-', '/'))}（${WD[c.weekday]}）</td><td>${stTag(s)}</td>
+        <td class="text-nowrap small">出席 <b>${s.status === 'done' ? s.present : '—'}</b> · 請假 <b>${s.leave}</b> · 缺席 <b style="color:var(--mx-red)">${s.status === 'done' ? s.absent : '—'}</b></td>
+        <td class="text-end text-nowrap">${s.status !== 'cancelled' && s.date <= d.today ? `<button class="btn-mini" onclick="openBigSession('${s.id}')">${s.status === 'done' ? '查看 / 修改' : '核對'}</button>` : ''}
+          ${s.status === 'scheduled' ? `<button class="btn-mini" onclick="bigCancel('${s.id}',true)">停課</button>` : s.status === 'cancelled' ? `<button class="btn-mini" onclick="bigCancel('${s.id}',false)">恢復</button>` : ''}</td></tr>`).join('');
+      const memRows = c.members.map(m => { const t = m.present + m.absent; return `<tr><td class="fw-bold">${esc(m.name)}</td><td>${m.present}</td><td>${m.leave}</td><td style="color:${m.absent ? 'var(--mx-red)' : 'inherit'}">${m.absent}</td><td>${t ? Math.round(m.present / (t + m.leave) * 100) + '%' : '—'}</td></tr>`; }).join('');
+      document.getElementById('bigBody').innerHTML = `
+        <div class="small mb-2" style="color:var(--mx-muted)">每週${WD[c.weekday]} ${esc(c.start)}–${esc(c.end)} · 全年 ${c.sessions.filter(s => s.status !== 'cancelled').length} 堂（已避開連假與春節）</div>
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-1"><b>每堂紀錄</b><a href="#" class="small" onclick="bigShowAll=!bigShowAll;renderBigAdmin();return false;">${bigShowAll ? '只看前後 4 週' : '顯示全年'}</a></div>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody>${sessRows || '<tr><td class="board-empty">這段期間沒有課</td></tr>'}</tbody></table></div>
+          </div>
+          <div class="col-lg-5">
+            <b>出缺勤統計（${c.members.length} 人）</b>
+            <div class="table-responsive" style="max-height:420px"><table class="table table-sm mb-0"><thead><tr><th>姓名</th><th>出席</th><th>請假</th><th>缺席</th><th>出席率</th></tr></thead><tbody>${memRows || '<tr><td colspan="5" class="board-empty">還沒有名單</td></tr>'}</tbody></table></div>
+            <details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">編輯這班名單</summary>
+              <div class="small my-1" style="color:var(--mx-muted)">一行一個本名（要和團員名單相同）。存檔後會整批取代；如果某人原本在別班，會自動移過來。</div>
+              <textarea class="form-control form-control-sm" id="bigNames" rows="8">${esc(c.members.map(m => m.name).join('\n'))}</textarea>
+              <button type="button" class="btn btn-mixcin btn-sm mt-2" onclick="saveBigNames()">儲存名單</button>
+            </details>
+          </div>
+        </div>
+        ${d.unassigned.length ? `<div class="tracker-box mt-3 small"><b>還沒分到大團課的團員（${d.unassigned.length}）：</b>${d.unassigned.map(esc).join('、')}</div>` : ''}`;
+    }
+    function saveBigNames() {
+      const names = document.getElementById('bigNames').value.split(/[\n,，、]/).map(x => x.trim()).filter(Boolean);
+      api('saveBigMembers', bigSel, names, idToken).then(r => {
+        toast(`名單已儲存（${r.count} 人）`);
+        if (r.unknown.length) toast('找不到這些名字：' + r.unknown.join('、'), true);
+        if (r.moved.length) toast('已從別班移過來：' + r.moved.join('、'));
+        loadBigAdmin();
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function bigCancel(id, cancel) {
+      const notify = confirm(cancel ? '這堂要停課。\n\n按「確定」會推播通知這班團員與家長；按「取消」只停課不通知。' : '恢復這堂課。\n\n按「確定」會推播通知；按「取消」只恢復不通知。');
+      api('cancelBigSession', id, cancel, notify, idToken).then(() => { toast(cancel ? '已停課' : '已恢復'); loadBigAdmin(); }).catch(err => toast(errMsg(err), true));
+    }
+    function openBigSession(id) {
+      api('getBigSession', id, idToken).then(s => {
+        bigSess = s;
+        document.getElementById('bsSub').textContent = s.title + ' · ' + s.start + '–' + s.end;
+        document.getElementById('bsHead').textContent = s.date.slice(5).replace('-', '/') + '（週' + wdOf(s.date) + '）' + (s.status === 'done' ? ' · 已結算' : '');
+        document.getElementById('bsList').innerHTML = s.members.map((m, i) => `
+          <label class="d-flex align-items-center gap-2 py-1 border-bottom">
+            <input type="checkbox" class="form-check-input m-0 bs-chk" data-k="${esc(m.key)}" ${m.present ? 'checked' : ''} ${m.leave ? 'disabled' : ''}>
+            <span class="fw-bold">${esc(m.name)}</span>
+            ${m.leave ? `<span class="tag tag-gold">請假</span><span class="small">${esc(m.reason)}</span>` : m.state === '缺席' ? `<span class="tag tag-red">缺席</span>${m.reason ? `<span class="small">${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知</span>' : ''}` : ''}
+          </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bigSessModal')).show();
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function bsAll(on) { document.querySelectorAll('.bs-chk:not(:disabled)').forEach(c => { c.checked = on; }); }
+    function saveBigSessionForm() {
+      const keys = [...document.querySelectorAll('.bs-chk:checked:not(:disabled)')].map(c => c.dataset.k);
+      api('saveBigSession', bigSess.id, keys, document.getElementById('bsNotify').checked, idToken).then(r => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bigSessModal')).hide();
+        toast(`已結算：出席 ${r.present}、缺席 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        loadBigAdmin();
+      }).catch(err => toast(errMsg(err), true));
+    }
+    async function bigFitbookUpload() {
+      const f = document.getElementById('bigFbFile').files[0];
+      if (!f) return toast('請先選擇 FitBook 匯出的 Excel 檔', true);
+      const btn = document.getElementById('bigFbBtn');
+      try {
+        setBusy(btn, true, '讀取中…');
+        await loadXlsxLib();
+        const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+        const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '', dateNF: 'yyyy-mm-dd' });
+        const head = (data[0] || []).map(h => String(h).trim());
+        const ix = n => head.indexOf(n);
+        const idx = { date: ix('日期'), time: ix('上課時間'), memberName: ix('會員姓名'), bookName: ix('預約姓名'), sign: ix('簽到') };
+        if (idx.date < 0 || idx.memberName < 0 || idx.sign < 0) throw new Error('看不懂這個檔案，請確認是 FitBook 匯出的約課明細（需要 日期、上課時間、會員姓名、簽到 欄位）');
+        let last = {};
+        const rows = [];
+        data.slice(1).forEach(r => {
+          const g = k => idx[k] >= 0 ? String(r[idx[k]] || '').trim() : '';
+          if (g('date')) last = { date: g('date'), time: g('time') };
+          const row = Object.assign({}, last, { memberName: g('memberName'), bookName: g('bookName'), sign: g('sign') });
+          if (row.memberName || row.bookName) rows.push(row);
+        });
+        const r = await api('bigFromFitbook', rows, idToken);
+        document.getElementById('bigFbResult').innerHTML = r.sessions.length
+          ? r.sessions.map(x => `<div>${esc(x.date.slice(5).replace('-', '/'))} ${esc(x.title)}：出席 <b>${x.present}</b>、缺席 <b style="color:var(--mx-red)">${x.absent}</b>${x.notified ? `（已通知 ${x.notified} 位）` : ''}</div>`).join('') + (r.unmatched ? `<div style="color:var(--mx-muted)">有 ${r.unmatched} 筆簽到對不到團員，可到下方「FitBook 出席匯入」綁定名稱後再上傳一次。</div>` : '')
+          : '<div style="color:var(--mx-muted)">檔案裡沒有已下課的大團課日期。</div>';
+        loadBigAdmin();
+      } catch (err) { toast(errMsg(err), true); }
+      finally { setBusy(btn, false); }
     }
 
     // ---------- 小團練：員工排程 ----------
