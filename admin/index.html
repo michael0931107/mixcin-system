@@ -612,7 +612,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['myAvatar', 'setAvatar', 'clearAvatar', 'boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['myAvatar', 'setAvatar', 'clearAvatar', 'boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'closePhotoDel', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'board', name: '布告欄', icon: 'board' },
@@ -939,9 +939,11 @@ function viewTasks() {
         <button class="btn btn-ghost btn-sm" data-act="taskDay" data-id="1">後一天 ›</button></div>
       </div>
     </div>
-    <div id="taskBody"><div class="loading">載入中…</div></div>`;
-  $('#taskDate').addEventListener('change', e => { S.taskDate = e.target.value || S.today; loadTasks(); });
+    <div id="taskBody"><div class="loading">載入中…</div></div>
+    <div id="closePhotos" style="margin-top:8px"></div>`;
+  $('#taskDate').addEventListener('change', e => { S.taskDate = e.target.value || S.today; loadTasks(); loadClosePhotos(); });
   loadTasks();
+  loadClosePhotos();
 }
 
 function loadTasks() {
@@ -966,6 +968,53 @@ function renderTasks(items) {
         <div class="box"></div><div class="title">${esc(i.title)}</div>
         <div class="who">${i.done ? `${esc(i.by)}<br><span class="num">${esc(i.at)}</span>` : ''}</div></div>`).join('')}
     </div>`).join('')}`;
+}
+
+/* ---------- 閉館照片：閉館、關冷氣、錢櫃 ---------- */
+const CLOSE_KINDS = [{ k: '閉館', icon: '🚪', tip: '門窗、燈都關好' }, { k: '關冷氣', icon: '❄️', tip: '冷氣面板關閉' }, { k: '錢櫃', icon: '💰', tip: '錢櫃內現金' }];
+function loadClosePhotos() {
+  const box = $('#closePhotos'); if (!box) return;
+  const date = S.taskDate, venue = S.taskVenue;
+  box.innerHTML = '<div class="card"><div class="loading">照片載入中…</div></div>';
+  api('adminClosePhotos', date, venue).then(r => { if (S.taskDate === date && S.taskVenue === venue) renderClosePhotos(r.items || []); })
+    .catch(() => { box.innerHTML = ''; });
+}
+function renderClosePhotos(items) {
+  const box = $('#closePhotos'); if (!box) return;
+  CACHE.closePhotos = items;
+  const me = (S.me || {}).name, canUp = !isViewer();
+  const done = CLOSE_KINDS.filter(c => items.some(i => i.kind === c.k)).length;
+  box.innerHTML = `<div class="task-group"><h4>📷 閉館拍照回報 <span class="chip ${done === CLOSE_KINDS.length ? 'chip-green' : 'chip-yellow'}" style="font-family:inherit">${done} / ${CLOSE_KINDS.length}</span></h4>
+    <div class="grid g3" style="gap:12px">${CLOSE_KINDS.map(c => {
+      const ps = items.filter(i => i.kind === c.k);
+      return `<div class="card" style="padding:14px">
+        <div class="row" style="gap:8px;margin-bottom:8px"><span style="font-size:1.4rem">${c.icon}</span><b>${esc(c.k)}</b>
+          ${ps.length ? '<span class="chip chip-green">已拍</span>' : '<span class="chip chip-gray">未拍</span>'}</div>
+        <div class="muted" style="font-size:.82rem;margin-bottom:8px">${esc(c.tip)}</div>
+        ${ps.map(p => `<div style="position:relative;margin-bottom:8px">
+          <a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.thumb)}" alt="${esc(c.k)}" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#f4f4f4"></a>
+          <div class="muted" style="font-size:.78rem">${esc(p.by)}・${esc(p.at)}
+          ${canUp && (p.by === me || S.isManager) ? `<button type="button" class="btn btn-ghost btn-sm" data-act="closePhotoDel" data-id="${esc(p.id)}" style="float:right;padding:0 8px;min-height:0;height:24px">刪除</button>` : ''}</div></div>`).join('')}
+        ${canUp ? `<label class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;cursor:pointer">📷 ${ps.length ? '再拍一張' : '拍照上傳'}
+          <input type="file" accept="image/*" capture="environment" data-kind="${esc(c.k)}" class="cp-file" style="display:none"></label>` : ''}
+      </div>`; }).join('')}</div></div>`;
+  box.querySelectorAll('.cp-file').forEach(inp => inp.addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    const kind = e.target.dataset.kind, date = S.taskDate, venue = S.taskVenue, lab = e.target.closest('label');
+    lab.style.pointerEvents = 'none'; lab.style.opacity = '.6'; lab.firstChild.textContent = '上傳中… ';
+    shrinkImage(file, 1600, 0.8)
+      .then(img => api('adminSaveClosePhoto', date, venue, { add: { kind, data: img.data } }))
+      .then(r => { toast(kind + ' 照片已上傳', 'ok'); if (S.taskDate === date && S.taskVenue === venue) renderClosePhotos(r.items || []); })
+      .catch(() => loadClosePhotos());
+  }));
+}
+function closePhotoDel(id) {
+  const p = (CACHE.closePhotos || []).find(x => x.id === id); if (!p) return;
+  const date = S.taskDate, venue = S.taskVenue;
+  confirmBox('刪除這張照片？', `<p>${esc(p.kind)}・${esc(p.by)} ${esc(p.at)}</p><p class="muted">照片會移到雲端垃圾桶。</p>`, '刪除').then(ok => {
+    if (!ok) return;
+    api('adminSaveClosePhoto', date, venue, { remove: id }).then(r => { toast('已刪除', 'ok'); renderClosePhotos(r.items || []); });
+  });
 }
 
 function toggleTask(id, el) {
@@ -3097,6 +3146,7 @@ document.addEventListener('click', e => {
     taskVenue: () => { S.taskVenue = id; store.set('mx_venue', id); viewTasks(); },
     taskDay: () => { S.taskDate = addDays(S.taskDate, +id); viewTasks(); },
     toggleTask: () => toggleTask(id, el),
+    closePhotoDel: () => closePhotoDel(id),
     manageTpl: manageTemplates,
     editTpl: () => editTemplate(id),
     delTpl: () => confirmBox('刪除工作項目？', '<p>過去的勾選紀錄會保留。若只是暫時不用，建議改成「停用」。</p>', '刪除').then(ok => ok && api('adminDeleteTaskTemplate', id).then(() => { afterWrite('tasks'); toast('已刪除', 'ok'); manageTemplates(); loadTasks(); })),
