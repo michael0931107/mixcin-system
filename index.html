@@ -807,6 +807,15 @@
     .mx-card.sc-closed > .sc-body { display: none; }
     .mx-card.sc-closed > .sc-head { margin-bottom: 0 !important; }
     .mx-card.sc-closed { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+    .coin-pay { display: inline-flex; align-items: stretch; border: 2.5px solid var(--mx-line, #1B1416); border-radius: 12px; overflow: hidden; box-shadow: 2px 2px 0 var(--mx-line, #1B1416); background: #fff; }
+    .coin-pay .cp-go { border: 0; background: var(--mx-red); color: #fff; font-weight: 900; padding: 4px 10px; display: inline-flex; align-items: center; gap: 3px; }
+    .coin-pay .cp-go:hover { filter: brightness(1.1); }
+    .coin-pay .cp-step { border: 0; background: var(--mx-paper, #FFF6E5); width: 26px; font-weight: 900; font-size: 16px; line-height: 1; color: var(--mx-ink); }
+    .coin-pay .tamt { width: 44px; border: 0; text-align: center; font-weight: 900; font-size: 15px; color: var(--mx-red); -moz-appearance: textfield; }
+    .coin-pay .tamt::-webkit-outer-spin-button, .coin-pay .tamt::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .coin-pay .tamt:focus { outline: 2px solid var(--mx-yellow, #FFD23F); outline-offset: -2px; }
+    .coin-pay .cp-unit { background: var(--mx-yellow, #FFD23F); font-weight: 900; font-size: 12px; padding: 0 8px; display: inline-flex; align-items: center; border-left: 2px solid var(--mx-line, #1B1416); }
+    .task-row { align-items: center; }
     .task-fold { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px 10px; border: 1.5px dashed #d9cdbb; border-radius: 10px; background: #fff;
       font-weight: 900; font-size: calc(13px * var(--fs)); color: var(--mx-ink); text-align: left; }
     .task-fold i.bi-chevron-down { transition: transform .2s; }
@@ -5403,11 +5412,16 @@
                   <button class="btn btn-sm btn-line" onclick="resolveSelected('${esc(t.id)}', false)">勾選的全部失敗</button>
                 </div>` : ''}
                 <div class="mt-2">${t.takers.map(x => `
-                  <div class="acc-row"><span>${x.status === '進行中' ? `<input type="checkbox" class="form-check-input m-0 me-2 tsel" data-task="${esc(t.id)}" value="${esc(x.entryId)}">` : ''}${esc(x.name)} <span class="tag tag-line ms-1">${esc(x.status)}</span></span>
-                    ${x.status === '進行中' ? `<span class="d-flex gap-2 align-items-center">
-                      <span class="small">+</span><input type="number" class="form-control form-control-sm tamt" data-task="${esc(t.id)}" data-entry="${esc(x.entryId)}" style="width:68px" min="0" max="1000" value="${t.reward}" title="這位成功時發的米幣（預設 ${t.reward}）">
-                      <button class="btn btn-sm btn-mixcin" onclick="resolveEntry('${esc(x.entryId)}', true)">成功</button>
-                      <button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button></span>` : ''}
+                  <div class="acc-row task-row">
+                    <span class="d-flex align-items-center flex-wrap gap-2">${x.status === '進行中' ? `<input type="checkbox" class="form-check-input m-0 tsel" data-task="${esc(t.id)}" value="${esc(x.entryId)}">` : ''}<b>${esc(x.name)}</b>
+                    ${x.status === '進行中' ? `<span class="coin-pay">
+                        <button type="button" class="cp-go" onclick="resolveEntry('${esc(x.entryId)}', true)"><i class="bi bi-check-lg"></i>成功</button>
+                        <button type="button" class="cp-step" onclick="stepAmt('${esc(x.entryId)}',-1)" aria-label="減少">−</button>
+                        <input type="number" inputmode="numeric" class="tamt" data-task="${esc(t.id)}" data-entry="${esc(x.entryId)}" min="0" max="1000" value="${t.reward}" aria-label="發放米幣">
+                        <button type="button" class="cp-step" onclick="stepAmt('${esc(x.entryId)}',1)" aria-label="增加">＋</button>
+                        <span class="cp-unit">米幣</span>
+                      </span>` : `<span class="tag ${x.status === '成功' ? 'tag-soft' : 'tag-line'}">${esc(x.status)}</span>`}</span>
+                    ${x.status === '進行中' ? `<button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button>` : ''}
                   </div>`).join('')}</div></div>`;
               })() : ''}
             </div>`).join('') : '<div class="board-empty">還沒有任務</div>';
@@ -5465,6 +5479,10 @@
         if (c.dataset.task !== taskId || !c.checked) return;
         const inp = document.querySelector(`.tamt[data-entry="${c.value}"]`); if (inp) inp.value = v;
       });
+    }
+    function stepAmt(entryId, d) {
+      const el = document.querySelector(`.tamt[data-entry="${entryId}"]`);
+      if (el) el.value = Math.max(0, Math.min(1000, (Number(el.value) || 0) + d));
     }
     const taskAmtOf = entryId => { const el = document.querySelector(`.tamt[data-entry="${entryId}"]`); return el && el.value !== '' ? Number(el.value) : ''; };
     function taskSelAll(taskId, on) {
