@@ -783,7 +783,16 @@
     /* 電腦版：分頁按鈕自動換行，全部看得到 */
     @media (min-width: 768px) {
       .mx-tabs { flex-wrap: wrap; overflow: visible; row-gap: 12px; padding-right: 130px; }
+      .tabs-all-btn { display: none !important; }
     }
+    /* 手機版：「全部功能」一次展開所有分頁 */
+    .tabs-wrap { display: flex; align-items: flex-start; gap: 8px; }
+    .tabs-wrap .mx-tabs { flex: 1; min-width: 0; }
+    .tabs-all-btn { flex: none; background: var(--mx-ink); color: #fff; border: 2.5px solid var(--mx-line); border-radius: 14px; box-shadow: 3px 3px 0 var(--mx-line); padding: 7px 12px; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .tabs-all-btn.on { background: var(--mx-yellow); color: var(--mx-ink); }
+    .mx-tabs.expanded { flex-wrap: wrap; overflow: visible; row-gap: 10px; }
+    .dm-foot { align-items: flex-end; }
+    .dm-foot textarea { resize: none; overflow-y: auto; min-height: 42px; max-height: 160px; line-height: 1.5; }
     .gate-mixy { position: absolute; right: 6%; bottom: 0; width: 246px; pointer-events: none; }
     .gate-card { border: 3px solid var(--mx-line); border-radius: 26px; box-shadow: 6px 6px 0 var(--mx-line); }
     .lb-pts { color: var(--mx-red); }
@@ -953,6 +962,7 @@
         </div>
       </div>
 
+      <div class="tabs-wrap">
       <ul class="nav mx-tabs" id="mainTab" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-target="#tab-home" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z" fill="#FFD84D"/><path d="M10 20v-5h4v5" fill="#fff"/></svg>大廳</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-booking" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#fff"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 14.5l2.2 2.2 4.5-4.5" stroke="#AF001A"/></svg>課程預約</button></li>
@@ -967,6 +977,8 @@
         <li class="nav-item d-none" id="rollcallTabItem"><button class="nav-link" data-bs-target="#tab-rollcall" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="3" fill="#fff"/><path d="M9 3.5h6v3H9z" fill="#FFD84D"/><path d="M8.5 13l2.2 2.2 4.5-4.5" stroke="#AF001A"/></svg>點名</button></li>
         <li class="nav-item d-none" id="staffTabItem"><button class="nav-link" data-bs-target="#tab-staff" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="#AF001A"/><path d="M9 12l2 2 4-4" stroke="#fff"/></svg>員工後台</button></li>
       </ul>
+      <button type="button" class="tabs-all-btn" id="tabsAllBtn" onclick="toggleAllTabs()" aria-expanded="false"><i class="bi bi-grid-3x3-gap-fill"></i><span>全部功能</span></button>
+      </div>
     </div>
   </section>
 
@@ -1258,7 +1270,7 @@
               <div class="dm-head" id="dmHead"><span style="color:var(--mx-muted)">選擇一位團員開始聊天</span></div>
               <div class="dm-body" id="dmBody"></div>
               <div class="dm-foot">
-                <input type="text" class="form-control" id="dmInput" maxlength="1000" placeholder="輸入訊息…" onkeydown="if(event.key==='Enter'&&!event.isComposing){sendDm();}">
+                <textarea class="form-control" id="dmInput" rows="1" maxlength="1000" placeholder="輸入訊息…（Shift+Enter 換行）" oninput="autoGrow(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&!/Mobi|Android|iPhone/i.test(navigator.userAgent)){event.preventDefault();sendDm();}"></textarea>
                 <button class="btn btn-mixcin" type="button" onclick="sendDm()"><i class="bi bi-send-fill"></i></button>
               </div>
             </div>
@@ -4935,12 +4947,21 @@
         .catch(err => toast(errMsg(err), true));
     }
 
+    function autoGrow(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; }
+    function toggleAllTabs(force) {
+      const ul = document.getElementById('mainTab'), btn = document.getElementById('tabsAllBtn');
+      const on = typeof force === 'boolean' ? force : !ul.classList.contains('expanded');
+      ul.classList.toggle('expanded', on); btn.classList.toggle('on', on);
+      btn.setAttribute('aria-expanded', on); btn.querySelector('span').textContent = on ? '收合' : '全部功能';
+    }
+    document.addEventListener('shown.bs.tab', e => { if (e.target.closest && e.target.closest('#mainTab')) toggleAllTabs(false); });
+
     function sendDm() {
       const input = document.getElementById('dmInput');
       const text = input.value.trim();
       if (!text || !dmOther) return;
       api('sendMessage', currentNo, dmOther, text, idToken)
-        .then(() => { input.value = ''; openThread(dmOther); })
+        .then(() => { input.value = ''; autoGrow(input); openThread(dmOther); })
         .catch(err => toast(errMsg(err), true));
     }
 
