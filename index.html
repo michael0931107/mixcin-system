@@ -2434,6 +2434,18 @@
           return clone(t.list || []).map(x => Object.assign(x, { myStatus: st[x.id] || '' }));
         });
       }),
+      // 悄悄話：只讀自己綁定的團員（員工查閱別人的仍走 Apps Script）
+      getThreads: (asNo) => fsAcct().then(acct => {
+        const no = String(asNo || '').toUpperCase();
+        if ((acct.nos || []).indexOf(no) < 0) throw new Error('not mine');
+        return fsDoc('dm/' + no, 1500).catch(e => { if (/no doc/.test(e.message)) return { threads: [] }; throw e; })
+          .then(d => fsFillAvatars(clone(d.threads || [])));
+      }),
+      getThread: (asNo, otherNo) => fsAcct().then(acct => {
+        const no = String(asNo || '').toUpperCase(), other = String(otherNo || '').toUpperCase();
+        if ((acct.nos || []).indexOf(no) < 0) throw new Error('not mine');
+        return fsDoc('dmt/' + no + '_' + other, 1500).then(d => fsFillAvatars(clone(d)).then(x => ({ readOnly: false, fromFs: true, other: x.other, messages: x.messages || [] })));
+      }),
       getPointHistory: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => ({ balance: u.points, history: u.history || [] })),
       myRedemptions: (asNo) => fsAcct().then(acct => {
         const no = fsPickNo(acct, asNo);
@@ -2632,6 +2644,8 @@
       cancelBigSession: ['sessionId', 'cancel', 'notify', 'idToken'],
       saveBigMembers: ['classId', 'names', 'idToken'],
       bigFromFitbook: ['rows', 'idToken'],
+      markThreadRead: ['asNo', 'otherNo', 'idToken'],
+      publishAllDms: ['idToken'],
       getSession: ['idToken'],
       bootstrap: ['asNo', 'idToken'],
       redeemShopItem: ['itemId', 'qty', 'asNo', 'idToken'],
@@ -2737,7 +2751,7 @@
       if (fbUser && 'idToken' in req) { try { req.idToken = await fbUser.getIdToken(); } catch (e) { /* 用原本的 */ } }
       const busy = !READ_ONLY_API.test(fn);
       const slowRead = !busy && (fn in BUSY_READ);
-      const quiet = fn === 'createPost' || fn === 'sendMessage';   // 討論區發言：畫面先顯示，背景送出，不擋畫面
+      const quiet = fn === 'createPost' || fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言：畫面先顯示，背景送出，不擋畫面
       if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = window.FB_ON && fbUser && (busy || fn === 'getThread');
@@ -3973,10 +3987,14 @@
     function applyLinked(list) {
       {
           myLinkedList = list || [];
-          if (!myLinkedList.some(m => m.studentNo === currentNo)) currentNo = myLinkedList[0] ? myLinkedList[0].studentNo : '';
-          const many = myLinkedList.length > 1;
+          // 員工可以切回「員工身分」（不代表任何團員）；選擇記在這台裝置
+          const staffAs = !!(session && session.isStaff) && myLinkedList.length > 0;
+          let pref = null; try { pref = localStorage.getItem('mx_as'); } catch (e) {}
+          if (staffAs && pref === 'STAFF') currentNo = '';
+          else if (!myLinkedList.some(m => m.studentNo === currentNo)) currentNo = (pref && myLinkedList.some(m => m.studentNo === pref)) ? pref : (staffAs ? '' : (myLinkedList[0] ? myLinkedList[0].studentNo : ''));
+          const many = myLinkedList.length > 1 || staffAs;
           document.getElementById('asBox').classList.toggle('d-none', !many);
-          document.getElementById('asSelect').innerHTML = myLinkedList.map(m =>
+          document.getElementById('asSelect').innerHTML = (staffAs ? `<option value="" ${!currentNo ? 'selected' : ''}>員工身分（後台管理）</option>` : '') + myLinkedList.map(m =>
             `<option value="${esc(m.studentNo)}" ${m.studentNo === currentNo ? 'selected' : ''}>${esc(m.name)}${m.relation === '家長' ? '（家長）' : ''}</option>`).join('');
           document.getElementById('regChildSelectorBox').classList.toggle('d-none', !many);
           document.getElementById('regChildSelect').innerHTML = myLinkedList.map(m => `<option value="${esc(m.studentNo)}">${esc(m.name)}</option>`).join('');
@@ -3988,6 +4006,8 @@
 
     function onChangeAs() {
       currentNo = document.getElementById('asSelect').value;
+      try { localStorage.setItem('mx_as', currentNo || 'STAFF'); } catch (e) {}
+      if (typeof loadMyBig === 'function') loadMyBig();
       dmReadOnly = false; dmOther = '';
       checkEnrollment(true);
       updateHeroAndLabels();
@@ -4956,6 +4976,7 @@
       if (staffOnly && !dmReadOnly) return;
       if (!dmReadOnly) dmViewNo = currentNo;
       document.getElementById('dmNewSelect').classList.toggle('d-none', dmReadOnly);
+      if (!dmReadOnly && dmViewNo && window.FB_ON) watchDmList(dmViewNo);
       api('getThreads', dmViewNo, idToken)
         .then(list => {
           dmThreads = list;
@@ -4984,6 +5005,35 @@
       body.scrollTop = body.scrollHeight;
       document.querySelector('.dm-foot').classList.toggle('d-none', res.readOnly);
     }
+    // 對話開著時即時收到新訊息（Firestore 推送）
+    let dmWatch = null, dmWatchKey = '', dmListWatch = null, dmListKey = '';
+    function watchThread(asNo, other) {
+      const key = asNo + '_' + other;
+      if (dmWatchKey === key || typeof fsWatchDoc !== 'function') return;
+      if (dmWatch) { try { dmWatch(); } catch (e) {} }
+      dmWatchKey = key;
+      let first = true;
+      dmWatch = fsWatchDoc('dmt/' + key, d => {
+        if (first) { first = false; return; }
+        const ck = asNo + '|' + other;
+        const old = dmCache[ck];
+        const res = { readOnly: false, fromFs: true, other: old ? old.other : d.other, messages: d.messages || [] };
+        dmCache[ck] = res;
+        if (dmOther === other && document.getElementById('tab-dm').classList.contains('active')) {
+          drawThread(res, dmPending[ck]);
+          const last = res.messages[res.messages.length - 1];
+          if (last && !last.fromMe) api('markThreadRead', asNo, other, idToken).catch(() => {});
+        }
+      });
+    }
+    function watchDmList(asNo) {
+      if (dmListKey === asNo || typeof fsWatchDoc !== 'function') return;
+      if (dmListWatch) { try { dmListWatch(); } catch (e) {} }
+      dmListKey = asNo;
+      let first = true;
+      dmListWatch = fsWatchDoc('dm/' + asNo, () => { if (first) { first = false; return; } if (document.getElementById('tab-dm').classList.contains('active')) loadDm(); });
+    }
+
     function openThread(no, skipList) {
       if (!no) return;
       dmOther = no;
@@ -4996,8 +5046,14 @@
         body.innerHTML = '<div class="board-empty text-center"><span class="spinner-border spinner-border-sm me-2"></span>載入對話中…</div>';
       }
       document.querySelectorAll('.thread-item').forEach(el => el.classList.toggle('on', el.dataset.no === no));
-      const p = api('getThread', dmViewNo || currentNo, no, idToken)
-        .then(res => { dmCache[ck] = res; if (dmOther === no) drawThread(res, dmPending[ck]); })
+      const asNo = dmViewNo || currentNo;
+      const p = api('getThread', asNo, no, idToken)
+        .then(res => {
+          dmCache[ck] = res; if (dmOther === no) drawThread(res, dmPending[ck]);
+          const t = (dmThreads || []).find(x => x.other === no);
+          if (res.fromFs && t && t.unread) { t.unread = 0; api('markThreadRead', asNo, no, idToken).then(() => loadDm()).catch(() => {}); }
+          if (res.fromFs) watchThread(asNo, no);
+        })
         .catch(err => toast(errMsg(err), true));
       if (!skipList) loadDm();   // 同時更新左邊列表（不用等對話載完）
       return p;
@@ -5355,7 +5411,7 @@
       const dl = (a && a.deadlines) || [];
       let mine = ((a && a.mine) || []).filter(x => x.kind !== '大團課');
       const nb = myBig && myBig.enrolled && myBig.upcoming && myBig.upcoming.find(x => x.state !== '停課');
-      if (nb) mine.push({ kind: '大團課', date: nb.date, time: myBig.cls.start + '–' + myBig.cls.end, title: myBig.cls.title, where: '', leave: nb.state === '請假' });
+      if (nb) mine.push({ kind: '大團課', date: nb.date, time: (nb.start || myBig.cls.start) + '–' + (nb.end || myBig.cls.end), title: nb.title || myBig.cls.title, where: '', leave: nb.state === '請假' });
       mine = mine.sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 6);
       card.classList.toggle('d-none', !dl.length && !mine.length);
       const KTAG = { '活動': 'tag-soft', '排練': 'tag-gold', '大團課': 'tag-gray' };
@@ -5384,7 +5440,7 @@
       const el = document.getElementById('bigCard'), d = myBig;
       if (!d || !d.enrolled) { el.classList.add('d-none'); return; }
       el.classList.remove('d-none');
-      const c = d.cls, st = d.stats;
+      const c = d.cls, st = d.stats, multi = (d.classes || []).length > 1;
       const row = x => {
         let act = '';
         if (x.state === '請假' && x.canLeave) act = `<button class="btn-mini" onclick="cancelBigLeave('${esc(x.leaveId)}')">取消請假</button>`;
@@ -5392,7 +5448,7 @@
         else if (x.canExplain) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',true)">填寫缺席原因</button>`;
         else if (x.status === 'scheduled' && x.state === '未上課') act = '<span class="small" style="color:var(--mx-muted)">已過請假期限</span>';
         return `<div class="board-item">${dateBox(x.date)}
-          <div class="flex-grow-1"><span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
+          <div class="flex-grow-1">${multi ? `<div class="small fw-bold">${esc(x.title)} ${esc(x.start)}–${esc(x.end)}</div>` : ''}<span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
             ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
             ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}</div>
           <div class="text-nowrap">${act}</div></div>`;
@@ -5401,8 +5457,8 @@
       el.innerHTML = `
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
           <div><div class="eyebrow">My Team Class</div>
-            <h4 class="fw-bold m-0">${esc(c.title)}</h4>
-            <div class="small" style="color:var(--mx-muted)">每週${WD[c.weekday]} ${esc(c.start)}–${esc(c.end)}${c.place ? ' · ' + esc(c.place) : ''} · ${esc(d.name)}</div></div>
+            <h4 class="fw-bold m-0">${multi ? d.classes.map(x => esc(x.title)).join('、') : esc(c.title)}</h4>
+            <div class="small" style="color:var(--mx-muted)">${(d.classes || [c]).map(x => `每週${WD[x.weekday]} ${esc(x.start)}–${esc(x.end)}`).join('；')} · ${esc(d.name)}</div></div>
           <div class="d-flex gap-2 text-center">
             <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-ink)">${st.present}</div><div class="small">出席</div></div>
             <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:#B7791F">${st.leave}</div><div class="small">請假</div></div>
@@ -5468,7 +5524,7 @@
             <b>出缺勤統計（${c.members.length} 人）</b>
             <div class="table-responsive" style="max-height:420px"><table class="table table-sm mb-0"><thead><tr><th>姓名</th><th>出席</th><th>請假</th><th>缺席</th><th>出席率</th></tr></thead><tbody>${memRows || '<tr><td colspan="5" class="board-empty">還沒有名單</td></tr>'}</tbody></table></div>
             <details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">編輯這班名單</summary>
-              <div class="small my-1" style="color:var(--mx-muted)">一行一個本名（要和團員名單相同）。存檔後會整批取代；如果某人原本在別班，會自動移過來。</div>
+              <div class="small my-1" style="color:var(--mx-muted)">一行一個本名（要和團員名單相同）。存檔後會整批取代這班名單。一人可以同時上多班（例如工作人員或測試帳號）。</div>
               <textarea class="form-control form-control-sm" id="bigNames" rows="8">${esc(c.members.map(m => m.name).join('\n'))}</textarea>
               <button type="button" class="btn btn-mixcin btn-sm mt-2" onclick="saveBigNames()">儲存名單</button>
             </details>
@@ -5481,7 +5537,7 @@
       api('saveBigMembers', bigSel, names, idToken).then(r => {
         toast(`名單已儲存（${r.count} 人）`);
         if (r.unknown.length) toast('找不到這些名字：' + r.unknown.join('、'), true);
-        if (r.moved.length) toast('已從別班移過來：' + r.moved.join('、'));
+        if (r.moved.length) toast('這些人同時上多班：' + r.moved.join('、'));
         loadBigAdmin();
       }).catch(err => toast(errMsg(err), true));
     }
