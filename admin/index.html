@@ -612,7 +612,7 @@ const ICON = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
 
 const isViewer = () => !!(S.me && S.me.role === '僅觀看');
-const RO_BLOCK = ['myAvatar', 'setAvatar', 'clearAvatar', 'boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'closePhotoDel', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
+const RO_BLOCK = ['myAvatar', 'setAvatar', 'clearAvatar', 'boardPost', 'boardDone', 'boardUndo', 'boardDel', 'boardReply', 'boardDelReply', 'boardPin', 'syncShifts', 'toggleTask', 'closePhotoDel', 'manageTpl', 'editTpl', 'delTpl', 'editLog', 'delLog', 'newShiftOn', 'swapShift', 'swapUndo', 'delShift', 'copyWeek', 'newBooking', 'approve', 'cancelBk', 'delBk', 'editBk', 'shootEdit', 'editCourse', 'continueCourse', 'endCourse', 'enrollStudent', 'newCourseCat', 'extendCourse', 'mkFolder', 'renameCourseCat', 'videoEdit', 'videoNext', 'reportEdit', 'partEdit', 'partDel', 'moveCourses', 'delCourse', 'editEvent', 'delEvent', 'editAdmin', 'delAdmin', 'enrollSet', 'payEdit', 'ytSync', 'subsEdit'];
 const VIEWS = [
   { id: 'dashboard', name: '今日總覽', icon: 'dashboard' },
   { id: 'board', name: '布告欄', icon: 'board' },
@@ -1223,7 +1223,7 @@ function editWorklog(id) {
 function viewShifts() {
   S.shiftMode = S.shiftMode || 'week';
   if (!S.monthStart) S.monthStart = S.today.slice(0, 8) + '01';
-  setHead('班表和「MIXCIN 員工排班」Google 日曆雙向同步：直接在日曆上改名字、拖時間、刪除或新增，約 5 分鐘內會自動帶回來', `<button class="btn btn-ghost btn-sm" data-act="syncShifts">🔄 從日曆同步</button>` + (S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : ''));
+  setHead('班表和「MIXCIN 員工排班」Google 日曆雙向同步：直接在日曆上改名字、拖時間、刪除或新增，約 5 分鐘內會自動帶回來', `<button class="btn btn-ghost btn-sm" data-act="syncShifts">🔄 從日曆同步</button><button class="btn btn-ghost btn-sm" data-act="swapLog">📋 換班紀錄</button>` + (S.isManager ? `<button class="btn btn-ghost btn-sm" data-act="copyWeek">複製本週到下週</button><button class="btn btn-red" data-act="editShift" data-id="">＋ 新增班表</button>` : ''));
   $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
       <div class="seg">${[['week', '週表'], ['month', '月表']].map(([k, n]) => `<button data-act="shiftMode" data-id="${k}" class="${S.shiftMode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="datenav"><button class="btn btn-ghost btn-sm" data-act="shiftNav" data-id="-1" id="navPrev"></button>
@@ -1310,7 +1310,7 @@ function loadMonth() {
 }
 
 function editShift(id, date) {
-  if (!S.isManager) { const s = (CACHE.shifts || []).find(x => x.id === id); if (s) toast(`${s.name}｜${s.venue}｜${s.start}–${s.end}${s.note ? '｜' + s.note : ''}`); return; }
+  if (!S.isManager) { const s = (CACHE.shifts || []).find(x => x.id === id); if (s && !isViewer() && s.date >= S.today) return swapShift(id); if (s) toast(`${s.name}｜${s.venue}｜${s.start}–${s.end}${s.note ? '｜' + s.note : ''}`); return; }
   const s = (CACHE.shifts || []).find(x => x.id === id) || { date: date || S.today, start: '13:00', end: '22:00', venue: S.venues[0] };
   let savedN = 0;
   openModal(id ? '編輯班表' : '新增班表', `
@@ -1327,7 +1327,7 @@ function editShift(id, date) {
     ${id ? '' : `<div id="shExtra"></div>
     <button type="button" class="btn btn-ghost btn-sm" id="shAddRow">＋ 同一位員工再新增一班</button>`}`,
     {
-      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delShift" data-id="${esc(id)}">刪除</button>` : '',
+      submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delShift" data-id="${esc(id)}">刪除</button><button type="button" class="btn btn-ghost" data-act="swapShift" data-id="${esc(id)}">🔁 換班</button>` : '',
       onSubmit: (f, form) => {
         const extra = id ? [] : [...form.querySelectorAll('.sh-row')].map(r => {
           const g = n => r.querySelector(`[data-f=${n}]`).value;
@@ -1362,6 +1362,71 @@ function editShift(id, date) {
       form.querySelectorAll('.sh-row b').forEach((b, i) => { b.textContent = `第 ${i + 2} 班`; });
     });
     $('#shExtra').appendChild(div);
+  });
+}
+
+/* ---------- 換班：代班／互換，留下換班紀錄 ---------- */
+function swapShift(id) {
+  const a = (CACHE.shifts || []).find(x => x.id === id); if (!a) return;
+  const names = [...new Set(S.staff.concat((CACHE.shifts || []).map(x => x.name)))].filter(n => n && n !== a.name);
+  openModal('🔁 換班', `
+    <div class="banner">目前：<b>${esc(a.name)}</b>｜${esc(a.date)} ${esc(a.start)}–${esc(a.end)}｜${esc(a.venue)}</div>
+    <div class="seg" id="swType" style="margin:10px 0"><button type="button" class="on" data-t="代班">🙋 找人代班</button><button type="button" data-t="互換">🔄 跟別人的班互換</button></div>
+    <div id="swDai" class="field"><label>由誰接這個班</label><input class="input" id="swTo" list="swNames" placeholder="輸入或選擇員工">
+      <datalist id="swNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+    <div id="swHu" class="field" style="display:none"><label>要交換的班（前 7 天到後 30 天）</label><select class="input" id="swB"><option value="">載入中…</option></select></div>
+    <div class="field"><label>換班原因（必填，會留在換班紀錄）</label><input class="input" id="swReason" maxlength="200" placeholder="例如：家裡有事，已和對方說好"></div>
+    <div class="muted" style="font-size:.82rem">送出後立即生效並同步到員工排班日曆；所有換班都會記錄在「📋 換班紀錄」，主管可撤銷。</div>`,
+    {
+      submit: '確認換班',
+      onSubmit: (f, form) => {
+        const type = form.querySelector('#swType .on').dataset.t;
+        const reason = form.querySelector('#swReason').value.trim();
+        const body = { type, aId: id, reason };
+        if (type === '代班') body.toName = form.querySelector('#swTo').value.trim(); else body.bId = form.querySelector('#swB').value;
+        if (type === '代班' && !body.toName) { toast('請填寫由誰接班', 'err'); return Promise.reject(new Error('x')); }
+        if (type === '互換' && !body.bId) { toast('請選擇要交換的班', 'err'); return Promise.reject(new Error('x')); }
+        if (!reason) { toast('請填寫換班原因', 'err'); return Promise.reject(new Error('x')); }
+        return api('adminSwapShift', body).then(r => { afterWrite('shifts'); toast(r.message || '換班完成', 'ok'); loadShifts(); });
+      }
+    });
+  const m = $('#modalRoot');
+  let loaded = false;
+  m.querySelectorAll('#swType button').forEach(b => b.addEventListener('click', () => {
+    m.querySelectorAll('#swType button').forEach(x => x.classList.toggle('on', x === b));
+    const hu = b.dataset.t === '互換';
+    m.querySelector('#swDai').style.display = hu ? 'none' : '';
+    m.querySelector('#swHu').style.display = hu ? '' : 'none';
+    if (hu && !loaded) {
+      loaded = true;
+      api('adminListShifts', addDays(a.date, -7), addDays(a.date, 30)).then(r => {
+        const list = (r.items || []).filter(x => x.name !== a.name && x.date >= S.today);
+        const sel = m.querySelector('#swB'); if (!sel) return;
+        sel.innerHTML = list.length ? '<option value="">請選擇</option>' + list.map(x => `<option value="${esc(x.id)}">${esc(x.date.slice(5))}（${WEEK[new Date(x.date + 'T12:00:00').getDay()]}）${esc(x.start)}–${esc(x.end)}｜${esc(x.name)}｜${esc(x.venue)}</option>`).join('') : '<option value="">這段期間沒有其他人的班</option>';
+      }).catch(() => { loaded = false; });
+    }
+  }));
+}
+function swapLog() {
+  openModal('📋 換班紀錄', '<div id="swLog"><div class="loading">載入中…</div></div>', { wide: true, buttons: '<button type="button" class="btn btn-ghost" data-act="closeModal">關閉</button>' });
+  api('adminListShiftSwaps').then(r => renderSwapLog(r.items || []));
+}
+function renderSwapLog(items) {
+  CACHE.swaps = items;
+  const box = $('#swLog'); if (!box) return;
+  box.innerHTML = items.length ? `<table class="tbl m-cards"><thead><tr><th>登記時間</th><th>類型</th><th>內容</th><th>原因</th><th>登記人</th><th>狀態</th><th></th></tr></thead><tbody>
+    ${items.map(x => `<tr><td class="num nw">${esc(x.at)}</td><td><span class="chip ${x.type === '互換' ? 'chip-yellow' : 'chip-gray'}">${esc(x.type)}</span></td>
+      <td class="m-full">${esc(x.aDesc)}：<b>${esc(x.aFrom)} → ${esc(x.aTo)}</b>${x.bId ? `<br>${esc(x.bDesc)}：<b>${esc(x.bFrom)} → ${esc(x.bTo)}</b>` : ''}</td>
+      <td>${esc(x.reason)}</td><td>${esc(x.by)}</td>
+      <td>${x.status === '已生效' ? '<span class="chip chip-green">已生效</span>' : `<span class="chip chip-gray">已撤銷</span><div class="muted" style="font-size:.75rem">${esc(x.undoBy)} ${esc(x.undoAt)}</div>`}</td>
+      <td class="m-act">${S.isManager && x.status === '已生效' ? `<button class="btn btn-ghost btn-sm" data-act="swapUndo" data-id="${esc(x.id)}">撤銷</button>` : ''}</td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">還沒有換班紀錄</div>';
+}
+function swapUndo(id) {
+  const x = (CACHE.swaps || []).find(i => i.id === id); if (!x) return;
+  confirmBox('撤銷這次換班？', `<p>${esc(x.aDesc)}：${esc(x.aTo)} → 換回 <b>${esc(x.aFrom)}</b>${x.bId ? `<br>${esc(x.bDesc)}：${esc(x.bTo)} → 換回 <b>${esc(x.bFrom)}</b>` : ''}</p>`, '撤銷').then(ok => {
+    if (!ok) return;
+    api('adminUndoShiftSwap', id).then(r => { toast(r.message || '已撤銷', 'ok'); afterWrite('shifts'); renderSwapLog(r.items || []); if (S.view === 'shifts') loadShifts(); });
   });
 }
 
@@ -3199,6 +3264,9 @@ document.addEventListener('click', e => {
     },
     editShift: () => editShift(id),
     newShiftOn: () => editShift('', id),
+    swapShift: () => swapShift(id),
+    swapLog: () => swapLog(),
+    swapUndo: () => swapUndo(id),
     delShift: () => confirmBox('刪除這個班？', '<p>日曆上的班也會一起刪除。</p>', '刪除').then(ok => ok && api('adminDeleteShift', id).then(() => { afterWrite('shifts'); closeModal(); toast('已刪除', 'ok'); loadShifts(); })),
     myAvatar: () => pickAvatar(S.me.email),
     setAvatar: () => { closeModal(); pickAvatar(id); },
