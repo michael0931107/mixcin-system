@@ -1312,6 +1312,7 @@ function loadMonth() {
 function editShift(id, date) {
   if (!S.isManager) { const s = (CACHE.shifts || []).find(x => x.id === id); if (s) toast(`${s.name}｜${s.venue}｜${s.start}–${s.end}${s.note ? '｜' + s.note : ''}`); return; }
   const s = (CACHE.shifts || []).find(x => x.id === id) || { date: date || S.today, start: '13:00', end: '22:00', venue: S.venues[0] };
+  let savedN = 0;
   openModal(id ? '編輯班表' : '新增班表', `
     <div class="grid g2">
       <div class="field"><label>員工</label><input class="input" name="name" list="staffList" value="${esc(s.name || '')}" required>
@@ -1322,11 +1323,46 @@ function editShift(id, date) {
       <div class="field"><label>上班時間</label><select class="input" name="start">${timeOpts(s.start)}</select></div>
       <div class="field"><label>下班時間</label><select class="input" name="end">${timeOpts(s.end)}</select></div>
     </div>
-    <div class="field"><label>工作項目 / 備註</label><input class="input" name="note" value="${esc(s.note || '')}"></div>`,
+    <div class="field"><label>工作項目 / 備註</label><input class="input" name="note" value="${esc(s.note || '')}"></div>
+    ${id ? '' : `<div id="shExtra"></div>
+    <button type="button" class="btn btn-ghost btn-sm" id="shAddRow">＋ 同一位員工再新增一班</button>`}`,
     {
       submit: '儲存並同步日曆', left: id ? `<button class="btn btn-danger left" data-act="delShift" data-id="${esc(id)}">刪除</button>` : '',
-      onSubmit: f => api('adminSaveShift', Object.assign({ id }, f)).then(() => { afterWrite('shifts'); toast('班表已同步到日曆', 'ok'); loadShifts(); })
+      onSubmit: (f, form) => {
+        const extra = id ? [] : [...form.querySelectorAll('.sh-row')].map(r => {
+          const g = n => r.querySelector(`[data-f=${n}]`).value;
+          return { name: f.name, email: f.email, date: g('date'), venue: g('venue'), start: g('start'), end: g('end'), note: g('note') };
+        });
+        const bad = [f].concat(extra).find(x => !x.date || x.start >= x.end);
+        if (bad) { toast(!bad.date ? '每一班都要填日期' : `${bad.date} 的下班時間要晚於上班時間`, 'err'); return Promise.reject(new Error('invalid')); }
+        const all = [Object.assign({ id }, f)].concat(extra);
+        // 中途失敗再按一次時，已存好的班不會重複新增
+        return all.reduce((p, x, i) => p.then(() => i < savedN ? null : api('adminSaveShift', x).then(() => { savedN = i + 1; })), Promise.resolve())
+          .then(() => { afterWrite('shifts'); toast(all.length > 1 ? `已新增 ${all.length} 個班，並同步到日曆` : '班表已同步到日曆', 'ok'); loadShifts(); });
+      }
     });
+  const addBtn = $('#shAddRow');
+  if (addBtn) addBtn.addEventListener('click', () => {
+    const form = addBtn.closest('form'), rows = form.querySelectorAll('.sh-row');
+    const last = rows.length ? rows[rows.length - 1] : null;
+    const pv = n => last ? last.querySelector(`[data-f=${n}]`).value : (form.elements[n] || {}).value;
+    const d = pv('date') ? addDays(pv('date'), 1) : S.today;
+    const div = document.createElement('div');
+    div.className = 'sh-row card'; div.style.cssText = 'padding:12px 14px;margin:10px 0;position:relative';
+    div.innerHTML = `<div class="row" style="margin-bottom:6px"><b>第 ${rows.length + 2} 班</b><span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm sh-del">移除</button></div>
+      <div class="grid g2">
+        <div class="field"><label>日期</label><input class="input" type="date" data-f="date" value="${esc(d)}"></div>
+        <div class="field"><label>負責場館</label><select class="input" data-f="venue">${venueOpts(pv('venue'))}</select></div>
+        <div class="field"><label>上班時間</label><select class="input" data-f="start">${timeOpts(pv('start'))}</select></div>
+        <div class="field"><label>下班時間</label><select class="input" data-f="end">${timeOpts(pv('end'))}</select></div>
+      </div>
+      <div class="field"><label>工作項目 / 備註</label><input class="input" data-f="note" value="${esc(pv('note') || '')}"></div>`;
+    div.querySelector('.sh-del').addEventListener('click', () => {
+      div.remove();
+      form.querySelectorAll('.sh-row b').forEach((b, i) => { b.textContent = `第 ${i + 2} 班`; });
+    });
+    $('#shExtra').appendChild(div);
+  });
 }
 
 /* ================================================================
