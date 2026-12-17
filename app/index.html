@@ -4957,7 +4957,7 @@
             <div>${nameHtml(p)}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(p.content, p.mentions)}</span></div>
             <div class="meta">${fmtWhen(p.createdAt)}${p.team ? ' · ' + groupHtml(p.team) : ''}
               <a href="#" onclick="toggleReply('${esc(p.id)}');return false;"><i class="bi bi-reply-fill"></i> 回覆</a>
-              ${p.replies.length > 2 ? `<a href="#" onclick="openThread('${esc(p.id)}');return false;"><i class="bi bi-chat-square-text"></i> 討論串（${p.replies.length}）</a>` : ''}
+              ${p.replies.length > 2 ? `<a href="#" onclick="openPostThread('${esc(p.id)}');return false;"><i class="bi bi-chat-square-text"></i> 討論串（${p.replies.length}）</a>` : ''}
               ${p.canDelete ? `<a href="#" onclick="removePost('${esc(p.id)}');return false;">刪除</a>` : ''}</div>
             ${threadRepliesHtml(p, false)}
             <div class="d-none gap-2 mt-2 mention-wrap" id="replybox-${esc(p.id)}">
@@ -4983,7 +4983,7 @@
       const shown = full || rs.length <= 2 ? rs : rs.slice(-2);
       const nameHtml = r => `<span class="who ${r.staff ? 'staff' : ''}">${staffName(r)}</span>${r.tag ? ` <span class="tag tag-gray">${esc(r.tag)}</span>` : ''}`;
       const more = !full && rs.length > 2
-        ? `<a href="#" class="th-more" onclick="openThread('${esc(p.id)}');return false;"><i class="bi bi-chat-dots"></i> 查看全部 ${rs.length} 則回覆，打開討論串</a>` : '';
+        ? `<a href="#" class="th-more" onclick="openPostThread('${esc(p.id)}');return false;"><i class="bi bi-chat-dots"></i> 查看全部 ${rs.length} 則回覆，打開討論串</a>` : '';
       return `<div class="ro-reply">${more}${shown.map(r => `<div class="th-item">
           ${r.staff ? `<span class="avatar avatar-xs" style="background:#fff"><img src="${STAR_IMG}" alt="" style="object-fit:contain"></span>` : avatarHtml(r.avatar, r.author, 'avatar-xs', r.character)}
           <div class="th-body">${nameHtml(r)}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(r.content, r.mentions)}</span>
@@ -5009,7 +5009,7 @@
       input.focus(); input.setSelectionRange(input.value.length, input.value.length);
     }
     let threadId = '';
-    function openThread(id) {
+    function openPostThread(id) {
       threadId = id;
       renderThread();
       bootstrap.Modal.getOrCreateInstance(document.getElementById('threadModal')).show();
