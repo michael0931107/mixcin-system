@@ -1882,12 +1882,12 @@
             <div class="mb-3">
               <div class="eyebrow">Weekend Team Class</div>
               <h4 class="fw-bold m-0">大團課出缺勤</h4>
-              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。下課後上傳 FitBook 約課明細，系統自動核對簽到、記缺席，並推播給沒到也沒請假的家長。</div>
+              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。下課後上傳 FitBook 約課明細，系統自動核對簽到、記曠課，並推播給沒到也沒請假的家長。</div>
             </div>
             <div class="tracker-box mb-3">
               <div class="row g-2 align-items-end">
                 <div class="col-md-7"><label class="form-label small mb-1">FitBook 約課明細（.xlsx）</label><input type="file" class="form-control form-control-sm" id="bigFbFile" accept=".xlsx,.xls,.csv"></div>
-                <div class="col-md-5"><button type="button" class="btn btn-mixcin btn-sm w-100" id="bigFbBtn" onclick="bigFitbookUpload()"><i class="bi bi-cloud-arrow-up me-1"></i>核對簽到並通知缺席</button></div>
+                <div class="col-md-5"><button type="button" class="btn btn-mixcin btn-sm w-100" id="bigFbBtn" onclick="bigFitbookUpload()"><i class="bi bi-cloud-arrow-up me-1"></i>核對簽到並通知曠課</button></div>
               </div>
               <div id="bigFbResult" class="small mt-2"></div>
             </div>
@@ -1898,6 +1898,7 @@
                 <input type="date" class="form-control form-control-sm" style="width:auto" id="bigDayDate" onchange="renderBigDay()">
                 <button type="button" class="btn-mini" onclick="bigDayStep(1)">下一堂 ›</button>
                 <button type="button" class="btn-mini" onclick="bigDayToday()">今天</button>
+                <button type="button" class="btn-mini ms-auto" onclick="refreshBigPaid(this)"><i class="bi bi-cash-coin me-1"></i>刷新繳費狀態</button>
               </div>
               <div id="bigDayCls" class="d-flex flex-wrap gap-2 mb-2"></div>
               <div id="bigDayBody"><div class="board-empty">載入中…</div></div>
@@ -2303,12 +2304,12 @@
       <div class="modal-content">
         <div class="modal-head-dark"><div class="small mb-1" style="opacity:.85" id="bsSub">大團課核對</div><h5 class="fw-bold m-0" id="bsHead">—</h5></div>
         <div class="modal-body px-4">
-          <div class="small mb-2" style="color:var(--mx-muted)">勾選有到的人。請假的人不用勾；其餘沒勾的會記缺席。</div>
+          <div class="small mb-2" style="color:var(--mx-muted)">勾選有到的人。請假的人不用勾；其餘沒勾的會記曠課。</div>
           <div class="d-flex gap-2 mb-2"><button type="button" class="btn-mini" onclick="bsAll(true)">全部有到</button><button type="button" class="btn-mini" onclick="bsAll(false)">全部清除</button></div>
           <div id="bsList"></div>
         </div>
         <div class="modal-footer border-0 pt-0 flex-column align-items-stretch">
-          <label class="small d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input m-0" id="bsNotify" checked>推播通知「缺席且沒請假」的團員與家長（同一堂只通知一次）</label>
+          <label class="small d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input m-0" id="bsNotify" checked>推播通知「曠課且沒請假」的團員與家長（同一堂只通知一次）</label>
           <div class="d-flex gap-2 justify-content-end">
             <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
             <button type="button" class="btn btn-mixcin" id="bsSave" onclick="saveBigSessionForm()">儲存並結算</button>
@@ -2909,6 +2910,7 @@
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
       setCoinPrivacy: ['studentNo', 'on', 'idToken'],
+      refreshBigPaid: ['idToken'],
       getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken'],
@@ -5822,7 +5824,7 @@
     }
 
     // ---------- 大團課：團員 / 家長 ----------
-    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '缺席': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
+    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '曠課': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
     let myBig = null;
     function loadMyBig() {
       const el = document.getElementById('bigCard');
@@ -5852,7 +5854,7 @@
           <div class="text-nowrap">${act}</div></div>`;
       };
       const need = d.past.filter(x => x.canExplain);
-      el.innerHTML = `
+      el.innerHTML = (d.unpaid ? `<div class="notice mb-3" style="border-color:var(--mx-red)"><i class="bi bi-exclamation-octagon-fill" style="color:var(--mx-red)"></i><div><b>尚未繳交 2027 團費</b>：繳費完成前無法在系統簽到大團課（不能上課）。已經繳費了？請聯絡教室行政確認。</div></div>` : '') + `
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
           <div><div class="eyebrow">My Team Class</div>
             <h4 class="fw-bold m-0">${multi ? d.classes.map(x => esc(x.title)).join('、') : esc(c.title)}</h4>
@@ -5860,11 +5862,11 @@
           <div class="d-flex gap-2 text-center">
             <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-ink)">${st.present}</div><div class="small">出席</div></div>
             <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:#B7791F">${st.leave}</div><div class="small">請假</div></div>
-            <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-red)">${st.absent}</div><div class="small">缺席</div></div>
+            <div class="px-3"><div class="fw-bold" style="font-size:1.4rem;color:var(--mx-red)">${st.absent}</div><div class="small">曠課</div></div>
           </div>
         </div>
-        ${need.length ? `<div class="alert alert-danger py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>有 ${need.length} 堂缺席還沒填原因，請在下方補填。</div>` : ''}
-        <div class="small mb-2" style="color:var(--mx-muted)">不能來請在<b>上課前 ${2} 小時</b>前請假；沒簽到也沒請假會記缺席，並通知家長。</div>
+        ${need.length ? `<div class="alert alert-danger py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>有 ${need.length} 堂曠課還沒填原因，請在下方補填。</div>` : ''}
+        <div class="small mb-2" style="color:var(--mx-muted)">不能來請在<b>上課前 ${2} 小時</b>前請假；沒簽到也沒請假會記曠課，並通知家長。</div>
         <div class="row g-3">
           <div class="col-md-6"><div class="small fw-bold mb-1">接下來的課</div><div class="board-list">${d.upcoming.length ? d.upcoming.map(row).join('') : '<div class="board-empty">沒有排定的課</div>'}</div></div>
           <div class="col-md-6"><div class="small fw-bold mb-1">最近紀錄</div><div class="board-list">${d.past.length ? d.past.map(row).join('') : '<div class="board-empty">還沒有上課紀錄</div>'}</div></div>
@@ -5874,7 +5876,7 @@
       document.getElementById('blSid').value = sid;
       document.getElementById('blSub').textContent = (myBig && myBig.cls ? myBig.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
       document.getElementById('blHead').textContent = explain ? '填寫缺席原因' : '請假';
-      document.getElementById('blHint').textContent = explain ? '這堂已記為缺席。填寫原因讓老師知道發生什麼事（仍算缺席）。' : '送出後老師就會知道。上課前 2 小時前都可以取消。';
+      document.getElementById('blHint').textContent = explain ? '這堂已記為曠課。填寫原因讓老師知道發生什麼事（仍算曠課）。' : '送出後老師就會知道。上課前 2 小時前都可以取消。';
       document.getElementById('blReason').value = '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).show();
     }
@@ -5907,7 +5909,7 @@
       const ss = bigShowAll ? c.sessions : c.sessions.filter(s => s.date >= from && s.date <= to);
       const stTag = s => s.status === 'done' ? '<span class="tag tag-soft">已結算</span>' : s.status === 'cancelled' ? '<span class="tag tag-gray">停課</span>' : (s.date <= d.today ? '<span class="tag tag-gold">待核對</span>' : '<span class="tag tag-gray">未上課</span>');
       const sessRows = ss.map(s => `<tr${s.status === 'cancelled' ? ' style="opacity:.55"' : ''}><td class="text-nowrap">${esc(s.date.slice(5).replace('-', '/'))}（${WD[c.weekday]}）</td><td>${stTag(s)}</td>
-        <td class="text-nowrap small">出席 <b>${s.status === 'done' ? s.present : '—'}</b> · 請假 <b>${s.leave}</b> · 缺席 <b style="color:var(--mx-red)">${s.status === 'done' ? s.absent : '—'}</b></td>
+        <td class="text-nowrap small">出席 <b>${s.status === 'done' ? s.present : '—'}</b> · 請假 <b>${s.leave}</b> · 曠課 <b style="color:var(--mx-red)">${s.status === 'done' ? s.absent : '—'}</b></td>
         <td class="text-end text-nowrap">${s.status !== 'cancelled' && s.date <= d.today ? `<button class="btn-mini" onclick="openBigSession('${s.id}')">${s.status === 'done' ? '查看 / 修改' : '核對'}</button>` : ''}
           ${s.status === 'scheduled' ? `<button class="btn-mini" onclick="bigCancel('${s.id}',true)">停課</button>` : s.status === 'cancelled' ? `<button class="btn-mini" onclick="bigCancel('${s.id}',false)">恢復</button>` : ''}</td></tr>`).join('');
       const memRows = c.members.map(m => { const t = m.present + m.absent; return `<tr><td class="fw-bold">${esc(m.name)}</td><td>${m.present}</td><td>${m.leave}</td><td style="color:${m.absent ? 'var(--mx-red)' : 'inherit'}">${m.absent}</td><td>${t ? Math.round(m.present / (t + m.leave) * 100) + '%' : '—'}</td></tr>`; }).join('');
@@ -5920,7 +5922,7 @@
           </div>
           <div class="col-lg-5">
             <b>出缺勤統計（${c.members.length} 人）</b>
-            <div class="table-responsive" style="max-height:420px"><table class="table table-sm mb-0"><thead><tr><th>姓名</th><th>出席</th><th>請假</th><th>缺席</th><th>出席率</th></tr></thead><tbody>${memRows || '<tr><td colspan="5" class="board-empty">還沒有名單</td></tr>'}</tbody></table></div>
+            <div class="table-responsive" style="max-height:420px"><table class="table table-sm mb-0"><thead><tr><th>姓名</th><th>出席</th><th>請假</th><th>曠課</th><th>出席率</th></tr></thead><tbody>${memRows || '<tr><td colspan="5" class="board-empty">還沒有名單</td></tr>'}</tbody></table></div>
             <details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">編輯這班名單</summary>
               <div class="small my-1" style="color:var(--mx-muted)">一行一個本名（要和團員名單相同）。存檔後會整批取代這班名單。一人可以同時上多班（例如工作人員或測試帳號）。</div>
               <textarea class="form-control form-control-sm" id="bigNames" rows="8">${esc(c.members.map(m => m.name).join('\n'))}</textarea>
@@ -5965,26 +5967,33 @@
     }
     function renderBigDaySess(x) {
       const el = document.getElementById('bd-' + x.id); if (!el) return;
-      const n = x.members.length, lv = x.members.filter(m => m.leave).length, pr = x.members.filter(m => m.present).length, ab = x.members.filter(m => m.state === '缺席').length;
+      const n = x.members.length, lv = x.members.filter(m => m.leave).length, pr = x.members.filter(m => m.present).length, ab = x.members.filter(m => m.state === '曠課').length;
+      const up = x.members.filter(m => m.unpaid && !m.leave).length;
       const st = x.status === 'cancelled' ? '<span class="tag tag-gray">停課</span>' : x.status === 'done' ? '<span class="tag tag-soft">已點名結算</span>' : x.canCheck ? '<span class="tag tag-gold">上課中 / 待點名</span>' : '<span class="tag tag-gray">還沒上課</span>';
-      const sorted = x.members.slice().sort((a, b) => (b.leave - a.leave) || a.name.localeCompare(b.name, 'zh-Hant'));
+      const sorted = x.members.slice().sort((a, b) => (b.leave - a.leave) || ((b.unpaid ? 1 : 0) - (a.unpaid ? 1 : 0)) || a.name.localeCompare(b.name, 'zh-Hant'));
       el.classList.toggle('open', bdOpen.has(x.id));
       el.innerHTML = `<div class="bd-head" onclick="bdToggle('${x.id}')">
           <div><i class="bi bi-chevron-right bd-chev"></i> <b>${esc(x.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(x.start)}–${esc(x.end)}</span> ${st}</div>
-          <div class="small">應到 <b>${n - lv}</b> · 請假 <b style="color:#B8860B">${lv}</b>${x.status === 'done' ? ` · 出席 <b>${pr}</b> · 缺席 <b style="color:var(--mx-red)">${ab}</b>` : ''}</div></div>
+          <div class="small">應到 <b>${n - lv - up}</b> · 請假 <b style="color:#B8860B">${lv}</b>${up ? ` · 未繳費 <b style="color:var(--mx-red)">${up}</b>` : ''}${x.status === 'done' ? ` · 出席 <b>${pr}</b> · 曠課 <b style="color:var(--mx-red)">${ab}</b>` : ''}</div></div>
         <div class="bd-body">
         ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap gap-2 mb-1"><button type="button" class="btn-mini" onclick="bdAll('${x.id}',true)">全部到課</button><button type="button" class="btn-mini" onclick="bdAll('${x.id}',false)">全部清除</button></div>`}
         <div>${sorted.map(m => `<label class="bd-row ${m.leave ? 'leave' : ''}">
-            <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present ? 'checked' : ''} ${m.leave || x.status === 'cancelled' ? 'disabled' : ''}>
+            <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present && !m.unpaid ? 'checked' : ''} ${m.leave || m.unpaid || x.status === 'cancelled' ? 'disabled' : ''}>
             <span class="fw-bold text-nowrap">${esc(m.name)}</span>
+            ${m.unpaid && !m.leave ? '<span class="tag tag-red">未繳團費・不能上課</span>' : ''}
             ${m.leave ? `<span class="tag tag-gold">請假</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
-              : m.state === '缺席' ? `<span class="tag tag-red">缺席</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
+              : m.state === '曠課' ? `<span class="tag tag-red">曠課</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
               : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
           </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>'}</div>
         ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-          <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" ${x.ended ? 'checked' : ''}>推播通知缺席又沒請假的家長${x.ended ? '' : '（還沒下課，預設不推播）'}</label>
+          <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" ${x.ended ? 'checked' : ''}>推播通知曠課又沒請假的家長${x.ended ? '' : '（還沒下課，預設不推播）'}</label>
           <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課當天才能點名'}</button></div>`}
         </div>`;
+    }
+    function refreshBigPaid(btn) {
+      setBusy(btn, true, '讀取總名單…');
+      gasApi('refreshBigPaid', idToken).then(r => { toast(`已更新團費狀態：${r.total} 人中 ${r.unpaid} 人未繳`); renderBigDay(); })
+        .catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
     }
     function bdAll(sid, on) { document.querySelectorAll(`.bd-chk[data-s="${sid}"]:not(:disabled)`).forEach(c => { c.checked = on; }); }
     function saveBigDay(sid, btn) {
@@ -5992,7 +6001,7 @@
       const notify = document.getElementById('bdn-' + sid).checked;
       setBusy(btn, true, '儲存中…');
       api('saveBigSession', sid, keys, notify, idToken).then(r => {
-        toast(`已點名：出席 ${r.present}、缺席 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
         return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
@@ -6033,9 +6042,9 @@
         document.getElementById('bsHead').textContent = s.date.slice(5).replace('-', '/') + '（週' + wdOf(s.date) + '）' + (s.status === 'done' ? ' · 已結算' : '');
         document.getElementById('bsList').innerHTML = s.members.map((m, i) => `
           <label class="d-flex align-items-center gap-2 py-1 border-bottom">
-            <input type="checkbox" class="form-check-input m-0 bs-chk" data-k="${esc(m.key)}" ${m.present ? 'checked' : ''} ${m.leave ? 'disabled' : ''}>
-            <span class="fw-bold">${esc(m.name)}</span>
-            ${m.leave ? `<span class="tag tag-gold">請假</span><span class="small">${esc(m.reason)}</span>` : m.state === '缺席' ? `<span class="tag tag-red">缺席</span>${m.reason ? `<span class="small">${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知</span>' : ''}` : ''}
+            <input type="checkbox" class="form-check-input m-0 bs-chk" data-k="${esc(m.key)}" ${m.present && !m.unpaid ? 'checked' : ''} ${m.leave || m.unpaid ? 'disabled' : ''}>
+            <span class="fw-bold">${esc(m.name)}</span>${m.unpaid && !m.leave ? '<span class="tag tag-red">未繳團費</span>' : ''}
+            ${m.leave ? `<span class="tag tag-gold">請假</span><span class="small">${esc(m.reason)}</span>` : m.state === '曠課' ? `<span class="tag tag-red">曠課</span>${m.reason ? `<span class="small">${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知</span>' : ''}` : ''}
           </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>';
         bootstrap.Modal.getOrCreateInstance(document.getElementById('bigSessModal')).show();
       }).catch(err => toast(errMsg(err), true));
@@ -6045,7 +6054,7 @@
       const keys = [...document.querySelectorAll('.bs-chk:checked:not(:disabled)')].map(c => c.dataset.k);
       api('saveBigSession', bigSess.id, keys, document.getElementById('bsNotify').checked, idToken).then(r => {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('bigSessModal')).hide();
-        toast(`已結算：出席 ${r.present}、缺席 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        toast(`已結算：出席 ${r.present}、曠課 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
         loadBigAdmin();
       }).catch(err => toast(errMsg(err), true));
     }
@@ -6072,7 +6081,7 @@
         });
         const r = await api('bigFromFitbook', rows, idToken);
         document.getElementById('bigFbResult').innerHTML = r.sessions.length
-          ? r.sessions.map(x => `<div>${esc(x.date.slice(5).replace('-', '/'))} ${esc(x.title)}：出席 <b>${x.present}</b>、缺席 <b style="color:var(--mx-red)">${x.absent}</b>${x.notified ? `（已通知 ${x.notified} 位）` : ''}</div>`).join('') + (r.unmatched ? `<div style="color:var(--mx-muted)">有 ${r.unmatched} 筆簽到對不到團員，可到下方「FitBook 出席匯入」綁定名稱後再上傳一次。</div>` : '')
+          ? r.sessions.map(x => `<div>${esc(x.date.slice(5).replace('-', '/'))} ${esc(x.title)}：出席 <b>${x.present}</b>、曠課 <b style="color:var(--mx-red)">${x.absent}</b>${x.notified ? `（已通知 ${x.notified} 位）` : ''}</div>`).join('') + (r.unmatched ? `<div style="color:var(--mx-muted)">有 ${r.unmatched} 筆簽到對不到團員，可到下方「FitBook 出席匯入」綁定名稱後再上傳一次。</div>` : '')
           : '<div style="color:var(--mx-muted)">檔案裡沒有已下課的大團課日期。</div>';
         loadBigAdmin();
       } catch (err) { toast(errMsg(err), true); }
