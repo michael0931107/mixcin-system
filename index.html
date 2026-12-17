@@ -3466,9 +3466,19 @@
     }
     /** 點通知打開 App 時，直接跳到對應頁面（?go=tab-xxx） */
     function openDeepLink() {
-      const go = new URLSearchParams(location.search).get('go');
-      if (!go || !/^tab-[a-z]+$/.test(go)) return;
+      const raw = new URLSearchParams(location.search).get('go') || '';
+      const m = raw.match(/^(tab-[a-z]+)(?::([A-Za-z0-9-]+))?$/);
+      if (!m) return;
+      const go = m[1], postId = m[2];
       setTimeout(() => goTab(go), 300);
+      // 討論區回覆通知：直接打開那則討論串
+      if (go === 'tab-forum' && postId) {
+        let tries = 0;
+        const t = setInterval(() => {
+          if (findPost(postId)) { clearInterval(t); openPostThread(postId); }
+          else if (++tries > 30) clearInterval(t);
+        }, 500);
+      }
       try { history.replaceState(null, '', location.pathname); } catch (e) {}
     }
 
