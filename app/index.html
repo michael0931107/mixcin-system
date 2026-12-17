@@ -869,6 +869,23 @@
       .fc .fc-daygrid-more-link { font-size: 10px; font-weight: 900; }
     }
   </style>
+  <style id="mx-polish">
+    /* ===== 手機版細節：按鈕、標籤不再直排；空間不夠時整排換行 ===== */
+    .btn, .btn-mini, .tag, .badge, .nav-link, .sn-badge { white-space: nowrap; }
+    .btn, .btn-mini { flex-shrink: 0; }
+    .btn.w-100, .btn-lg, .btn-block { white-space: normal; }
+    .acc-row { flex-wrap: wrap; }
+    .acc-row > :first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+    .acc-row > :last-child:not(:first-child) { margin-left: auto; }
+    .d-flex:not(.flex-nowrap):has(> .btn) { flex-wrap: wrap; }
+    .qty-row { flex-wrap: wrap; row-gap: 4px; }
+    .shop-body .ms-auto { white-space: nowrap; }
+    @media (max-width: 576px) {
+      .btn-sm.btn-line, .btn-sm.btn-mixcin, .btn-sm.btn-ink, .btn-sm.btn-outline-secondary { padding: 5px 12px; border-radius: 12px; }
+      .shop-body { padding: 12px 10px; }
+      .shop-body .btn { font-size: 14px; padding: 8px 6px; white-space: nowrap; }
+    }
+  </style>
 </head>
 <body>
 
@@ -5349,8 +5366,8 @@
           document.getElementById('staffList').innerHTML = list.map(s => `
             <div class="acc-row">
               <div><span class="tag ${s.role === 'Admin' ? 'tag-red' : (s.role === 'Teacher' ? 'tag-gold' : 'tag-ink')} me-2">${s.role === 'Teacher' ? '老師' : esc(s.role)}</span>
-                <b>${esc(s.name || '（未填姓名）')}</b><span class="ms-2" style="color:var(--mx-muted)">${esc(s.email)}</span>
-                ${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}</div>
+                <b>${esc(s.name || '（未填姓名）')}</b>${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}
+                <div class="small" style="color:var(--mx-muted)">${esc(s.email)}</div></div>
               ${s.isSelf ? '' : `<div class="d-flex gap-2">
                 <button type="button" class="btn btn-sm btn-line" onclick="toggleStaffRole('${esc(s.email)}','${esc(s.name)}','${s.role === 'Admin' ? 'Staff' : 'Admin'}')">${s.role === 'Admin' ? '改為 Staff' : '設為 Admin'}</button>
                 <button type="button" class="btn btn-sm btn-line" onclick="removeStaffMember('${esc(s.email)}')">移除</button></div>`}
