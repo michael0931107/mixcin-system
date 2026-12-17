@@ -2909,7 +2909,7 @@
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
       setCoinPrivacy: ['studentNo', 'on', 'idToken'],
-      getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
+      getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken'],
       listCharUnlock: ['idToken'],
@@ -6915,7 +6915,9 @@
           <details class="bk-card" open><summary><i class="bi bi-chevron-right"></i><i class="bi bi-journal-text" style="color:#2F4A9A"></i>聯絡簿留言 <span class="small fw-normal" style="color:var(--mx-muted)">（${b.entries.length}）</span></summary>
             <div class="mt-2">
               <textarea class="form-control mb-2" id="bkInput-${esc(no)}" rows="2" maxlength="2000" placeholder="${b.canStaff ? '告訴團員與家長這週的學習狀況、需要加強的地方…' : '想跟老師說的話、請假或作業說明…'}"></textarea>
-              <button type="button" class="btn btn-ink btn-sm mb-3" onclick="postBook('${esc(no)}','${boxId}', this)"><i class="bi bi-send-fill me-1"></i>送出${b.canStaff ? '（會推播給團員與家長）' : ''}</button>
+              ${b.canStaff ? `<div class="d-flex flex-wrap align-items-center gap-2 mb-2 small"><span class="fw-bold">推播給</span>
+                ${[['both', '家長＋團員本人'], ['parent', '只給家長'], ['self', '只給團員本人']].map(([v, t], i) => `<label class="d-flex align-items-center gap-1"><input type="radio" class="form-check-input m-0" name="bkTarget-${esc(no)}" value="${v}" ${i === 0 ? 'checked' : ''}>${t}</label>`).join('')}</div>` : ''}
+              <button type="button" class="btn btn-ink btn-sm mb-3" onclick="postBook('${esc(no)}','${boxId}', this)"><i class="bi bi-send-fill me-1"></i>送出</button>
               ${b.entries.length ? b.entries.map(e => `<div class="bk-note ${staffNote(e.role) ? 'staff' : ''}">
                   <div class="small"><b>${esc(e.author)}</b> <span class="tag ${staffNote(e.role) ? 'tag-red' : 'tag-line'}" style="font-size:11px">${esc(e.role)}</span> <span style="color:var(--mx-muted)">${esc(fmtWhen(e.at))}</span></div>
                   <div style="white-space:pre-wrap">${esc(e.content)}</div></div>`).join('') : '<div class="small" style="color:var(--mx-muted)">還沒有留言</div>'}
@@ -6929,7 +6931,8 @@
       const el = document.getElementById('bkInput-' + no); const text = (el.value || '').trim();
       if (!text) return toast('請輸入內容', true);
       setBusy(btn, true, '送出中…');
-      api('postBook', no, text, idToken).then(() => { toast('已送出'); renderBook(no, boxId); if (bookStaffView()) bkOverviewDirty = true; })
+      const tg = document.querySelector(`input[name="bkTarget-${no}"]:checked`);
+      api('postBook', no, text, idToken, tg ? tg.value : '').then(r => { toast(tg ? (r.notified ? `已送出，已推播給 ${r.notified} 個帳號` : '已送出（對方沒有可推播的帳號，例如還沒綁家長）') : '已送出'); renderBook(no, boxId); if (bookStaffView()) bkOverviewDirty = true; })
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     function saveBookEval(no, btn) {
