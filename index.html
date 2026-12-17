@@ -3780,12 +3780,15 @@
       setBusy(btn, true, '驗證中…');
       api('registerMember', name, birthday, relation, idToken)
         .then(function (res) {
-          toast('註冊成功！學號：' + res.studentNo);
-          e.target.reset();
-          refreshIdentity();
+          toast('註冊成功！學號：' + res.studentNo + '，正在進入系統…');
+          // 註冊完整頁重新載入（部分手機只重抓資料時畫面不會切換）
+          setBusy(btn, true, '進入系統中…');
+          try { clearBootCache(); } catch (x) {}
+          const pp = (typeof pendingPublish !== 'undefined' && pendingPublish) ? pendingPublish : Promise.resolve();
+          Promise.race([pp, new Promise(r => setTimeout(r, 6000))]).then(() => setTimeout(() => location.reload(), 600));
+          return 'reload';
         })
-        .catch(err => toast(errMsg(err), true))
-        .finally(() => setBusy(btn, false));
+        .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     });
 
     // ==========================================
