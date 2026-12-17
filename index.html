@@ -3801,7 +3801,7 @@
       if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else { roLeavePresence(); stopForumWatch(); }
       if (id === 'tab-dm') loadDm();
       if (id === 'tab-shop') loadShop();
-      if (id === 'tab-member') renderCurrentProfile();
+      if (id === 'tab-member') { renderCurrentProfile(); if (session.isStaff && !globalAllMembers.length) loadAdminMembersList(); }
       if (id === 'tab-year') loadYearPlan();
       if (id === 'tab-booking') loadMyBig();
     }
@@ -4412,7 +4412,7 @@
       api('getAccountLinks', studentNo, idToken)
         .then(res => {
           const list = res.accounts || [];
-          document.getElementById('accountsHint').textContent = res.canManage ? '你是主帳號，可以新增或移除家人的帳號。' : '只有主帳號可以管理綁定。';
+          document.getElementById('accountsHint').textContent = (session.isStaff && !list.some(x => x.email === session.email)) ? '員工檢視：紅色「主帳號」是第一個註冊的帳號；「本人 / 家長」是註冊時選的身分。' : res.canManage ? '你是主帳號，可以新增或移除家人的帳號。' : '只有主帳號可以管理綁定。';
           document.getElementById('accountsAddBox').classList.toggle('d-none', !res.canManage);
           document.getElementById('claimBox').classList.toggle('d-none', !res.canClaimPrimary);
           document.getElementById('accountsList').innerHTML = list.map(a => `
