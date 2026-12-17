@@ -1570,7 +1570,7 @@
           <div>
             <div class="eyebrow">Staff Console</div>
             <h2 class="sec-title">員工後台管理</h2>
-            <div class="sec-sub">用上方分類切換：活動與報名、團員名單、上課與米幣、商店與兌換、任務。</div>
+            <div class="sec-sub">用上方分類切換：活動與報名、團員名單、上課與點名、米幣、商店與兌換、任務。</div>
           </div>
         </div>
 
@@ -1587,7 +1587,8 @@
           <div class="staff-nav mb-4" id="staffNav">
             <button type="button" class="on" data-sp="events" onclick="showStaffPane('events')"><i class="bi bi-calendar-event"></i>活動與報名<span class="sn-badge d-none" id="snRegBadge"></span></button>
             <button type="button" data-sp="members" onclick="showStaffPane('members')"><i class="bi bi-people"></i>團員名單</button>
-            <button type="button" data-sp="class" onclick="showStaffPane('class')"><i class="bi bi-clipboard-check"></i>上課與米幣</button>
+            <button type="button" data-sp="class" onclick="showStaffPane('class')"><i class="bi bi-clipboard-check"></i>上課與點名</button>
+            <button type="button" data-sp="coins" onclick="showStaffPane('coins')"><i class="bi bi-coin"></i>米幣</button>
             <button type="button" data-sp="shop" onclick="showStaffPane('shop')"><i class="bi bi-bag"></i>商店與兌換<span class="sn-badge d-none" id="snRedeemBadge"></span></button>
             <button type="button" data-sp="tasks" onclick="showStaffPane('tasks')"><i class="bi bi-flag"></i>任務</button>
             <button type="button" data-sp="enroll" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
@@ -1902,11 +1903,15 @@
             <div id="practiceList"></div>
           </div>
 
+
+          </div>
+
+          <div class="staff-pane" id="sp-coins">
           <!-- FitBook 出席匯入 -->
-          <div class="mx-card p-4 mt-4">
+          <div class="mx-card p-4 mb-4">
             <div class="mb-3">
               <div class="eyebrow">FitBook Attendance</div>
-              <h4 class="fw-bold m-0">FitBook 出席匯入</h4>
+              <h4 class="fw-bold m-0">FitBook 上課米幣匯入</h4>
               <div class="small mt-1" style="color:var(--mx-muted)">從 FitBook 後台匯出「約課明細」Excel 後選擇檔案。系統只讀取下方「計分課卡」的上課紀錄，已簽到就加分；同一堂課不會重複加分，今天以後的課不計。</div>
             </div>
 
@@ -1945,7 +1950,6 @@
               <div class="col-md-2"><button type="button" class="btn btn-mixcin w-100" onclick="giveP()">送出</button></div>
             </div>
           </div>
-
           </div>
 
           <div class="staff-pane" id="sp-shop">
@@ -3252,7 +3256,8 @@
       staffPaneLoaded[id] = true;
       if (id === 'events') loadRecentRegs();
       if (id === 'members') { loadRosterStatus(); loadConsentRequests(); loadPublicFields(); loadCharUnlock(); }
-      if (id === 'class') { loadFitbookSettings(); initPracticeForm(); loadPractices(); loadBigAdmin(); }
+      if (id === 'class') { initPracticeForm(); loadPractices(); loadBigAdmin(); }
+      if (id === 'coins') loadFitbookSettings();
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
       if (id === 'enroll') loadEnrollAdmin();
