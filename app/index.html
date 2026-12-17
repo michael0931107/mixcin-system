@@ -671,6 +671,14 @@
     .ro-reply { margin-top: 6px; padding-left: 12px; border-left: 3px solid var(--mx-sand); }
     .ro-reply > div { padding: 3px 0; }
     .ro-reply .who { font-weight: 900; color: #2F4A9A; } .ro-reply .who.staff { color: var(--mx-red); }
+    .ro-reply > div.th-item { display: flex; gap: 8px; padding: 6px 0; }
+    .avatar-xs { width: 24px; height: 24px; font-size: calc(10px * var(--fs)); flex-shrink: 0; }
+    .th-body { flex: 1; min-width: 0; }
+    .th-meta { font-size: calc(12px * var(--fs)); color: var(--mx-silver); margin-top: 1px; }
+    .th-meta a { color: var(--mx-muted); margin-left: 10px; text-decoration: none; font-weight: 700; }
+    .th-more { display: inline-block; margin: 2px 0 4px; font-size: calc(13px * var(--fs)); font-weight: 800; color: var(--mx-red); text-decoration: none; }
+    .th-root { display: flex; gap: 10px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px dashed var(--mx-sand); }
+    #threadBody .ro-reply { border-left: 0; padding-left: 0; }
     @media (max-width: 767.98px) {
       .ro-scene { height: 270px; } .ro-floor { height: 90px; } .ro-sign { font-size: 16px; top: 10px; } #roHint { display: none; }
       .ro-bubble { max-width: 120px; font-size: 12px; }
@@ -867,23 +875,6 @@
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; writing-mode: horizontal-tb; }
       .fc .fc-daygrid-event .fc-event-time { display: none; }
       .fc .fc-daygrid-more-link { font-size: 10px; font-weight: 900; }
-    }
-  </style>
-  <style id="mx-polish">
-    /* ===== 手機版細節：按鈕、標籤不再直排；空間不夠時整排換行 ===== */
-    .btn, .btn-mini, .tag, .badge, .nav-link, .sn-badge { white-space: nowrap; }
-    .btn, .btn-mini { flex-shrink: 0; }
-    .btn.w-100, .btn-lg, .btn-block { white-space: normal; }
-    .acc-row { flex-wrap: wrap; }
-    .acc-row > :first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-    .acc-row > :last-child:not(:first-child) { margin-left: auto; }
-    .d-flex:not(.flex-nowrap):has(> .btn) { flex-wrap: wrap; }
-    .qty-row { flex-wrap: wrap; row-gap: 4px; }
-    .shop-body .ms-auto { white-space: nowrap; }
-    @media (max-width: 576px) {
-      .btn-sm.btn-line, .btn-sm.btn-mixcin, .btn-sm.btn-ink, .btn-sm.btn-outline-secondary { padding: 5px 12px; border-radius: 12px; }
-      .shop-body { padding: 12px 10px; }
-      .shop-body .btn { font-size: 14px; padding: 8px 6px; white-space: nowrap; }
     }
   </style>
 </head>
@@ -2119,6 +2110,24 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="threadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-center">
+          <h5 class="fw-bold m-0"><i class="bi bi-chat-square-text me-1"></i>討論串</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body px-3" id="threadBody"></div>
+        <div class="modal-footer border-0 pt-0">
+          <div class="d-flex gap-2 w-100 mention-wrap">
+            <input type="text" class="form-control" id="threadInput" maxlength="1000" placeholder="加入討論…（可 @ 人）" oninput="onMentionInput(this)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitThreadReply();}">
+            <button class="btn btn-mixcin text-nowrap" onclick="submitThreadReply()">送出</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="noticeModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
@@ -4947,14 +4956,13 @@
           <div class="ro-line">
             <div>${nameHtml(p)}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(p.content, p.mentions)}</span></div>
             <div class="meta">${fmtWhen(p.createdAt)}${p.team ? ' · ' + groupHtml(p.team) : ''}
-              <a href="#" onclick="toggleReply('${esc(p.id)}');return false;"><i class="bi bi-reply-fill"></i> 回覆${p.replies.length ? '（' + p.replies.length + '）' : ''}</a>
+              <a href="#" onclick="toggleReply('${esc(p.id)}');return false;"><i class="bi bi-reply-fill"></i> 回覆</a>
+              ${p.replies.length > 2 ? `<a href="#" onclick="openThread('${esc(p.id)}');return false;"><i class="bi bi-chat-square-text"></i> 討論串（${p.replies.length}）</a>` : ''}
               ${p.canDelete ? `<a href="#" onclick="removePost('${esc(p.id)}');return false;">刪除</a>` : ''}</div>
-            ${p.replies.length ? `<div class="ro-reply">${p.replies.map(r => `<div>${nameHtml(r)}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(r.content, r.mentions)}</span>
-              <span class="small ms-1" style="color:var(--mx-silver)">${fmtWhen(r.createdAt)}</span>
-              ${r.canDelete ? `<a href="#" class="small ms-2" onclick="removePost('${esc(r.id)}');return false;">刪除</a>` : ''}</div>`).join('')}</div>` : ''}
+            ${threadRepliesHtml(p, false)}
             <div class="d-none gap-2 mt-2 mention-wrap" id="replybox-${esc(p.id)}">
-              <input type="text" class="form-control form-control-sm" id="reply-${esc(p.id)}" maxlength="1000" placeholder="回覆 ${esc(p.author)}…" oninput="onMentionInput(this)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitReply('${esc(p.id)}');}">
-              <button class="btn btn-sm btn-ink text-nowrap" onclick="submitReply('${esc(p.id)}')">回覆</button>
+              <input type="text" class="form-control form-control-sm" id="reply-${esc(p.id)}" maxlength="1000" placeholder="加入討論…" oninput="onMentionInput(this)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitReply('${esc(p.id)}');}">
+              <button class="btn btn-sm btn-ink text-nowrap" onclick="submitReply('${esc(p.id)}')">送出</button>
             </div>
           </div>
         </div>`).join('') : '<div class="p-4 board-empty">還沒有人留言，來當第一個吧！</div>';
@@ -4968,6 +4976,67 @@
       if (show) box.querySelector('input').focus();
     }
 
+    // 討論串：每則回覆都能再回（自動 @ 對方），超過 2 則先摺疊，點開成獨立討論串
+    function threadRepliesHtml(p, full) {
+      const rs = p.replies || [];
+      if (!rs.length) return '';
+      const shown = full || rs.length <= 2 ? rs : rs.slice(-2);
+      const nameHtml = r => `<span class="who ${r.staff ? 'staff' : ''}">${staffName(r)}</span>${r.tag ? ` <span class="tag tag-gray">${esc(r.tag)}</span>` : ''}`;
+      const more = !full && rs.length > 2
+        ? `<a href="#" class="th-more" onclick="openThread('${esc(p.id)}');return false;"><i class="bi bi-chat-dots"></i> 查看全部 ${rs.length} 則回覆，打開討論串</a>` : '';
+      return `<div class="ro-reply">${more}${shown.map(r => `<div class="th-item">
+          ${r.staff ? `<span class="avatar avatar-xs" style="background:#fff"><img src="${STAR_IMG}" alt="" style="object-fit:contain"></span>` : avatarHtml(r.avatar, r.author, 'avatar-xs', r.character)}
+          <div class="th-body">${nameHtml(r)}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(r.content, r.mentions)}</span>
+            <div class="th-meta">${fmtWhen(r.createdAt)}
+              <a href="#" onclick="replyToReply('${esc(p.id)}','${esc(r.id)}',${full ? 'true' : 'false'});return false;"><i class="bi bi-reply"></i> 回覆</a>
+              ${r.canDelete ? `<a href="#" onclick="removePost('${esc(r.id)}');return false;">刪除</a>` : ''}</div></div></div>`).join('')}</div>`;
+    }
+    function findPost(id) { return forumPosts.find(p => p.id === id); }
+    function replyToReply(postId, replyId, inThread) {
+      const p = findPost(postId); if (!p) return;
+      const r = (p.replies || []).find(x => x.id === replyId) || {};
+      let input;
+      if (inThread) input = document.getElementById('threadInput');
+      else {
+        const box = document.getElementById('replybox-' + postId);
+        if (box && box.classList.contains('d-none')) toggleReply(postId);
+        input = document.getElementById('reply-' + postId);
+      }
+      if (!input) return;
+      const name = r.author || '';
+      if (name && !input.value.includes('@' + name)) input.value = '@' + name + ' ' + input.value;
+      if (r.studentNo && name) replyMentions[r.studentNo] = name;
+      input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+    }
+    let threadId = '';
+    function openThread(id) {
+      threadId = id;
+      renderThread();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('threadModal')).show();
+      setTimeout(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; }, 250);
+    }
+    function renderThread() {
+      const p = findPost(threadId), body = document.getElementById('threadBody');
+      if (!body) return;
+      if (!p) { body.innerHTML = '<div class="p-3 board-empty">這則留言已被刪除</div>'; return; }
+      const nameHtml = `<span class="who ${p.staff ? 'staff' : ''}">${staffName(p)}</span>${p.tag ? ` <span class="tag tag-gray">${esc(p.tag)}</span>` : ''}`;
+      body.innerHTML = `<div class="th-root">
+          ${p.staff ? `<span class="avatar avatar-sm" style="background:#fff"><img src="${STAR_IMG}" alt="" style="object-fit:contain"></span>` : avatarHtml(p.avatar, p.author, 'avatar-sm', p.character)}
+          <div class="ro-line"><div>${nameHtml}<span style="color:var(--mx-muted)">：</span><span class="say">${renderMentions(p.content, p.mentions)}</span></div>
+          <div class="meta">${fmtWhen(p.createdAt)} · ${(p.replies || []).length} 則回覆</div></div></div>
+        <div class="ro-line">${threadRepliesHtml(p, true)}</div>`;
+    }
+    function submitThreadReply() {
+      const input = document.getElementById('threadInput');
+      const text = input.value.trim();
+      if (!text || !threadId) return;
+      const ments = collectMentions(text, replyMentions);
+      input.value = ''; replyMentions = {};
+      api('createPost', text, threadId, ments, currentNo, idToken)
+        .then(() => loadPosts(true)).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
+        .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
+    }
+
     function loadPosts(silent) {
       if (!directory.length) loadDirectory();
       return api('getPosts', idToken, 60)
@@ -4977,6 +5046,7 @@
           forumPosts = posts || [];
           renderRoScene();
           if (!typing) renderRoLog();
+          if (threadId && document.getElementById('threadModal').classList.contains('show')) renderThread();
         })
         .catch(err => { if (!silent) toast(errMsg(err), true); });
     }
@@ -5366,8 +5436,8 @@
           document.getElementById('staffList').innerHTML = list.map(s => `
             <div class="acc-row">
               <div><span class="tag ${s.role === 'Admin' ? 'tag-red' : (s.role === 'Teacher' ? 'tag-gold' : 'tag-ink')} me-2">${s.role === 'Teacher' ? '老師' : esc(s.role)}</span>
-                <b>${esc(s.name || '（未填姓名）')}</b>${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}
-                <div class="small" style="color:var(--mx-muted)">${esc(s.email)}</div></div>
+                <b>${esc(s.name || '（未填姓名）')}</b><span class="ms-2" style="color:var(--mx-muted)">${esc(s.email)}</span>
+                ${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}</div>
               ${s.isSelf ? '' : `<div class="d-flex gap-2">
                 <button type="button" class="btn btn-sm btn-line" onclick="toggleStaffRole('${esc(s.email)}','${esc(s.name)}','${s.role === 'Admin' ? 'Staff' : 'Admin'}')">${s.role === 'Admin' ? '改為 Staff' : '設為 Admin'}</button>
                 <button type="button" class="btn btn-sm btn-line" onclick="removeStaffMember('${esc(s.email)}')">移除</button></div>`}
