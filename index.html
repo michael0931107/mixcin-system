@@ -420,6 +420,13 @@
     .lb-pts { margin-left: auto; font-weight: 900; color: var(--mx-red); }
     .lb-privacy { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(13px * var(--fs)); opacity: .9; cursor: pointer; }
     .lb-privacy.d-none { display: none !important; }
+    .roster-row { cursor: pointer; } .roster-row:hover td { background: #FFF8E1; }
+    .bd-box { border: 2px solid var(--mx-ink, #1a1a1a); border-radius: 16px; padding: 14px; background: #FFFDF6; }
+    .bd-sess { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+    .bd-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px dashed var(--mx-sand); }
+    .bd-row:last-child { border-bottom: 0; }
+    .bd-row.leave { background: #FFF8E1; }
+    .bd-reason { font-size: calc(13px * var(--fs)); color: var(--mx-slate, #555); }
     .mx-card-dark .lb-privacy { color: #fff; font-weight: 700; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.3); }
     .soon-tile { background: #fff; border: 1.5px dashed var(--mx-sand); border-radius: var(--mx-radius); padding: 18px; text-align: center; cursor: pointer; height: 100%; display: flex; flex-direction: column; gap: 2px; }
     .soon-tile i { font-size: calc(26px * var(--fs)); color: var(--mx-red); }
@@ -1844,6 +1851,22 @@
               </div>
               <div id="bigFbResult" class="small mt-2"></div>
             </div>
+            <div class="bd-box mb-4">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <b class="me-1"><i class="bi bi-calendar2-check me-1"></i>當日點名與請假</b>
+                <button type="button" class="btn-mini" onclick="bigDayStep(-1)">‹ 上一堂</button>
+                <input type="date" class="form-control form-control-sm" style="width:auto" id="bigDayDate" onchange="renderBigDay()">
+                <button type="button" class="btn-mini" onclick="bigDayStep(1)">下一堂 ›</button>
+                <button type="button" class="btn-mini" onclick="bigDayToday()">今天</button>
+              </div>
+              <div id="bigDayCls" class="d-flex flex-wrap gap-2 mb-2"></div>
+              <div id="bigDayBody"><div class="board-empty">載入中…</div></div>
+              <details class="mt-3" id="bigLeaveWrap"><summary class="fw-bold" style="cursor:pointer"><i class="bi bi-envelope-paper me-1"></i>請假 / 缺席說明紀錄 <span id="bigLeaveCount" class="tag tag-gold ms-1"></span></summary>
+                <div class="d-flex flex-wrap gap-2 my-2" id="bigLeaveRange"></div>
+                <div id="bigLeaveBody"></div>
+              </details>
+            </div>
+            <div class="fw-bold mb-2">各班整年紀錄</div>
             <div id="bigTabs" class="d-flex flex-wrap gap-2 mb-3"></div>
             <div id="bigBody"><div class="board-empty">載入中…</div></div>
           </div>
@@ -2114,6 +2137,21 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="personModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-center">
+          <h5 class="fw-bold m-0"><i class="bi bi-person-vcard me-1"></i><span id="personTitle"></span></h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body px-4" id="personBody"></div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-mixcin" id="personOpenBtn"><i class="bi bi-box-arrow-up-right me-1"></i>開啟完整檔案（可改資料、管理綁定）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="threadModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
@@ -5431,6 +5469,34 @@
         .then(list => { rosterList = list || []; renderRoster(); })
         .catch(err => toast(errMsg(err), true));
     }
+    function openRosterPerson(i) {
+      const r = rosterList[i]; if (!r) return;
+      const acc = r.accts || [];
+      const row = (k, v) => `<div class="d-flex gap-3 py-1 border-bottom"><span style="width:84px;color:var(--mx-muted)" class="flex-shrink-0">${k}</span><span class="flex-grow-1">${v}</span></div>`;
+      document.getElementById('personTitle').textContent = r.name;
+      document.getElementById('personBody').innerHTML =
+        row('學號', r.studentNo ? esc(r.studentNo) : '<span style="color:var(--mx-silver)">尚未配發（還沒註冊）</span>') +
+        row('生日', esc(r.birthday || '—')) +
+        row('組別', r.team ? groupHtml(r.team) : '—') +
+        row('大團課', (r.big || []).length ? r.big.map(t => `<span class="tag tag-gold me-1">${esc(t)}</span>`).join('') : '<span style="color:var(--mx-silver)">未分配</span>') +
+        row('FitBook', esc(r.fitbookName || '同本名')) +
+        (r.notes ? row('備註', esc(r.notes)) : '') +
+        `<div class="fw-bold mt-3 mb-1"><i class="bi bi-people-fill me-1"></i>註冊 / 綁定帳號（${acc.length}）</div>` +
+        (acc.length ? acc.map(a => `<div class="acc-row"><div style="min-width:0">
+            <span class="tag ${a.role === '主帳號' ? 'tag-red' : 'tag-gray'} me-1">${esc(a.role)}</span><span class="tag tag-line me-1">${esc(a.relation)}</span>
+            <div class="small text-truncate mt-1">${esc(a.email)}</div>
+            ${a.addedAt ? `<div class="small" style="color:var(--mx-silver)">綁定時間 ${esc(String(a.addedAt).replace('T', ' ').slice(0, 16))}</div>` : ''}</div></div>`).join('')
+          : '<div class="board-empty">還沒有任何帳號註冊</div>');
+      const btn = document.getElementById('personOpenBtn');
+      btn.classList.toggle('d-none', !r.studentNo || !acc.length);
+      btn.onclick = () => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('personModal')).hide();
+        goTab('tab-member');
+        const go = () => { const s = document.getElementById('adminMemberSelect'); if (s.querySelector(`option[value="${r.studentNo}"]`)) { s.value = r.studentNo; onAdminSelectMember(); } else setTimeout(go, 400); };
+        setTimeout(go, 300);
+      };
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('personModal')).show();
+    }
     function setRosterFilter(f) { rosterFilter = rosterFilter === f ? '' : f; renderRoster(); }
     function renderRoster() {
       const list = rosterList;
@@ -5450,10 +5516,10 @@
       if (q) rows = rows.filter(r => [r.name, r.studentNo, r.team, r.fitbookName, r.birthday].concat(r.accounts).join(' ').toLowerCase().includes(q));
       wrap.classList.remove('d-none');
       document.getElementById('rosterTableBody').innerHTML = rows.length ? rows.map(r => `
-            <tr><td class="fw-bold">${esc(r.name)}</td><td>${esc(r.birthday)}</td><td>${groupHtml(r.team)}</td>
+            <tr class="roster-row" onclick="openRosterPerson(${rosterList.indexOf(r)})"><td class="fw-bold">${esc(r.name)} <i class="bi bi-chevron-right small" style="color:var(--mx-silver)"></i></td><td>${esc(r.birthday)}</td><td>${groupHtml(r.team)}</td>
               <td>${r.studentNo ? esc(r.studentNo) : '<span style="color:var(--mx-silver)">—</span>'}</td>
               <td>${r.fitbookName ? esc(r.fitbookName) : '<span class="small" style="color:var(--mx-silver)">同本名</span>'}</td>
-              <td>${r.accounts.length ? r.accounts.map(a => `<div class="small">${esc(a)}</div>`).join('') : '<span class="tag tag-soft">尚未註冊</span>'}</td></tr>`).join('') +
+              <td>${(r.accts || []).length ? r.accts.map(a => `<div class="small">${esc(a.email)} <span class="tag ${a.role === '主帳號' ? 'tag-red' : 'tag-gray'}" style="font-size:11px">${a.role === '主帳號' ? '主' : '綁定'}·${esc(a.relation)}</span></div>`).join('') : r.accounts.length ? r.accounts.map(a => `<div class="small">${esc(a)}</div>`).join('') : '<span class="tag tag-soft">尚未註冊</span>'}</td></tr>`).join('') +
             `<tr><td colspan="6" class="small" style="color:var(--mx-muted)">符合 ${rows.length} 位</td></tr>`
         : '<tr><td colspan="6" class="text-center py-3" style="color:var(--mx-muted)">找不到符合的團員</td></tr>';
     }
@@ -5731,7 +5797,7 @@
     // ---------- 大團課：員工 ----------
     let bigData = null, bigSel = '', bigShowAll = false, bigSess = null;
     function loadBigAdmin() {
-      return api('listBigClasses', idToken).then(d => { bigData = d; if (!bigSel && d.classes.length) bigSel = d.classes[0].id; renderBigAdmin(); })
+      return api('listBigClasses', idToken).then(d => { bigData = d; if (!bigSel && d.classes.length) bigSel = d.classes[0].id; renderBigAdmin(); initBigDay(); renderBigLeaves(); })
         .catch(err => { document.getElementById('bigBody').innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
     }
     function renderBigAdmin() {
@@ -5765,6 +5831,83 @@
           </div>
         </div>
         ${d.unassigned.length ? `<div class="tracker-box mt-3 small"><b>還沒分到大團課的團員（${d.unassigned.length}）：</b>${d.unassigned.map(esc).join('、')}</div>` : ''}`;
+    }
+    // ---------- 大團課：當日點名與請假總覽 ----------
+    let bigDayCls = '', bigLeaveRange = 'upcoming';
+    function bigAllDates() {
+      const set = new Set();
+      (bigData ? bigData.classes : []).forEach(c => { if (bigDayCls && c.id !== bigDayCls) return; c.sessions.forEach(s => set.add(s.date)); });
+      return [...set].sort();
+    }
+    function initBigDay() {
+      const el = document.getElementById('bigDayDate');
+      if (!el.value) { const ds = bigAllDates(); el.value = ds.find(d => d >= bigData.today) || bigData.today; }
+      renderBigDay();
+    }
+    function bigDayToday() { const ds = bigAllDates(); document.getElementById('bigDayDate').value = ds.find(d => d >= bigData.today) || bigData.today; renderBigDay(); }
+    function bigDayStep(dir) {
+      const cur = document.getElementById('bigDayDate').value, ds = bigAllDates();
+      const nx = dir > 0 ? ds.find(d => d > cur) : ds.filter(d => d < cur).pop();
+      if (nx) { document.getElementById('bigDayDate').value = nx; renderBigDay(); }
+    }
+    function renderBigDay() {
+      const d = bigData; if (!d) return;
+      document.getElementById('bigDayCls').innerHTML = [['', '全部組別']].concat(d.classes.map(c => [c.id, `週${WD[c.weekday]} ${c.title}`]))
+        .map(([id, t]) => `<button type="button" class="btn btn-sm ${bigDayCls === id ? 'btn-mixcin' : 'btn-line'}" onclick="bigDayCls='${id}';renderBigDay();renderBigLeaves()">${esc(t)}</button>`).join('');
+      const date = document.getElementById('bigDayDate').value;
+      const list = [];
+      d.classes.forEach(c => { if (bigDayCls && c.id !== bigDayCls) return; c.sessions.forEach(s => { if (s.date === date) list.push({ c, s }); }); });
+      const body = document.getElementById('bigDayBody');
+      if (!list.length) { body.innerHTML = `<div class="board-empty">${esc(date.slice(5).replace('-', '/'))}（週${wdOf(date)}）${bigDayCls ? '這班' : ''}沒有大團課，可按「上一堂 / 下一堂」切換</div>`; return; }
+      body.innerHTML = list.map(({ c, s }) => `<div class="bd-sess" id="bd-${s.id}"><div class="d-flex justify-content-between"><b>${esc(c.title)}</b><span class="small" style="color:var(--mx-muted)">${esc(c.start)}–${esc(c.end)}</span></div><div class="board-empty">載入名單…</div></div>`).join('');
+      list.forEach(({ s }) => api('getBigSession', s.id, idToken).then(x => renderBigDaySess(x)).catch(err => { const el = document.getElementById('bd-' + s.id); if (el) el.innerHTML += `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; }));
+    }
+    function renderBigDaySess(x) {
+      const el = document.getElementById('bd-' + x.id); if (!el) return;
+      const n = x.members.length, lv = x.members.filter(m => m.leave).length, pr = x.members.filter(m => m.present).length, ab = x.members.filter(m => m.state === '缺席').length;
+      const st = x.status === 'cancelled' ? '<span class="tag tag-gray">停課</span>' : x.status === 'done' ? '<span class="tag tag-soft">已點名結算</span>' : x.canCheck ? '<span class="tag tag-gold">上課中 / 待點名</span>' : '<span class="tag tag-gray">還沒上課</span>';
+      const sorted = x.members.slice().sort((a, b) => (b.leave - a.leave) || a.name.localeCompare(b.name, 'zh-Hant'));
+      el.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+          <div><b>${esc(x.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(x.start)}–${esc(x.end)}</span> ${st}</div>
+          <div class="small">應到 <b>${n - lv}</b> · 請假 <b style="color:#B8860B">${lv}</b>${x.status === 'done' ? ` · 出席 <b>${pr}</b> · 缺席 <b style="color:var(--mx-red)">${ab}</b>` : ''}</div></div>
+        ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap gap-2 mb-1"><button type="button" class="btn-mini" onclick="bdAll('${x.id}',true)">全部到課</button><button type="button" class="btn-mini" onclick="bdAll('${x.id}',false)">全部清除</button></div>`}
+        <div>${sorted.map(m => `<label class="bd-row ${m.leave ? 'leave' : ''}">
+            <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present ? 'checked' : ''} ${m.leave || x.status === 'cancelled' ? 'disabled' : ''}>
+            <span class="fw-bold text-nowrap">${esc(m.name)}</span>
+            ${m.leave ? `<span class="tag tag-gold">請假</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
+              : m.state === '缺席' ? `<span class="tag tag-red">缺席</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
+              : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
+          </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>'}</div>
+        ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" checked>推播通知缺席又沒請假的家長</label>
+          <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課時間到才能點名'}</button></div>`}`;
+    }
+    function bdAll(sid, on) { document.querySelectorAll(`.bd-chk[data-s="${sid}"]:not(:disabled)`).forEach(c => { c.checked = on; }); }
+    function saveBigDay(sid, btn) {
+      const keys = [...document.querySelectorAll(`.bd-chk[data-s="${sid}"]:checked:not(:disabled)`)].map(c => c.dataset.k);
+      const notify = document.getElementById('bdn-' + sid).checked;
+      setBusy(btn, true, '儲存中…');
+      api('saveBigSession', sid, keys, notify, idToken).then(r => {
+        toast(`已點名：出席 ${r.present}、缺席 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
+      }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
+    function renderBigLeaves() {
+      const d = bigData; if (!d) return;
+      const cmap = {}; d.classes.forEach(c => { cmap[c.id] = c; });
+      const from30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      document.getElementById('bigLeaveRange').innerHTML = [['upcoming', '今天以後'], ['recent', '近 30 天'], ['all', '全部']]
+        .map(([k, t]) => `<button type="button" class="btn btn-sm ${bigLeaveRange === k ? 'btn-ink' : 'btn-line'}" onclick="bigLeaveRange='${k}';renderBigLeaves()">${t}</button>`).join('');
+      let ls = (d.leaves || []).filter(l => !bigDayCls || l.classId === bigDayCls);
+      if (bigLeaveRange === 'upcoming') ls = ls.filter(l => l.date >= d.today).reverse();
+      else if (bigLeaveRange === 'recent') ls = ls.filter(l => l.date >= from30 && l.date <= d.today);
+      document.getElementById('bigLeaveCount').textContent = (d.leaves || []).filter(l => l.date >= d.today && (!bigDayCls || l.classId === bigDayCls)).length + ' 筆即將到來';
+      document.getElementById('bigLeaveBody').innerHTML = ls.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>日期</th><th>組別</th><th>姓名</th><th>類型</th><th>理由</th><th>送出時間</th></tr></thead><tbody>${ls.map(l => `
+          <tr style="cursor:pointer" onclick="document.getElementById('bigDayDate').value='${l.date}';renderBigDay();document.getElementById('bigDayBody').scrollIntoView({behavior:'smooth',block:'start'})">
+            <td class="text-nowrap">${esc(l.date.slice(5).replace('-', '/'))}（${wdOf(l.date)}）</td><td class="small">${esc((cmap[l.classId] || {}).title || l.classId)}</td>
+            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' ? 'tag-gold' : 'tag-red'}">${esc(l.kind)}</span></td>
+            <td class="small">${esc(l.reason || '—')}</td><td class="small text-nowrap" style="color:var(--mx-muted)">${esc(String(l.at).replace('T', ' ').slice(5, 16))}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="board-empty">這段期間沒有請假紀錄</div>';
     }
     function saveBigNames() {
       const names = document.getElementById('bigNames').value.split(/[\n,，、]/).map(x => x.trim()).filter(Boolean);
