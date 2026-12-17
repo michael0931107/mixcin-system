@@ -1762,7 +1762,10 @@
                 <div class="eyebrow">Event Tracker</div>
                 <h4 class="fw-bold m-0">活動總表與進度追蹤</h4>
               </div>
-              <span class="small" style="color:var(--mx-muted)">依日期排序 · 點「修正」載入上方表單 · 結束後按「完結」收進已完結</span>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="small" style="color:var(--mx-muted)">依日期排序 · 點活動看詳細 · 結束後按「完結」收進已完結</span>
+                <button class="btn btn-sm btn-line" onclick="openRhLog()"><i class="bi bi-clock-history me-1"></i>排練更動日誌</button>
+              </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
               <div class="d-flex flex-wrap gap-1" id="evFilterBar"></div>
@@ -2202,6 +2205,22 @@
         </div>
         <div class="px-4 pt-3 d-flex flex-wrap gap-2" id="edActions"></div>
         <div class="modal-body px-4" id="edBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="rhLogModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85">系統修改與 Google 日曆上的變動都會記在這裡</div><h5 class="fw-bold m-0">排練更動日誌</h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="px-4 pt-3 d-flex flex-wrap gap-2 align-items-center">
+          <button class="btn btn-sm btn-mixcin" onclick="checkRhCal(this)"><i class="bi bi-arrow-repeat me-1"></i>立即核對日曆</button>
+          <span class="small" style="color:var(--mx-muted)">系統每 10 分鐘自動核對一次；日曆上被拖動或刪掉的排練會同步回系統，並推播給團員</span>
+        </div>
+        <div class="modal-body px-4" id="rhLogBody"></div>
       </div>
     </div>
   </div>
@@ -2840,6 +2859,8 @@
       setRedemptionStatus: ['orderId', 'action', 'note', 'idToken'],
       getEventCoins: ['eventId', 'idToken', 'rhId'],
       getRegistrations: ['eventId', 'idToken'],
+      listRehearsalLog: ['eventId', 'idToken'],
+      checkRehearsalCalendar: ['idToken'],
       setRegistrationStatus: ['ids', 'status', 'notify', 'idToken'],
       deleteRegistrations: ['ids', 'idToken'],
       saveEventCoins: ['eventId', 'keys', 'amount', 'idToken', 'rhId'],
@@ -7051,6 +7072,7 @@
               <div class="small" style="color:var(--mx-muted)">${esc(rhWhere(r))}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
             ${r.id ? `<button class="btn btn-sm btn-ink text-nowrap" onclick="_edHide();openEventCoins('${esc(id)}','${esc(r.id)}')"><i class="bi bi-coin me-1"></i>排練米幣</button>` : ''}
           </div>`).join('') : '<div class="small" style="color:var(--mx-muted)">沒有排練。要新增請按「修正資料」。</div>'}
+        <details class="mt-2" ontoggle="if(this.open)loadRhLog('${esc(id)}', this)"><summary class="small fw-bold" style="cursor:pointer;color:var(--mx-muted)"><i class="bi bi-clock-history me-1"></i>排練更動紀錄</summary><div class="rh-log-body mt-2"></div></details>
         <div class="ed-sec"><i class="bi bi-person-check-fill"></i>報名名單 <span class="small fw-normal" id="edRegSum"></span></div>
         <div id="edRegs"><div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div></div>`;
       bootstrap.Modal.getOrCreateInstance(document.getElementById('evDetailModal')).show();
@@ -7062,6 +7084,43 @@
         document.getElementById('edRegs').innerHTML = list.length ? grp('已確認', 'tag-soft') + grp('待審核', 'tag-gold') + grp('未錄取', 'tag-gray')
           : '<div class="small" style="color:var(--mx-muted)">還沒有人報名</div>';
       }).catch(err => { document.getElementById('edRegs').innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+
+    // ---------- 排練更動日誌 ----------
+    function rhLogHtml(list, withTitle) {
+      if (!list.length) return '<div class="small" style="color:var(--mx-muted)">還沒有更動紀錄</div>';
+      const tag = { '新增': 'tag-soft', '改時間': 'tag-gold', '改地點': 'tag-gold', '改備註': 'tag-gray', '刪除': 'tag-red' };
+      const byDay = {};
+      list.forEach(x => { const d = (x.at || '').slice(0, 10); (byDay[d] = byDay[d] || []).push(x); });
+      return Object.keys(byDay).map((d, i) => `<details class="mb-2" ${i === 0 ? 'open' : ''}><summary class="fw-bold small" style="cursor:pointer">${esc(d.slice(5).replace('-', '/'))} · ${byDay[d].length} 筆</summary>
+        ${byDay[d].map(x => `<div class="ed-item" style="align-items:flex-start">
+          <div class="flex-grow-1 small">
+            <div><span class="tag ${tag[x.action] || 'tag-gray'} me-1">${esc(x.action)}</span>${withTitle ? `<b>${esc(x.title)}</b>` : ''}
+              <span style="color:var(--mx-muted)"> · ${esc((x.at || '').slice(11, 16))} · ${x.source === '日曆' ? '<i class="bi bi-calendar3"></i> 日曆上被改' : '系統'}${x.by && x.source !== '日曆' ? '（' + esc(x.by.split('@')[0]) + '）' : ''}</span></div>
+            ${x.before ? `<div style="color:var(--mx-muted)${x.after ? ';text-decoration:line-through' : ''}">${esc(x.before)}</div>` : ''}
+            ${x.after ? `<div><b>→ ${esc(x.after)}</b></div>` : ''}
+          </div></div>`).join('')}</details>`).join('');
+    }
+    function loadRhLog(id, el) {
+      const box = el.querySelector('.rh-log-body');
+      box.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>載入中…';
+      api('listRehearsalLog', id, idToken).then(l => { box.innerHTML = rhLogHtml(l, false); })
+        .catch(err => { box.innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function openRhLog() {
+      const box = document.getElementById('rhLogBody');
+      box.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div>';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('rhLogModal')).show();
+      api('listRehearsalLog', '', idToken).then(l => { box.innerHTML = rhLogHtml(l, true); })
+        .catch(err => { box.innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function checkRhCal(btn) {
+      btn.disabled = true;
+      api('checkRehearsalCalendar', idToken).then(r => {
+        toast(r.changed ? `日曆有 ${r.changed} 個活動的排練被改過，已同步回系統` : '日曆和系統一致，沒有變動');
+        if (r.changed && typeof loadEvents === 'function') loadEvents();
+        openRhLog();
+      }).catch(err => toast(errMsg(err), 'error')).finally(() => { btn.disabled = false; });
     }
 
     // ---------- 活動參加米幣 ----------
