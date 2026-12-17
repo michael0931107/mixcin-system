@@ -420,6 +420,17 @@
     .lb-pts { margin-left: auto; font-weight: 900; color: var(--mx-red); }
     .lb-privacy { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(13px * var(--fs)); opacity: .9; cursor: pointer; }
     .lb-privacy.d-none { display: none !important; }
+    .bk-card { border: 2px solid var(--mx-line, #1a1a1a); border-radius: 16px; padding: 14px 16px; background: #fff; margin-bottom: 14px; }
+    .bk-card > summary { list-style: none; cursor: pointer; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    .bk-card > summary::-webkit-details-marker { display: none; }
+    .bk-card > summary .bi-chevron-right { transition: transform .15s; }
+    .bk-card[open] > summary .bi-chevron-right { transform: rotate(90deg); }
+    .bk-file { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--mx-sand); text-decoration: none; color: inherit; }
+    .bk-file img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; background: #eee; }
+    .bk-note { border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; background: #FFF8E1; }
+    .bk-note.staff { background: #EEF3FF; }
+    .bk-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px dashed var(--mx-sand); cursor: pointer; }
+    .bk-row:hover { background: #FFF8E1; }
     .ev-row { cursor: pointer; } .ev-row:hover td { background: #FFF8E1; }
     .ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
     .ed-cell { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 8px 12px; background: #fff; }
@@ -1029,6 +1040,7 @@
       <ul class="nav mx-tabs" id="mainTab" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-target="#tab-home" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z" fill="#FFD84D"/><path d="M10 20v-5h4v5" fill="#fff"/></svg>大廳</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-booking" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#fff"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 14.5l2.2 2.2 4.5-4.5" stroke="#AF001A"/></svg>課程預約</button></li>
+        <li class="nav-item d-none" id="bookTabItem"><button class="nav-link" data-bs-target="#tab-book" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="#FFD84D"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6" stroke="#AF001A"/></svg>聯絡簿<span class="nav-badge d-none" id="bookBadge"></span></button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-calendar" data-bs-toggle="tab" type="button" id="calTabBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#FFD84D"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="2" fill="#AF001A"/></svg>活動日曆</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-year" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#fff"/><path d="M3 8h18"/><path d="M7 12h2M11 12h2M15 12h2M7 16h2M11 16h2" stroke="#AF001A"/></svg>年曆</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-tasks" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h10l-1.5 3.5L15 11H5" fill="#AF001A"/></svg>任務</button></li>
@@ -1156,6 +1168,20 @@
       </div>
 
       <!-- 課程預約（FitBook） -->
+      <!-- 聯絡簿 -->
+      <div class="tab-pane fade" id="tab-book">
+        <div class="sec-head">
+          <div class="sec-no">簿</div>
+          <div>
+            <div class="eyebrow">Contact Book</div>
+            <h2 class="sec-title">聯絡簿</h2>
+            <div class="sec-sub">每週作業、考核成績，以及和老師、教室行政的聯絡。</div>
+          </div>
+        </div>
+        <div id="bookStaffArea" class="d-none"></div>
+        <div id="bookMemberArea"><div class="board-empty">載入中…</div></div>
+      </div>
+
       <div class="tab-pane fade" id="tab-booking">
         <div class="sec-head">
           <div class="sec-no">01</div>
@@ -1325,6 +1351,7 @@
           </div>
         </div>
         <div id="consentBox" class="mb-3"></div>
+        <div id="dmOfficeNote" class="notice mb-3 d-none"><i class="bi bi-envelope-paper-fill"></i><div>你正在以「<b>MIXCIN 教室行政</b>」身分使用悄悄話：所有員工共用這個信箱，團員本人和家長都看得到對話。團員或家長傳給教室行政時，員工會收到推播。</div></div>
         <div id="dmStaffNote" class="notice mb-3 d-none"><i class="bi bi-info-circle-fill"></i><div>員工帳號不使用悄悄話。需要了解團員私訊時，請到「員工後台 → 私訊查閱申請」送出申請，家長同意後可查閱 7 天。</div></div>
         <div class="row g-3" id="dmArea">
           <div class="col-lg-4">
@@ -1373,7 +1400,7 @@
           <div>
             <div class="eyebrow">My Profile</div>
             <h2 class="sec-title">我的檔案</h2>
-            <div class="sec-sub">個人資料、帳號綁定、米幣紀錄與考核成績。</div>
+            <div class="sec-sub">個人資料、帳號綁定與米幣紀錄。考核成績在「聯絡簿」。</div>
           </div>
         </div>
 
@@ -1505,16 +1532,16 @@
                   </div>
                 </div>
 
-                <div class="tracker-box mt-2">
-                  <h6 class="mb-3"><i class="bi bi-award-fill me-1"></i>考核成績與教練評語</h6>
+                <div class="tracker-box mt-2 d-none">
+                  <h6 class="mb-3"><i class="bi bi-award-fill me-1"></i>考核成績與教練評語（已移到聯絡簿）</h6>
                   <div class="row">
                     <div class="col-md-4 mb-2">
                       <label class="form-label">考核成績 / 等級</label>
-                      <input type="text" class="form-control" name="evalScore" id="memberEvalScore" maxlength="50" readonly>
+                      <input type="text" class="form-control" id="memberEvalScore" maxlength="50" readonly>
                     </div>
                     <div class="col-md-8 mb-2">
                       <label class="form-label">導師評語與建議</label>
-                      <textarea class="form-control" name="evalNotes" id="memberEvalNotes" rows="2" maxlength="2000" readonly></textarea>
+                      <textarea class="form-control" id="memberEvalNotes" rows="2" maxlength="2000" readonly></textarea>
                     </div>
                   </div>
                   <div id="evalEditNotice" class="small mt-1" style="color:var(--mx-muted)"></div>
@@ -2153,6 +2180,18 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="bookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85">聯絡簿</div><h5 class="fw-bold m-0" id="bookModalTitle"></h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body px-4" id="bookModalBody"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="evDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
       <div class="modal-content">
@@ -2869,6 +2908,9 @@
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
       setCoinPrivacy: ['studentNo', 'on', 'idToken'],
+      getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
+      listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
+      gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken'],
       listCharUnlock: ['idToken'],
       setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
@@ -3192,6 +3234,7 @@
       // 員工後台只對員工顯示
       document.getElementById('staffTabItem').classList.toggle('d-none', !session.isStaff);
       document.getElementById('rollcallTabItem').classList.toggle('d-none', !(session.isStaff || session.isTeacher));
+      document.getElementById('bookTabItem').classList.toggle('d-none', !(session.isStaff || session.isTeacher || session.isMember));
       document.getElementById('staffWorkArea').classList.toggle('d-none', !session.isStaff);
       document.getElementById('staffLockBox').classList.add('d-none');
       document.getElementById('roleBadge').innerText = session.role || 'Staff';
@@ -3887,6 +3930,7 @@
       if (id === 'tab-member') { renderCurrentProfile(); if (session.isStaff && !globalAllMembers.length) loadAdminMembersList(); }
       if (id === 'tab-year') loadYearPlan();
       if (id === 'tab-booking') loadMyBig();
+      if (id === 'tab-book') loadBook();
     }
 
     function goTab(id) {
@@ -4038,7 +4082,7 @@
         if (ev.participants) html += row('名單', esc(ev.participants));
         if (ev.notes) html += row('<i class="bi bi-lock-fill"></i> 後台備註', `<span style="color:var(--mx-red-deep)">${esc(ev.notes).replace(/\n/g, '<br>')}</span>`);
 
-        if (ev.category === '商業演出') {
+        if (ev.category === '商業演出' && payType === '有酬') {   // 有設定給薪才顯示請款追蹤
           html += `<div class="tracker-box mt-3 mb-0"><h6 class="mb-2"><i class="bi bi-cash-stack me-1"></i>請款追蹤</h6>
             <div>狀態：${esc(cf.invoiceStatus || '未請款')}</div>
             <div>總額：${esc(money(cf.invoiceAmount))}</div>
@@ -4720,8 +4764,7 @@
           const sel = document.getElementById('familyTeam');
           const cur = sel.value;
           sel.innerHTML = '<option value="">全部組別</option>' + teams.map(t => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
-          document.getElementById('dmNewSelect').innerHTML = '<option value="">＋ 傳悄悄話給…</option>' +
-            directory.filter(m => m.studentNo !== currentNo).map(m => `<option value="${esc(m.studentNo)}">${esc(m.name)}</option>`).join('');
+          fillDmNewSelect();
           renderFamily();
         })
         .catch(err => toast(errMsg(err), true));
@@ -5237,14 +5280,23 @@
     let dmThreads = [];
     const dmPending = {};
 
+    function fillDmNewSelect() {
+      const office = dmViewNo === 'OFFICE';
+      document.getElementById('dmNewSelect').innerHTML = `<option value="">＋ ${office ? '以教室行政身分傳給團員 / 家長…' : '傳悄悄話給…'}</option>` +
+        (office ? '' : '<option value="OFFICE">📮 MIXCIN 教室行政</option>') +
+        directory.filter(m => m.studentNo !== currentNo).map(m => `<option value="${esc(m.studentNo)}">${esc(m.name)}</option>`).join('');
+    }
     function loadDm() {
       if (!directory.length) loadDirectory();
       loadConsentRequests();
-      const staffOnly = !me();
+      const office = !!session.isStaff && !me() && !dmReadOnly;   // 員工身分：以「MIXCIN 教室行政」收發
+      const staffOnly = !me() && !office;
       document.getElementById('dmStaffNote').classList.toggle('d-none', !staffOnly || !!dmReadOnly);
+      document.getElementById('dmOfficeNote').classList.toggle('d-none', !office);
       document.getElementById('dmArea').classList.toggle('d-none', staffOnly && !dmReadOnly);
       if (staffOnly && !dmReadOnly) return;
-      if (!dmReadOnly) dmViewNo = currentNo;
+      if (!dmReadOnly) dmViewNo = office ? 'OFFICE' : currentNo;
+      fillDmNewSelect();
       document.getElementById('dmNewSelect').classList.toggle('d-none', dmReadOnly);
       if (!dmReadOnly && dmViewNo && window.FB_ON) watchDmList(dmViewNo);
       api('getThreads', dmViewNo, idToken)
@@ -5343,13 +5395,13 @@
       const text = input.value.trim();
       if (!text || !dmOther) return;
       // 先把訊息顯示出來（傳送中），背景送出後再更新
-      const to = dmOther, ck = currentNo + '|' + to;
+      const to = dmOther, ck = (dmViewNo || currentNo) + '|' + to;
       const item = { fromMe: true, content: text, sending: true };
       (dmPending[ck] = dmPending[ck] || []).push(item);
       input.value = ''; autoGrow(input);
       if (dmCache[ck]) drawThread(dmCache[ck], dmPending[ck]);
       else drawThread({ other: { name: (dmThreads.find(x => x.other === to) || {}).name || '', avatar: '' }, messages: [], readOnly: false }, dmPending[ck]);
-      api('sendMessage', currentNo, to, text, idToken)
+      api('sendMessage', dmViewNo || currentNo, to, text, idToken)
         .then(() => { dmPending[ck] = dmPending[ck].filter(x => x !== item); return openThread(to); })
         .catch(err => {
           dmPending[ck] = dmPending[ck].filter(x => x !== item);
@@ -6715,7 +6767,7 @@
       tbody.innerHTML = events.map(e => {
         const cf = e.customFields || {};
         let status = '';
-        if (e.category === '商業演出') {
+        if (e.category === '商業演出' && cf.payType === '有酬') {
           const s = cf.invoiceStatus || '未請款';
           status = `<span class="tag ${s.includes('完成') ? 'tag-ink' : 'tag-soft'}">${esc(s)}</span>
                     <span class="ms-1 fw-bold" style="color:${Number(cf.invoiceAmount) > 0 ? 'var(--mx-ink)' : 'var(--mx-red)'}">${esc(money(cf.invoiceAmount))}</span>`;
@@ -6763,6 +6815,165 @@
       }).join('');
     }
 
+    // ---------- 聯絡簿 ----------
+    function bookStaffView() { return (session.isStaff || session.isTeacher) && !currentNo; }
+    function loadBook() {
+      const staff = bookStaffView();
+      document.getElementById('bookStaffArea').classList.toggle('d-none', !staff);
+      document.getElementById('bookMemberArea').classList.toggle('d-none', staff);
+      if (staff) return loadBookOverview();
+      if (!currentNo) { document.getElementById('bookMemberArea').innerHTML = '<div class="board-empty">請先選擇團員身分</div>'; return; }
+      renderBook(currentNo, 'bookMemberArea');
+    }
+    const bkDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const BK_GRADE = { S: ['tag-gold', 'S 優秀'], A: ['tag-soft', 'A 良好'], B: ['tag-line', 'B 及格'], C: ['tag-red', 'C 不及格・請重交'] };
+    function bkGradeTag(g) { const t = BK_GRADE[g]; return t ? `<span class="tag ${t[0]}">${t[1]}</span>` : ''; }
+    let bkCtx = {};
+    function bkFiles(files, b, boxId) {
+      return files.length ? files.map(f => { bkCtx[f.id] = { f, no: b.studentNo, boxId, staff: b.canStaff }; return `<div class="bk-filewrap" id="bkf-${esc(f.id)}">
+          <div class="bk-file" style="cursor:pointer" onclick="bkTogglePreview('${esc(f.id)}')">
+          ${f.thumb ? `<img src="${esc(f.thumb)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-file-earmark-play fs-3'}))">` : `<i class="bi ${/video/.test(f.mime) ? 'bi-file-earmark-play' : /image/.test(f.mime) ? 'bi-file-earmark-image' : 'bi-file-earmark'} fs-3"></i>`}
+          <div class="flex-grow-1" style="min-width:0"><div class="text-truncate fw-bold">${esc(f.name)}</div><div class="small" style="color:var(--mx-muted)">上傳於 ${esc(bkDate(f.at))}${f.gradedBy ? ' · ' + esc(f.gradedBy) + ' 評分' : ''}</div></div>
+          ${f.grade ? bkGradeTag(f.grade) : (b.canStaff ? '<span class="tag tag-gold">待評分</span>' : '<span class="tag tag-gray">老師評分中</span>')}
+          <i class="bi bi-play-circle fs-5" style="color:var(--mx-red)"></i></div>
+          ${f.comment ? `<div class="small mb-1" style="white-space:pre-wrap">💬 ${esc(f.comment)}</div>` : ''}
+          <div class="bk-preview d-none"></div></div>`; }).join('')
+        : '<div class="small" style="color:var(--mx-muted)">這一期還沒有上傳檔案</div>';
+    }
+    function bkTogglePreview(id) {
+      const c = bkCtx[id], wrap = document.getElementById('bkf-' + id); if (!c || !wrap) return;
+      const pv = wrap.querySelector('.bk-preview');
+      if (!pv.classList.contains('d-none')) { pv.classList.add('d-none'); pv.innerHTML = ''; return; }
+      const f = c.f;
+      pv.innerHTML = `<div class="ratio ${/video/.test(f.mime) ? 'ratio-16x9' : 'ratio-4x3'} my-2" style="background:#000;border-radius:12px;overflow:hidden">
+          <iframe src="https://drive.google.com/file/d/${esc(f.id)}/preview" allow="autoplay; fullscreen" allowfullscreen loading="lazy" style="border:0"></iframe></div>
+        <div class="small mb-2" style="color:var(--mx-muted)">看不到畫面？請確認手機登入的是本系統同一個 Google 帳號，或 <a href="${esc(f.url)}" target="_blank" rel="noopener">在雲端硬碟開啟</a>。影片剛上傳要等幾分鐘處理完才能播放。</div>
+        ${c.staff ? `<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            ${['S', 'A', 'B', 'C'].map(g => `<button type="button" class="btn btn-sm ${f.grade === g ? 'btn-mixcin' : 'btn-line'} bk-g" data-g="${g}" onclick="this.parentNode.querySelectorAll('.bk-g').forEach(x=>x.className='btn btn-sm btn-line bk-g');this.className='btn btn-sm btn-mixcin bk-g'">${g}</button>`).join('')}
+            <span class="small" style="color:var(--mx-muted)">C = 不及格，請重交</span></div>
+          <textarea class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="給團員的評語（可不填）">${esc(f.comment || '')}</textarea>
+          <button type="button" class="btn btn-ink btn-sm mb-2" onclick="bkGrade('${esc(id)}', this)"><i class="bi bi-check2-circle me-1"></i>送出評分（會通知團員與家長）</button>` : ''}`;
+      pv.classList.remove('d-none');
+    }
+    function bkGrade(id, btn) {
+      const c = bkCtx[id], wrap = document.getElementById('bkf-' + id);
+      const sel = wrap.querySelector('.bk-g.btn-mixcin'); if (!sel) return toast('請先選 S / A / B / C', true);
+      setBusy(btn, true, '送出中…');
+      api('gradeBookFile', c.no, id, c.f.name, sel.dataset.g, wrap.querySelector('textarea').value, idToken)
+        .then(() => { toast(sel.dataset.g === 'C' ? '已評 C，已通知重交' : '已評分 ' + sel.dataset.g); renderBook(c.no, c.boxId); })
+        .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
+    function renderBook(no, boxId) {
+      const box = document.getElementById(boxId);
+      box.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入聯絡簿…</div>';
+      api('getBook', no, idToken).then(b => {
+        const cur = b.periods.find(p => p.current) || b.periods[0];
+        const past = b.periods.filter(p => p !== cur);
+        const staffNote = r => r === '員工' || r === '老師';
+        box.innerHTML = `
+          <div class="mb-2 small" style="color:var(--mx-muted)">${esc(b.name)}${b.classTitle ? ' · 大團課：' + esc(b.classTitle) : ''}</div>
+          <details class="bk-card" open><summary><i class="bi bi-chevron-right"></i><i class="bi bi-camera-video-fill" style="color:var(--mx-red)"></i>本期作業
+              ${cur ? (cur.files.length ? `<span class="tag tag-soft ms-1">已繳交 ${cur.files.length} 個檔案</span>` : '<span class="tag tag-gold ms-1">還沒繳交</span>') : ''}</summary>
+            <div class="mt-2">
+            ${cur ? `<div class="small mb-2">繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
+            ${b.folderUrl ? `<a class="btn btn-mixcin w-100 mb-1" href="${esc(b.folderUrl)}" target="_blank" rel="noopener"><i class="bi bi-cloud-arrow-up-fill me-1"></i>上傳作業（打開我的作業資料夾）</a>
+              <div class="small text-center mb-2" style="color:var(--mx-muted)">請用登入本系統的同一個 Google 帳號；影片、照片直接放進資料夾就算繳交。</div>`
+              : `<div class="notice mb-2"><i class="bi bi-info-circle-fill"></i><div>作業資料夾還在準備中，${b.canStaff ? '請到總覽頁按「建立 / 同步團員資料夾」。' : '工作人員設定好就能上傳。'}</div></div>`}
+            ${b.filesError ? `<div class="small" style="color:var(--mx-red)">${esc(b.filesError)}</div>` : ''}
+            ${cur ? bkFiles(cur.files, b, boxId) : ''}
+            <button type="button" class="btn-mini mt-2" onclick="renderBook('${esc(no)}','${boxId}')"><i class="bi bi-arrow-clockwise me-1"></i>重新整理</button>
+            ${past.length ? `<details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">之前的作業（${past.length} 期）</summary>
+              ${past.map(p => `<div class="mt-2"><div class="small fw-bold">${esc(bkDate(p.from))} ～ ${esc(bkDate(p.to))} ${p.files.length ? `<span class="tag tag-soft">${p.files.length} 個檔案</span>` : '<span class="tag tag-gray">未繳交</span>'}</div>${p.files.length ? bkFiles(p.files, b, boxId) : ''}</div>`).join('')}</details>` : ''}
+            </div>
+          </details>
+          <details class="bk-card"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-award-fill" style="color:var(--mx-gold)"></i>考核成績與評語
+              ${b.eval.score ? `<span class="tag tag-gold ms-1">${esc(b.eval.score)}</span>` : ''}</summary>
+            <div class="mt-2">
+            ${b.canEval ? `<label class="form-label small mb-1">考核成績 / 等級</label><input type="text" class="form-control mb-2" id="bkScore-${esc(no)}" maxlength="50" value="${esc(b.eval.score)}">
+              <label class="form-label small mb-1">導師評語與建議</label><textarea class="form-control mb-2" id="bkNotes-${esc(no)}" rows="3" maxlength="2000">${esc(b.eval.notes)}</textarea>
+              <button type="button" class="btn btn-mixcin btn-sm" onclick="saveBookEval('${esc(no)}', this)">儲存考核（會通知團員與家長）</button>`
+              : (b.eval.score || b.eval.notes ? `<div class="fw-bold mb-1">${esc(b.eval.score || '')}</div><div style="white-space:pre-wrap">${esc(b.eval.notes || '')}</div>` : '<div class="small" style="color:var(--mx-muted)">還沒有考核紀錄</div>')}
+            </div>
+          </details>
+          <details class="bk-card" open><summary><i class="bi bi-chevron-right"></i><i class="bi bi-journal-text" style="color:#2F4A9A"></i>聯絡簿留言 <span class="small fw-normal" style="color:var(--mx-muted)">（${b.entries.length}）</span></summary>
+            <div class="mt-2">
+              <textarea class="form-control mb-2" id="bkInput-${esc(no)}" rows="2" maxlength="2000" placeholder="${b.canStaff ? '告訴團員與家長這週的學習狀況、需要加強的地方…' : '想跟老師說的話、請假或作業說明…'}"></textarea>
+              <button type="button" class="btn btn-ink btn-sm mb-3" onclick="postBook('${esc(no)}','${boxId}', this)"><i class="bi bi-send-fill me-1"></i>送出${b.canStaff ? '（會推播給團員與家長）' : ''}</button>
+              ${b.entries.length ? b.entries.map(e => `<div class="bk-note ${staffNote(e.role) ? 'staff' : ''}">
+                  <div class="small"><b>${esc(e.author)}</b> <span class="tag ${staffNote(e.role) ? 'tag-red' : 'tag-line'}" style="font-size:11px">${esc(e.role)}</span> <span style="color:var(--mx-muted)">${esc(fmtWhen(e.at))}</span></div>
+                  <div style="white-space:pre-wrap">${esc(e.content)}</div></div>`).join('') : '<div class="small" style="color:var(--mx-muted)">還沒有留言</div>'}
+            </div>
+          </details>`;
+      }).catch(err => { box.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function postBook(no, boxId, btn) {
+      const el = document.getElementById('bkInput-' + no); const text = (el.value || '').trim();
+      if (!text) return toast('請輸入內容', true);
+      setBusy(btn, true, '送出中…');
+      api('postBook', no, text, idToken).then(() => { toast('已送出'); renderBook(no, boxId); if (bookStaffView()) bkOverviewDirty = true; })
+        .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
+    function saveBookEval(no, btn) {
+      setBusy(btn, true, '儲存中…');
+      api('saveBookEval', no, document.getElementById('bkScore-' + no).value, document.getElementById('bkNotes-' + no).value, idToken)
+        .then(() => toast('考核已儲存，已通知團員與家長')).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
+    }
+    // 員工 / 老師總覽
+    let bkData = null, bkCls = '', bkOpen = new Set(), bkOverviewDirty = false;
+    function loadBookOverview(fresh) {
+      const area = document.getElementById('bookStaffArea');
+      if (!bkData) area.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div>';
+      return api(fresh ? 'refreshBookStatus' : 'listBookOverview', idToken).then(d => { bkData = d; renderBookOverview(); })
+        .catch(err => { area.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function renderBookOverview() {
+      const d = bkData, area = document.getElementById('bookStaffArea');
+      const q = ((document.getElementById('bkSearch') || {}).value || '').trim();
+      const groups = d.classes.map(c => ({ id: c.id, title: `週${WD[c.weekday]} ${c.title}` })).concat([{ id: '', title: '未分大團課' }]);
+      const rows = d.list.filter(m => !q || m.name.includes(q));
+      const unreadAll = d.list.reduce((n, m) => n + m.unread, 0);
+      area.innerHTML = `
+        ${session.isStaff ? `<details class="bk-card"${d.parentSet ? '' : ' open'}><summary><i class="bi bi-chevron-right"></i><i class="bi bi-folder-fill" style="color:var(--mx-gold)"></i>作業資料夾設定 ${d.parentSet ? '<span class="tag tag-soft ms-1">已設定</span>' : '<span class="tag tag-gold ms-1">尚未設定</span>'}</summary>
+          <div class="mt-2 small mb-2" style="color:var(--mx-muted)">貼上 sun10190@mixcin.group 雲端硬碟裡的總資料夾連結，系統會在裡面幫每位已註冊團員建立「學號 姓名」資料夾，並開放本人與家長上傳。之後可以自己把資料夾拖進分組資料夾，系統照樣找得到。新註冊的團員第一次打開聯絡簿時會自動建立。</div>
+          <div class="d-flex flex-wrap gap-2"><input type="url" class="form-control form-control-sm" style="max-width:420px" id="bkParent" placeholder="${d.parentSet ? '已設定（要換資料夾才需要重貼）' : 'https://drive.google.com/drive/folders/…'}">
+            <button type="button" class="btn btn-mixcin btn-sm" onclick="setupBookFolders(this)"><i class="bi bi-folder-plus me-1"></i>建立 / 同步團員資料夾</button></div>
+          <div id="bkSetupResult" class="small mt-2"></div></details>` : ''}
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <input type="search" class="form-control form-control-sm" style="max-width:200px" id="bkSearch" placeholder="搜尋姓名" value="${esc(q)}" oninput="renderBookOverview()">
+          <button type="button" class="btn-mini" onclick="loadBookOverview(true)"><i class="bi bi-arrow-repeat me-1"></i>更新繳交狀況</button>
+          <span class="small" style="color:var(--mx-muted)">${d.statusAt ? '繳交狀況更新於 ' + esc(fmtWhen(d.statusAt)) : '還沒讀過繳交狀況，按「更新繳交狀況」'}</span>
+          ${unreadAll ? `<span class="tag tag-red ms-auto">未讀留言 ${unreadAll}</span>` : ''}
+        </div>
+        ${groups.map(g => {
+          const ms = rows.filter(m => m.classId === g.id); if (!ms.length) return '';
+          const sub = ms.filter(m => m.submitted > 0).length, un = ms.reduce((n, m) => n + m.unread, 0);
+          const open = bkOpen.has(g.id) || !!q;
+          return `<details class="bk-card"${open ? ' open' : ''} ontoggle="this.open?bkOpen.add('${g.id}'):bkOpen.delete('${g.id}')"><summary><i class="bi bi-chevron-right"></i>${esc(g.title)}
+              <span class="small fw-normal ms-1" style="color:var(--mx-muted)">${ms.length} 人 · 本期已交 ${sub}</span>${un ? `<span class="tag tag-red ms-1">未讀 ${un}</span>` : ''}</summary>
+            <div class="mt-2">${ms.sort((a, b) => (b.unread - a.unread) || a.name.localeCompare(b.name, 'zh-Hant')).map(m => `<div class="bk-row" onclick="openBookModal('${esc(m.studentNo)}','${esc(m.name)}')">
+                <b class="flex-grow-1">${esc(m.name)}</b>
+                ${m.unread ? `<span class="tag tag-red">未讀 ${m.unread}</span>` : ''}
+                ${m.lastGrade ? bkGradeTag(m.lastGrade) : ''}
+                ${!m.hasFolder ? '<span class="tag tag-gray">無資料夾</span>' : m.submitted ? `<span class="tag tag-soft">已交 ${m.submitted}</span>` : '<span class="tag tag-line">未交</span>'}
+                <i class="bi bi-chevron-right" style="color:var(--mx-silver)"></i></div>`).join('')}</div></details>`;
+        }).join('')}`;
+    }
+    function openBookModal(no, name) {
+      document.getElementById('bookModalTitle').textContent = name;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('bookModal')).show();
+      renderBook(no, 'bookModalBody');
+    }
+    document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'bookModal' && bookStaffView()) loadBookOverview(); });
+    function setupBookFolders(btn) {
+      const url = (document.getElementById('bkParent').value || '').trim();
+      if (!url && !bkData.parentSet) return toast('請先貼上總資料夾連結', true);
+      setBusy(btn, true, '建立資料夾中（約 1～3 分鐘）…');
+      api('setupBookFolders', url, idToken).then(r => {
+        document.getElementById('bkSetupResult').innerHTML = `完成：共 ${r.total} 位團員有資料夾，這次新建 ${r.created} 個。` + (r.errors.length ? `<div style="color:var(--mx-red)">${r.errors.map(esc).join('<br>')}</div>` : '');
+        toast('團員資料夾已同步'); loadBookOverview();
+      }).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
+    }
+
     // ---------- 活動詳細（點活動列打開）：資訊、排練、報名、米幣、操作集中在一起 ----------
     let edId = '';
     function openEventDetail(id) {
@@ -6784,7 +6995,7 @@
       const cell = (k, v) => v ? `<div class="ed-cell"><div class="k">${k}</div><div class="v">${v}</div></div>` : '';
       const pay = cf.payType ? (cf.payType === '有酬' ? `有酬 ${esc(money(cf.payAmount))}` : esc(cf.payType)) : '';
       let money1 = '';
-      if (e.category === '商業演出') money1 = cell('請款', `${esc(cf.invoiceStatus || '未請款')} · ${esc(money(cf.invoiceAmount))}`);
+      if (e.category === '商業演出' && cf.payType === '有酬') money1 = cell('請款', `${esc(cf.invoiceStatus || '未請款')} · ${esc(money(cf.invoiceAmount))}`);
       else if (e.category === '街舞賽事') money1 = cell('報名費', `${esc(cf.feeStatus || '未繳')} · ${esc(cf.feeStatus === '無需繳費' ? '免繳' : money(cf.totalFee))}`);
       const rhs = (Array.isArray(cf.rehearsals) ? cf.rehearsals : []).slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
       const rhWhere = r => r.room === 'OTHER' ? (r.place || '') : ((typeof ROOM_OPTIONS !== 'undefined' && (ROOM_OPTIONS.find(o => o[0] === r.room) || [])[1]) || r.room || '');
