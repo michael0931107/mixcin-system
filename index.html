@@ -418,6 +418,8 @@
     .lb-rank { width: 24px; font-weight: 900; color: var(--mx-mist); text-align: center; }
     .lb-row:nth-child(1) .lb-rank { color: var(--mx-gold); }
     .lb-pts { margin-left: auto; font-weight: 900; color: var(--mx-red); }
+    .lb-privacy { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(13px * var(--fs)); opacity: .9; cursor: pointer; }
+    .lb-privacy.d-none { display: none !important; }
     .soon-tile { background: #fff; border: 1.5px dashed var(--mx-sand); border-radius: var(--mx-radius); padding: 18px; text-align: center; cursor: pointer; height: 100%; display: flex; flex-direction: column; gap: 2px; }
     .soon-tile i { font-size: calc(26px * var(--fs)); color: var(--mx-red); }
     .soon-tile span { font-size: calc(12px * var(--fs)); color: var(--mx-muted); }
@@ -1084,6 +1086,7 @@
             <div class="mx-card-dark p-4 mb-3">
               <div class="board-head light"><span><i class="bi bi-trophy-fill" style="color:var(--mx-gold)"></i>米幣排行榜</span></div>
               <div id="homeLeaderboard"></div>
+              <label class="lb-privacy d-none" id="coinPrivBox"><input type="checkbox" class="form-check-input m-0" id="coinPublic" onchange="setCoinPublic(this.checked)"> 在排行榜公開我的米幣數量</label>
             </div>
             <div class="row g-3">
               <div class="col-6"><div class="soon-tile" onclick="goTab('tab-shop')"><i class="bi bi-bag-heart-fill"></i><b>道具商店</b><span>即將開放兌換</span></div></div>
@@ -2783,6 +2786,7 @@
       listStaff: ['idToken'],
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
+      setCoinPrivacy: ['studentNo', 'on', 'idToken'],
       listCharUnlock: ['idToken'],
       setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
@@ -4511,8 +4515,9 @@
 
           document.getElementById('homeLeaderboard').innerHTML = h.leaderboard.length ? h.leaderboard.map((r, i) => `
             <div class="lb-row"><span class="lb-rank">${i + 1}</span>${avatarHtml(r.avatar, r.name, 'avatar-sm', r.character)}
-              <span>${esc(r.name)}</span><span class="lb-pts">${r.points}</span></div>`).join('')
+              <span>${esc(r.name)}</span><span class="lb-pts">${r.points == null ? (myLinkedList.some(m => m.studentNo === r.studentNo) ? `<i class="bi bi-lock-fill" title="只有你看得到"></i> ${(myLinkedList.find(m => m.studentNo === r.studentNo) || {}).points ?? ''}` : '<i class="bi bi-lock-fill"></i> 不公開') : r.points}</span></div>`).join('')
             : '<div class="small" style="color:var(--mx-silver)">還沒有人獲得米幣</div>';
+          renderCoinPrivacy();
       }
     }
 
@@ -5298,6 +5303,18 @@
     // 道具商店
     // ==========================================
     let shopState = { items: [], redeemOpen: false, startDate: '', qty: {} };
+    function renderCoinPrivacy() {
+      const m = me(), box = document.getElementById('coinPrivBox');
+      if (!box) return;
+      box.classList.toggle('d-none', !m);
+      if (m) document.getElementById('coinPublic').checked = !m.coinPrivate;
+    }
+    function setCoinPublic(pub) {
+      const m = me(); if (!m) return;
+      api('setCoinPrivacy', m.studentNo, !pub, idToken)
+        .then(() => { m.coinPrivate = !pub; toast(pub ? '已公開：排行榜會顯示你的米幣數量' : '已設為不公開：排行榜只顯示名次，不顯示數量'); loadHome && loadHome(); })
+        .catch(err => { document.getElementById('coinPublic').checked = !pub; toast(errMsg(err), true); });
+    }
     function myCoins() { const m = me(); return m ? (Number(m.points) || 0) : 0; }
 
     function loadShop() {
