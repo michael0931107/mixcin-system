@@ -2569,6 +2569,7 @@
       getRosterStatus: () => stFresh().then(() => fsDoc('st/roster')).then(d => clone(d.list || [])),
       getAllMembersForAdmin: () => stFresh().then(() => fsDoc('st/members')).then(d => clone(d.list || [])),
       listBigClasses: () => stFresh().then(() => fsDoc('st/big')).then(d => clone(d)),
+      listBookOverview: () => stFresh().then(() => fsDoc('st/book')).then(d => clone(d)),
       listCharUnlock: () => stFresh().then(() => fsDoc('st/charUnlock')).then(d => clone(d.list || [])),
       getFitbookSettings: () => stFresh().then(() => fsDoc('st/fb')).then(d => clone(d)),
       listPractices: () => stFresh().then(() => fsDoc('st/practices')).then(d => clone(d.list || [])),
@@ -6863,10 +6864,26 @@
         .then(() => { toast(sel.dataset.g === 'C' ? '已評 C，已通知重交' : '已評分 ' + sel.dataset.g); renderBook(c.no, c.boxId); })
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
+    // 聯絡簿：先秒開 Firebase 上的上一份，同時在背景向系統拿最新的（作業檔案、已讀狀態）
     function renderBook(no, boxId) {
       const box = document.getElementById(boxId);
-      box.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入聯絡簿…</div>';
-      api('getBook', no, idToken).then(b => {
+      const seq = (box._bkSeq = (box._bkSeq || 0) + 1);
+      let shown = false;
+      if (!box.querySelector('.bk-card')) box.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入聯絡簿…</div>';
+      const staff = !!(session.isStaff || session.isTeacher);
+      if (typeof fbReady === 'function' && fbReady() && typeof fsDoc === 'function') {
+        fsDoc('bk/' + no, 0).then(d => { if (seq !== box._bkSeq || shown) return; drawBook(Object.assign({}, d, { canStaff: staff, canEval: staff }), no, boxId, true); }).catch(() => {});
+      }
+      (typeof gasApi === 'function' ? gasApi('getBook', no, idToken) : api('getBook', no, idToken)).then(b => {
+        if (seq !== box._bkSeq) return;
+        shown = true; drawBook(b, no, boxId, false);
+      }).catch(err => { if (seq === box._bkSeq && !box.querySelector('.bk-card')) box.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function drawBook(b, no, boxId, cached) {
+      const box = document.getElementById(boxId);
+      // 保留正在打的字
+      const typing = (document.getElementById('bkInput-' + no) || {}).value || '';
+      {
         const cur = b.periods.find(p => p.current) || b.periods[0];
         const past = b.periods.filter(p => p !== cur);
         const staffNote = r => r === '員工' || r === '老師';
@@ -6904,7 +6921,9 @@
                   <div style="white-space:pre-wrap">${esc(e.content)}</div></div>`).join('') : '<div class="small" style="color:var(--mx-muted)">還沒有留言</div>'}
             </div>
           </details>`;
-      }).catch(err => { box.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+        if (cached) box.insertAdjacentHTML('afterbegin', '<div class="small mb-2" style="color:var(--mx-muted)"><span class="spinner-border spinner-border-sm me-1"></span>正在更新最新作業…</div>');
+        if (typing) { const el = document.getElementById('bkInput-' + no); if (el) el.value = typing; }
+      }
     }
     function postBook(no, boxId, btn) {
       const el = document.getElementById('bkInput-' + no); const text = (el.value || '').trim();
