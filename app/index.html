@@ -430,6 +430,11 @@
     .roster-row { cursor: pointer; } .roster-row:hover td { background: #FFF8E1; }
     .bd-box { border: 2px solid var(--mx-ink, #1a1a1a); border-radius: 16px; padding: 14px; background: #FFFDF6; }
     .bd-sess { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+    .bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .bd-chev { display: inline-block; transition: transform .15s; }
+    .bd-sess.open .bd-chev { transform: rotate(90deg); }
+    .bd-body { display: none; margin-top: 8px; }
+    .bd-sess.open .bd-body { display: block; }
     .bd-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px dashed var(--mx-sand); }
     .bd-row:last-child { border-bottom: 0; }
     .bd-row.leave { background: #FFF8E1; }
@@ -2525,6 +2530,13 @@
       getRosterStatus: () => stFresh().then(() => fsDoc('st/roster')).then(d => clone(d.list || [])),
       getAllMembersForAdmin: () => stFresh().then(() => fsDoc('st/members')).then(d => clone(d.list || [])),
       listBigClasses: () => stFresh().then(() => fsDoc('st/big')).then(d => clone(d)),
+      listCharUnlock: () => stFresh().then(() => fsDoc('st/charUnlock')).then(d => clone(d.list || [])),
+      getFitbookSettings: () => stFresh().then(() => fsDoc('st/fb')).then(d => clone(d)),
+      listPractices: () => stFresh().then(() => fsDoc('st/practices')).then(d => clone(d.list || [])),
+      listRedemptions: () => stFresh().then(() => fsDoc('st/reds')).then(d => clone(d.list || [])),
+      listEnrollments: () => stFresh().then(() => fsDoc('st/enroll')).then(d => clone(d.list || [])),
+      getPushStats: () => stFresh().then(() => fsDoc('st/push')).then(d => clone(d)),
+      getPublicSettings: () => fsDoc('v/board').then(d => { if (!d.publicFields) throw new Error('no settings'); return clone(d.publicFields); }),
       // 員工切換查看團員：直接讀 Firebase 的團員文件（員工有讀取權限），找不到再走 Apps Script
       getMemberProfile: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => {
         if (!u.profile) throw new Error('no profile');
@@ -2551,8 +2563,7 @@
         return fsFillAvatars(list);
       }),
       listShopItems: () => fsAcct().then(acct => {
-        if (acct.session.isStaff) throw new Error('staff view');
-        return fsDoc('v/shop').then(d => {
+        return (acct.session.isStaff ? stFresh().then(() => fsDoc('st/shop')) : fsDoc('v/shop')).then(d => {
           const s = clone(d);
           return Promise.all(s.items.map(i => i.image === 1
             ? fsDoc('img/' + i.id, 600000).then(x => { i.image = x.data || ''; }).catch(() => { i.image = ''; })
@@ -2560,6 +2571,7 @@
         });
       }),
       listTasks: (asNo) => fsAcct().then(acct => {
+        if (acct.session.isStaff && !asNo) return stFresh().then(() => fsDoc('st/tasks')).then(d => clone(d.list || []));
         if (acct.session.isStaff) throw new Error('staff view');
         const no = fsPickNo(acct, asNo);
         return Promise.all([fsDoc('v/tasks'), no ? fsDoc('u/' + no).catch(() => null) : Promise.resolve(null)]).then(([t, u]) => {
@@ -5867,6 +5879,8 @@
     }
     // ---------- 大團課：當日點名與請假總覽 ----------
     let bigDayCls = '', bigLeaveRange = 'upcoming';
+    const bdOpen = new Set();   // 展開中的班（預設全部收合，自己點開要看的組別）
+    function bdToggle(sid) { if (bdOpen.has(sid)) bdOpen.delete(sid); else bdOpen.add(sid); const el = document.getElementById('bd-' + sid); if (el) el.classList.toggle('open', bdOpen.has(sid)); }
     function bigAllDates() {
       const set = new Set();
       (bigData ? bigData.classes : []).forEach(c => { if (bigDayCls && c.id !== bigDayCls) return; c.sessions.forEach(s => set.add(s.date)); });
@@ -5892,7 +5906,8 @@
       d.classes.forEach(c => { if (bigDayCls && c.id !== bigDayCls) return; c.sessions.forEach(s => { if (s.date === date) list.push({ c, s }); }); });
       const body = document.getElementById('bigDayBody');
       if (!list.length) { body.innerHTML = `<div class="board-empty">${esc(date.slice(5).replace('-', '/'))}（週${wdOf(date)}）${bigDayCls ? '這班' : ''}沒有大團課，可按「上一堂 / 下一堂」切換</div>`; return; }
-      body.innerHTML = list.map(({ c, s }) => `<div class="bd-sess" id="bd-${s.id}"><div class="d-flex justify-content-between"><b>${esc(c.title)}</b><span class="small" style="color:var(--mx-muted)">${esc(c.start)}–${esc(c.end)}</span></div><div class="board-empty">載入名單…</div></div>`).join('');
+      body.innerHTML = (list.length > 1 ? `<div class="d-flex gap-2 mb-2"><button type="button" class="btn-mini" onclick="document.querySelectorAll('.bd-sess').forEach(e=>{bdOpen.add(e.id.slice(3));e.classList.add('open');})">全部展開</button><button type="button" class="btn-mini" onclick="bdOpen.clear();document.querySelectorAll('.bd-sess').forEach(e=>e.classList.remove('open'))">全部收合</button></div>` : '')
+        + list.map(({ c, s }) => `<div class="bd-sess" id="bd-${s.id}"><div class="bd-head"><div><b>${esc(c.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(c.start)}–${esc(c.end)}</span></div><span class="small" style="color:var(--mx-muted)">載入中…</span></div></div>`).join('');
       list.forEach(({ s }) => api('getBigSession', s.id, idToken).then(x => renderBigDaySess(x)).catch(err => { const el = document.getElementById('bd-' + s.id); if (el) el.innerHTML += `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; }));
     }
     function renderBigDaySess(x) {
@@ -5900,9 +5915,11 @@
       const n = x.members.length, lv = x.members.filter(m => m.leave).length, pr = x.members.filter(m => m.present).length, ab = x.members.filter(m => m.state === '缺席').length;
       const st = x.status === 'cancelled' ? '<span class="tag tag-gray">停課</span>' : x.status === 'done' ? '<span class="tag tag-soft">已點名結算</span>' : x.canCheck ? '<span class="tag tag-gold">上課中 / 待點名</span>' : '<span class="tag tag-gray">還沒上課</span>';
       const sorted = x.members.slice().sort((a, b) => (b.leave - a.leave) || a.name.localeCompare(b.name, 'zh-Hant'));
-      el.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-          <div><b>${esc(x.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(x.start)}–${esc(x.end)}</span> ${st}</div>
+      el.classList.toggle('open', bdOpen.has(x.id));
+      el.innerHTML = `<div class="bd-head" onclick="bdToggle('${x.id}')">
+          <div><i class="bi bi-chevron-right bd-chev"></i> <b>${esc(x.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(x.start)}–${esc(x.end)}</span> ${st}</div>
           <div class="small">應到 <b>${n - lv}</b> · 請假 <b style="color:#B8860B">${lv}</b>${x.status === 'done' ? ` · 出席 <b>${pr}</b> · 缺席 <b style="color:var(--mx-red)">${ab}</b>` : ''}</div></div>
+        <div class="bd-body">
         ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap gap-2 mb-1"><button type="button" class="btn-mini" onclick="bdAll('${x.id}',true)">全部到課</button><button type="button" class="btn-mini" onclick="bdAll('${x.id}',false)">全部清除</button></div>`}
         <div>${sorted.map(m => `<label class="bd-row ${m.leave ? 'leave' : ''}">
             <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present ? 'checked' : ''} ${m.leave || x.status === 'cancelled' ? 'disabled' : ''}>
@@ -5912,8 +5929,9 @@
               : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
           </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>'}</div>
         ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-          <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" checked>推播通知缺席又沒請假的家長</label>
-          <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課時間到才能點名'}</button></div>`}`;
+          <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" ${x.ended ? 'checked' : ''}>推播通知缺席又沒請假的家長${x.ended ? '' : '（還沒下課，預設不推播）'}</label>
+          <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課當天才能點名'}</button></div>`}
+        </div>`;
     }
     function bdAll(sid, on) { document.querySelectorAll(`.bd-chk[data-s="${sid}"]:not(:disabled)`).forEach(c => { c.checked = on; }); }
     function saveBigDay(sid, btn) {
