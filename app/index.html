@@ -1944,7 +1944,7 @@
             </div>
             <div class="row g-2 align-items-end">
               <div class="col-md-4"><label class="form-label">團員</label><select class="form-select" id="ptStudent"></select></div>
-              <div class="col-md-2"><label class="form-label">類別</label><select class="form-select" id="ptSource"><option>上課</option><option>比賽</option><option>活動</option><option>其他</option></select></div>
+              <div class="col-md-2"><label class="form-label">類別</label><select class="form-select" id="ptSource"><option>上課</option><option>比賽</option><option>活動</option><option>排練</option><option>其他</option></select></div>
               <div class="col-md-2"><label class="form-label">米幣</label><input type="number" class="form-control" id="ptDelta" value="10"></div>
               <div class="col-md-2"><label class="form-label">說明</label><input type="text" class="form-control" id="ptReason" maxlength="100" placeholder="11 月出席"></div>
               <div class="col-md-2"><button type="button" class="btn btn-mixcin w-100" onclick="giveP()">送出</button></div>
@@ -2311,7 +2311,7 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-head-dark d-flex justify-content-between align-items-start">
-          <div><div class="small mb-1" style="opacity:.85">活動參加米幣</div><h5 class="fw-bold m-0" id="ecTitle"></h5></div>
+          <div><div class="small mb-1" style="opacity:.85">活動 / 排練米幣</div><h5 class="fw-bold m-0" id="ecTitle"></h5></div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
         </div>
         <div class="modal-body px-4" id="ecBody"><div class="board-empty">載入名單中…</div></div>
@@ -2758,11 +2758,11 @@
       myRedemptions: ['asNo', 'idToken'],
       listRedemptions: ['idToken'],
       setRedemptionStatus: ['orderId', 'action', 'note', 'idToken'],
-      getEventCoins: ['eventId', 'idToken'],
+      getEventCoins: ['eventId', 'idToken', 'rhId'],
       getRegistrations: ['eventId', 'idToken'],
       setRegistrationStatus: ['ids', 'status', 'notify', 'idToken'],
       deleteRegistrations: ['ids', 'idToken'],
-      saveEventCoins: ['eventId', 'keys', 'amount', 'idToken'],
+      saveEventCoins: ['eventId', 'keys', 'amount', 'idToken', 'rhId'],
       registerMember: ['name', 'birthday', 'relation', 'idToken'],
       getHome: ['asNo', 'idToken'],
       getEvents: ['idToken'],
@@ -6714,7 +6714,7 @@
           <td style="text-align:center;white-space:nowrap;"><button class="btn-mini" onclick="editEvent('${esc(e.eventId)}')"><i class="bi bi-pencil-square me-1"></i>修正</button>
             ${cf.album && cf.album.url ? `<a class="btn-mini ms-1 text-decoration-none" href="${esc(cf.album.url)}" target="_blank" rel="noopener" title="活動相簿"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
             <button class="btn-mini ms-1" onclick="openRegs('${esc(e.eventId)}')" title="查看與審核報名" ${e.regPending ? 'style="background:var(--mx-yellow)"' : ''}><i class="bi bi-person-lines-fill me-1"></i>報名 ${e.regCount || 0}${e.regPending ? `・待審 ${e.regPending}` : ''}</button>
-            <button class="btn-mini ms-1" onclick="openEventCoins('${esc(e.eventId)}')" title="勾選有參加的團員發米幣"><i class="bi bi-coin me-1"></i>參加米幣</button>
+            <button class="btn-mini ms-1" onclick="openEventCoins('${esc(e.eventId)}')" title="勾選有參加的團員發米幣（活動當天或各場排練）"><i class="bi bi-coin me-1"></i>參加米幣</button>
             ${!past && !archived ? `<button class="btn-mini ms-1" onclick="sendConfirmMail('${esc(e.eventId)}', this)" title="依通知對象寄出參加確認信"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
             ${archived
               ? `<button class="btn-mini ms-1" onclick="archiveEvent('${esc(e.eventId)}', false, this)" title="移回進行中"><i class="bi bi-arrow-counterclockwise me-1"></i>移回</button>`
@@ -6726,14 +6726,21 @@
 
     // ---------- 活動參加米幣 ----------
     let ecCurrent = null;
-    function openEventCoins(eventId) {
+    function openEventCoins(eventId, rhId) {
       document.getElementById('ecTitle').textContent = '';
       document.getElementById('ecBody').innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入名單中…</div>';
       document.getElementById('ecCount').textContent = '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('eventCoinModal')).show();
-      api('getEventCoins', eventId, idToken).then(d => {
+      api('getEventCoins', eventId, idToken, rhId || '').then(d => {
         ecCurrent = d;
         document.getElementById('ecTitle').textContent = `${d.event.date}　${d.event.title}`;
+        const rhs = d.event.rehearsals || [];
+        const rhSel = rhs.length ? `<div class="mb-3"><label class="form-label fw-bold">這次要發的是</label>
+            <select class="form-select" onchange="openEventCoins('${esc(d.event.id)}', this.value)">
+              <option value="" ${!d.rhId ? 'selected' : ''}>活動當天（${esc(d.event.date.slice(5).replace('-', '/'))} 表演 / 比賽 / 活動）</option>
+              ${rhs.map(r => `<option value="${esc(r.id)}" ${d.rhId === r.id ? 'selected' : ''}>排練 ${esc(r.date.slice(5).replace('-', '/'))}（週${wdOf(r.date)}）${esc(r.start)}–${esc(r.end)}${r.where ? ' · ' + esc(r.where) : ''}</option>`).join('')}
+            </select>
+            <div class="small mt-1" style="color:var(--mx-muted)">每場排練分開發放、分開紀錄（米幣紀錄會顯示「排練：活動名稱」）。因排練、表演、比賽沒上到大團課或舞者技能課的，用這裡的米幣抵銷。</div></div>` : '';
         const first = !d.awardedCount;
         const anyConfirmed = d.members.some(m => m.confirmed);
         d.members.forEach(m => { m.preset = first ? (anyConfirmed ? m.confirmed : m.registered) : m.awarded; });
@@ -6744,8 +6751,9 @@
             <span class="small">${groupHtml(m.group)}</span>
           </label>`;
         document.getElementById('ecBody').innerHTML = `
+          ${rhSel}
           <div class="notice mb-3" style="font-size:calc(13px * var(--fs))"><i class="bi bi-info-circle-fill"></i><div>
-            ${first ? (anyConfirmed ? '已確認參加的團員已先幫你勾好，' : '有報名的團員已先幫你勾好，') + '沒報名但有到的直接勾上。' : '這個活動已經發過米幣，修改勾選後再送出即可：新勾的會加、取消的會收回。'}</div></div>
+            ${first ? (anyConfirmed ? '已確認參加的團員已先幫你勾好，' : '有報名的團員已先幫你勾好，') + (d.rhId ? '沒來排練的請取消勾選，' : '') + '沒報名但有到的直接勾上。' : (d.rhId ? '這場排練' : '這個活動') + '已經發過米幣，修改勾選後再送出即可：新勾的會加、取消的會收回。'}</div></div>
           <div class="row g-2 align-items-end mb-2">
             <div class="col-5"><label class="form-label">每人米幣</label><input type="number" class="form-control" id="ecAmount" min="1" max="100" value="${d.amount}" oninput="ecCountUpdate()"></div>
             <div class="col-7"><label class="form-label">搜尋</label><input type="search" class="form-control" placeholder="輸入姓名" oninput="ecFilter(this.value)"></div>
@@ -6775,12 +6783,12 @@
       const amt = Number(document.getElementById('ecAmount').value) || 0;
       const btn = document.getElementById('ecSaveBtn');
       setBusy(btn, true, '發放中…');
-      api('saveEventCoins', ecCurrent.event.id, keys, amt, idToken).then(r => {
+      api('saveEventCoins', ecCurrent.event.id, keys, amt, idToken, ecCurrent.rhId || '').then(r => {
         const parts = [];
         if (r.added) parts.push(`${r.added} 人 +${amt}`);
         if (r.updated) parts.push(`${r.updated} 人改成 ${amt}`);
         if (r.removed) parts.push(`${r.removed} 人收回`);
-        toast(`完成！共 ${r.total} 人有參加米幣${parts.length ? '（' + parts.join('、') + '）' : ''}`);
+        toast(`完成！${ecCurrent.rhId ? '這場排練' : '活動'}共 ${r.total} 人有米幣${parts.length ? '（' + parts.join('、') + '）' : ''}`);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('eventCoinModal')).hide();
       }).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
     }
