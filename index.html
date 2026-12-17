@@ -420,6 +420,13 @@
     .lb-pts { margin-left: auto; font-weight: 900; color: var(--mx-red); }
     .lb-privacy { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(13px * var(--fs)); opacity: .9; cursor: pointer; }
     .lb-privacy.d-none { display: none !important; }
+    .ev-row { cursor: pointer; } .ev-row:hover td { background: #FFF8E1; }
+    .ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .ed-cell { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 8px 12px; background: #fff; }
+    .ed-cell .k { font-size: calc(12px * var(--fs)); color: var(--mx-muted); font-weight: 700; }
+    .ed-cell .v { font-weight: 800; word-break: break-word; }
+    .ed-sec { font-weight: 900; margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+    .ed-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--mx-sand); border-radius: 12px; margin-bottom: 6px; background: #fff; }
     .roster-row { cursor: pointer; } .roster-row:hover td { background: #FFF8E1; }
     .bd-box { border: 2px solid var(--mx-ink, #1a1a1a); border-radius: 16px; padding: 14px; background: #FFFDF6; }
     .bd-sess { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
@@ -1737,7 +1744,7 @@
                     <th style="min-width:250px;">日期 | 時間 | 地點</th>
                     <th style="min-width:170px;">參賽組別</th>
                     <th style="min-width:240px;">追蹤進度（財務 / 成績）</th>
-                    <th style="min-width:100px; text-align:center;">操作</th>
+                    <th style="min-width:120px; text-align:center;">報名</th>
                   </tr>
                 </thead>
                 <tbody id="eventTableBody">
@@ -2141,6 +2148,19 @@
   </div>
 
   <!-- 活動報名名單 -->
+  <div class="modal fade" id="evDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85" id="edKicker"></div><h5 class="fw-bold m-0" id="edTitle"></h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="px-4 pt-3 d-flex flex-wrap gap-2" id="edActions"></div>
+        <div class="modal-body px-4" id="edBody"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="personModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
@@ -2497,7 +2517,14 @@
     }
 
     // 只放「讀資料」的動作；會寫入的動作一律走 Apps Script
+    // 剛寫入、Firebase 還沒更新完：員工資料改走 Apps Script，確保看到最新的
+    function stFresh() { return (typeof pendingPublish !== 'undefined' && pendingPublish) ? Promise.reject(new Error('publishing')) : Promise.resolve(); }
     const FS_READ = {
+      // 員工後台：讀 Firebase 上的員工專用快取（st/，只有員工讀得到）
+      getRegistrations: (eventId) => stFresh().then(() => fsDoc('st/regs')).then(d => { const l = clone(d.list || []); return eventId ? l.filter(r => r.eventId === eventId) : l.slice(0, 100); }),
+      getRosterStatus: () => stFresh().then(() => fsDoc('st/roster')).then(d => clone(d.list || [])),
+      getAllMembersForAdmin: () => stFresh().then(() => fsDoc('st/members')).then(d => clone(d.list || [])),
+      listBigClasses: () => stFresh().then(() => fsDoc('st/big')).then(d => clone(d)),
       // 員工切換查看團員：直接讀 Firebase 的團員文件（員工有讀取權限），找不到再走 Apps Script
       getMemberProfile: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => {
         if (!u.profile) throw new Error('no profile');
@@ -2507,7 +2534,7 @@
       getHome: (asNo) => fsHomeBundle(asNo).then(b => b.home),
       getLinkedMembersForCurrentUser: () => fsAcct().then(acct => fsUsers(acct).then(users => fsLinked(acct, users))),
       getEvents: () => fsAcct().then(acct => {
-        if (acct.session.isStaff) throw new Error('staff view');
+        if (acct.session.isStaff) return stFresh().then(() => fsDoc('st/events')).then(d => clone(d.list || []));
         return Promise.all([fsUsers(acct), fsDoc('v/events')]).then(([users, ev]) => {
           const regs = fsRegsFor(users);
           return clone(ev.list || []).map(e => Object.assign(e, { myRegs: regs[e.eventId] || [] }));
@@ -3435,7 +3462,8 @@
       const box = document.getElementById('pushCard');
       if (!box) return;
       const st = pushState();
-      if (st === 'granted' || st === 'unsupported' || (pushHidden() && st !== 'default')) { box.classList.add('d-none'); return; }
+      // 這個帳號已經在任何一台裝置開過通知 → 大廳不再提示（各裝置狀態看右上角鈴鐺）
+      if ((session && session.pushDevices > 0) || st === 'granted' || st === 'unsupported' || (pushHidden() && st !== 'default')) { box.classList.add('d-none'); return; }
       const close = '<button type="button" class="btn btn-sm btn-line" onclick="hidePushCard()">之後再說</button>';
       let icon = 'bi-bell-fill', title = '', sub = '', act = '';
       if (st === 'web') {
@@ -6700,7 +6728,7 @@
         const timeStr = e.time && e.time !== '時間未定' ? e.time : '未定';
         const past = e.date < todayStr();
         const archived = isArchived(e);
-        return `<tr style="${past && !archived ? 'opacity:.62' : ''}">
+        return `<tr class="ev-row" style="${past && !archived ? 'opacity:.62' : ''}" onclick="if(!event.target.closest('details,a,button'))openEventDetail('${esc(e.eventId)}')">
           <td style="white-space:nowrap;">
             <span class="tag ${CAT_TAG[e.category] || 'tag-gray'} me-1">${esc(e.category)}</span>
             <span class="tag ${cf.openForReg === 'no' ? 'tag-line' : 'tag-soft'} me-1">${cf.openForReg === 'no' ? '內部' : '公開'}</span>
@@ -6711,17 +6739,69 @@
           <td><div class="info-single-line"><b>${esc(e.date)}</b><span class="mx-1" style="color:var(--mx-mist)">|</span>${esc(timeStr)}<span class="mx-1" style="color:var(--mx-mist)">|</span><i class="bi bi-geo-alt" style="color:var(--mx-red)"></i> ${esc(e.location || '地點未定')}</div></td>
           <td>${teamHtml}</td>
           <td style="white-space:nowrap;">${status}</td>
-          <td style="text-align:center;white-space:nowrap;"><button class="btn-mini" onclick="editEvent('${esc(e.eventId)}')"><i class="bi bi-pencil-square me-1"></i>修正</button>
-            ${cf.album && cf.album.url ? `<a class="btn-mini ms-1 text-decoration-none" href="${esc(cf.album.url)}" target="_blank" rel="noopener" title="活動相簿"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
-            <button class="btn-mini ms-1" onclick="openRegs('${esc(e.eventId)}')" title="查看與審核報名" ${e.regPending ? 'style="background:var(--mx-yellow)"' : ''}><i class="bi bi-person-lines-fill me-1"></i>報名 ${e.regCount || 0}${e.regPending ? `・待審 ${e.regPending}` : ''}</button>
-            <button class="btn-mini ms-1" onclick="openEventCoins('${esc(e.eventId)}')" title="勾選有參加的團員發米幣（活動當天或各場排練）"><i class="bi bi-coin me-1"></i>參加米幣</button>
-            ${!past && !archived ? `<button class="btn-mini ms-1" onclick="sendConfirmMail('${esc(e.eventId)}', this)" title="依通知對象寄出參加確認信"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
-            ${archived
-              ? `<button class="btn-mini ms-1" onclick="archiveEvent('${esc(e.eventId)}', false, this)" title="移回進行中"><i class="bi bi-arrow-counterclockwise me-1"></i>移回</button>`
-              : `<button class="btn-mini ms-1" onclick="archiveEvent('${esc(e.eventId)}', true, this)" title="收進已完結"><i class="bi bi-archive me-1"></i>完結</button>`}
-            ${(cf.mailLog || []).length ? `<div class="small mt-1" style="color:var(--mx-muted)">已寄 ${esc(cf.mailLog[cf.mailLog.length - 1].at.slice(5, 16).replace('T', ' '))}</div>` : ''}</td>
+          <td style="text-align:center;white-space:nowrap;"><span class="tag ${e.regPending ? 'tag-gold' : 'tag-line'}">報名 ${e.regCount || 0}${e.regPending ? `・待審 ${e.regPending}` : ''}</span>
+            <i class="bi bi-chevron-right ms-2" style="color:var(--mx-silver)"></i></td>
         </tr>`;
       }).join('');
+    }
+
+    // ---------- 活動詳細（點活動列打開）：資訊、排練、報名、米幣、操作集中在一起 ----------
+    let edId = '';
+    function openEventDetail(id) {
+      const e = (globalEvents || []).find(x => x.eventId === id); if (!e) return;
+      edId = id;
+      const cf = e.customFields || {};
+      const past = e.date < todayStr(), archived = isArchived(e);
+      document.getElementById('edKicker').innerHTML = `${esc(e.category)} · ${cf.openForReg === 'no' ? '內部' : '公開報名'}${archived ? ' · 已完結' : past ? ' · 已過日期' : ''}`;
+      document.getElementById('edTitle').textContent = e.title;
+      const hide = () => bootstrap.Modal.getOrCreateInstance(document.getElementById('evDetailModal')).hide();
+      window._edHide = hide;
+      document.getElementById('edActions').innerHTML = `
+        <button class="btn btn-sm btn-mixcin" onclick="_edHide();openRegs('${esc(id)}')"><i class="bi bi-person-lines-fill me-1"></i>報名審核${e.regPending ? `（待審 ${e.regPending}）` : ''}</button>
+        <button class="btn btn-sm btn-ink" onclick="_edHide();openEventCoins('${esc(id)}')"><i class="bi bi-coin me-1"></i>發活動米幣</button>
+        <button class="btn btn-sm btn-line" onclick="_edHide();editEvent('${esc(id)}')"><i class="bi bi-pencil-square me-1"></i>修正資料</button>
+        ${cf.album && cf.album.url ? `<a class="btn btn-sm btn-line" href="${esc(cf.album.url)}" target="_blank" rel="noopener"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
+        ${!past && !archived ? `<button class="btn btn-sm btn-line" onclick="sendConfirmMail('${esc(id)}', this)"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
+        <button class="btn btn-sm btn-line" onclick="archiveEvent('${esc(id)}', ${archived ? 'false' : 'true'}, this);_edHide()"><i class="bi ${archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-1"></i>${archived ? '移回進行中' : '完結'}</button>`;
+      const cell = (k, v) => v ? `<div class="ed-cell"><div class="k">${k}</div><div class="v">${v}</div></div>` : '';
+      const pay = cf.payType ? (cf.payType === '有酬' ? `有酬 ${esc(money(cf.payAmount))}` : esc(cf.payType)) : '';
+      let money1 = '';
+      if (e.category === '商業演出') money1 = cell('請款', `${esc(cf.invoiceStatus || '未請款')} · ${esc(money(cf.invoiceAmount))}`);
+      else if (e.category === '街舞賽事') money1 = cell('報名費', `${esc(cf.feeStatus || '未繳')} · ${esc(cf.feeStatus === '無需繳費' ? '免繳' : money(cf.totalFee))}`);
+      const rhs = (Array.isArray(cf.rehearsals) ? cf.rehearsals : []).slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+      const rhWhere = r => r.room === 'OTHER' ? (r.place || '') : ((typeof ROOM_OPTIONS !== 'undefined' && (ROOM_OPTIONS.find(o => o[0] === r.room) || [])[1]) || r.room || '');
+      document.getElementById('edBody').innerHTML = `
+        <div class="ed-grid">
+          ${cell('表演 / 活動日期', `${esc(e.date)}（週${wdOf(e.date)}）${e.time && e.time !== '時間未定' ? ' ' + esc(e.time) : ''}`)}
+          ${cell('地點', esc(e.location || '未定'))}
+          ${cell('參加組別', esc(e.teams || '未定'))}
+          ${cell('帶隊老師', esc(cf.leadTeacher || ''))}
+          ${cell('團員薪資', pay)}
+          ${money1}
+          ${cell('報名截止', cf.regDeadline ? esc(cf.regDeadline) + ' ' + dlTag(cf.regDeadline) : '')}
+          ${(cf.battleResults || []).length ? cell('成績', cf.battleResults.map(r => `${esc(r.team)}：${esc(r.rank)}（${esc(money(r.prize))}）`).join('<br>')) : ''}
+        </div>
+        ${e.participants ? `<div class="ed-sec"><i class="bi bi-people-fill"></i>參與人員</div><div class="ed-cell" style="white-space:pre-wrap">${esc(e.participants)}</div>` : ''}
+        ${e.publicNotes || e.notes ? `<div class="ed-sec"><i class="bi bi-journal-text"></i>備註</div>
+          ${e.publicNotes ? `<div class="ed-cell mb-2"><div class="k">給團員看的</div><div style="white-space:pre-wrap">${esc(e.publicNotes)}</div></div>` : ''}
+          ${e.notes ? `<div class="ed-cell"><div class="k">內部備註</div><div style="white-space:pre-wrap">${esc(e.notes)}</div></div>` : ''}` : ''}
+        <div class="ed-sec"><i class="bi bi-music-note-beamed"></i>排練 / 彩排（${rhs.length}）</div>
+        ${rhs.length ? rhs.map(r => `<div class="ed-item">
+            <div class="flex-grow-1"><b>${esc(r.date.slice(5).replace('-', '/'))}（週${wdOf(r.date)}）${esc(r.start)}–${esc(r.end)}</b>
+              <div class="small" style="color:var(--mx-muted)">${esc(rhWhere(r))}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+            ${r.id ? `<button class="btn btn-sm btn-ink text-nowrap" onclick="_edHide();openEventCoins('${esc(id)}','${esc(r.id)}')"><i class="bi bi-coin me-1"></i>排練米幣</button>` : ''}
+          </div>`).join('') : '<div class="small" style="color:var(--mx-muted)">沒有排練。要新增請按「修正資料」。</div>'}
+        <div class="ed-sec"><i class="bi bi-person-check-fill"></i>報名名單 <span class="small fw-normal" id="edRegSum"></span></div>
+        <div id="edRegs"><div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div></div>`;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('evDetailModal')).show();
+      api('getRegistrations', id, idToken).then(list => {
+        if (edId !== id) return;
+        const c = st => list.filter(r => r.status === st);
+        document.getElementById('edRegSum').innerHTML = list.length ? `共 ${list.length} 筆 · <span class="tag tag-soft">已確認 ${c('已確認').length}</span> <span class="tag tag-gold">待審核 ${c('待審核').length}</span> <span class="tag tag-gray">未錄取 ${c('未錄取').length}</span>` : '';
+        const grp = (st, cls) => c(st).length ? `<div class="mb-2"><span class="tag ${cls} me-1">${st}</span>${c(st).map(r => `<span class="d-inline-block me-2 mb-1"><b>${esc(r.name)}</b>${r.team ? ` <span class="small" style="color:var(--mx-muted)">${esc(r.team)}</span>` : ''}</span>`).join('')}</div>` : '';
+        document.getElementById('edRegs').innerHTML = list.length ? grp('已確認', 'tag-soft') + grp('待審核', 'tag-gold') + grp('未錄取', 'tag-gray')
+          : '<div class="small" style="color:var(--mx-muted)">還沒有人報名</div>';
+      }).catch(err => { document.getElementById('edRegs').innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
     }
 
     // ---------- 活動參加米幣 ----------
