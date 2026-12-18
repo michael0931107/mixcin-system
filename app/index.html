@@ -6936,7 +6936,11 @@
           <details class="bk-card"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-award-fill" style="color:var(--mx-gold)"></i>考核成績與評語
               ${b.eval.score ? `<span class="tag tag-gold ms-1">${esc(b.eval.score)}</span>` : ''}</summary>
             <div class="mt-2">
-            ${b.canEval ? `<label class="form-label small mb-1">考核成績 / 等級</label><input type="text" class="form-control mb-2" id="bkScore-${esc(no)}" maxlength="50" value="${esc(b.eval.score)}">
+            ${b.canEval ? `<label class="form-label small mb-1">考核成績 / 等級</label><select class="form-select mb-2" id="bkScore-${esc(no)}" style="max-width:200px">
+                <option value="">— 尚未評分 —</option>
+                ${['S', 'A', 'B', 'C'].map(g => `<option value="${g}"${b.eval.score === g ? ' selected' : ''}>${g}${g === 'C' ? '（不及格）' : ''}</option>`).join('')}
+                ${b.eval.score && !['S', 'A', 'B', 'C'].includes(b.eval.score) ? `<option value="${esc(b.eval.score)}" selected>${esc(b.eval.score)}（舊紀錄）</option>` : ''}
+              </select>
               <label class="form-label small mb-1">導師評語與建議</label><textarea class="form-control mb-2" id="bkNotes-${esc(no)}" rows="3" maxlength="2000">${esc(b.eval.notes)}</textarea>
               <button type="button" class="btn btn-mixcin btn-sm" onclick="saveBookEval('${esc(no)}', this)">儲存考核（會通知團員與家長）</button>`
               : (b.eval.score || b.eval.notes ? `<div class="fw-bold mb-1">${esc(b.eval.score || '')}</div><div style="white-space:pre-wrap">${esc(b.eval.notes || '')}</div>` : '<div class="small" style="color:var(--mx-muted)">還沒有考核紀錄</div>')}
@@ -6998,11 +7002,12 @@
         </div>
         ${groups.map(g => {
           const ms = rows.filter(m => m.classId === g.id); if (!ms.length) return '';
-          const sub = ms.filter(m => m.submitted > 0).length, un = ms.reduce((n, m) => n + m.unread, 0);
+          const sub = ms.filter(m => m.submitted > 0).length, un = ms.reduce((n, m) => n + m.unread, 0), unreg = ms.filter(m => m.unregistered).length;
           const open = bkOpen.has(g.id) || !!q;
           return `<details class="bk-card"${open ? ' open' : ''} ontoggle="this.open?bkOpen.add('${g.id}'):bkOpen.delete('${g.id}')"><summary><i class="bi bi-chevron-right"></i>${esc(g.title)}
-              <span class="small fw-normal ms-1" style="color:var(--mx-muted)">${ms.length} 人 · 本期已交 ${sub}</span>${un ? `<span class="tag tag-red ms-1">未讀 ${un}</span>` : ''}</summary>
-            <div class="mt-2">${ms.sort((a, b) => (b.unread - a.unread) || a.name.localeCompare(b.name, 'zh-Hant')).map(m => `<div class="bk-row" onclick="openBookModal('${esc(m.studentNo)}','${esc(m.name)}')">
+              <span class="small fw-normal ms-1" style="color:var(--mx-muted)">${ms.length} 人 · 本期已交 ${sub}${unreg ? ' · 尚未註冊 ' + unreg : ''}</span>${un ? `<span class="tag tag-red ms-1">未讀 ${un}</span>` : ''}</summary>
+            <div class="mt-2">${ms.sort((a, b) => (!!a.unregistered - !!b.unregistered) || (b.unread - a.unread) || a.name.localeCompare(b.name, 'zh-Hant')).map(m => m.unregistered ? `<div class="bk-row" style="opacity:.6" onclick="toast('${esc(m.name)} 還沒註冊系統帳號，家長註冊後就能使用聯絡簿')">
+                <b class="flex-grow-1">${esc(m.name)}</b><span class="tag tag-gray">尚未註冊</span><i class="bi bi-chevron-right" style="color:var(--mx-silver)"></i></div>` : `<div class="bk-row" onclick="openBookModal('${esc(m.studentNo)}','${esc(m.name)}')">
                 <b class="flex-grow-1">${esc(m.name)}</b>
                 ${m.unread ? `<span class="tag tag-red">未讀 ${m.unread}</span>` : ''}
                 ${m.lastGrade ? bkGradeTag(m.lastGrade) : ''}
