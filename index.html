@@ -1906,7 +1906,8 @@
           <div class="staff-pane" id="sp-class">
           <!-- 點名（大團課＋小團練）：員工帳號會把點名區塊搬到這裡 -->
           <div class="mx-card p-4 mt-4" id="spRcSlot"><div class="mb-2"><div class="eyebrow">Roll Call</div><h4 class="fw-bold m-0">點名與請假</h4>
-            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；學員只需要在「課程預約」看課表與請假。</div></div></div>
+            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；學員只需要在「課程預約」看課表與請假。</div>
+            <button type="button" class="btn btn-sm btn-line mt-2" onclick="openBigPreview('')"><i class="bi bi-phone me-1"></i>看家長畫面 / 代請假</button></div></div>
           <!-- 大團課出缺勤 -->
           <div class="mx-card p-4 mt-4">
             <div class="mb-3">
@@ -2307,6 +2308,19 @@
           <button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
           <button type="button" class="btn btn-mixcin" onclick="saveYearItem()">儲存</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="bigPrevModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start">
+          <div><div class="small mb-1" style="opacity:.85">這就是家長在「課程預約」看到的畫面；在這裡按請假 = 員工代為請假</div><h5 class="fw-bold m-0">家長畫面預覽</h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="px-4 pt-3"><select class="form-select" id="bpName" style="max-width:280px" onchange="bigPrevName=this.value;bigPrevName?loadBigPreview():null"></select></div>
+        <div class="modal-body px-4" id="bigPrevBody"></div>
       </div>
     </div>
   </div>
@@ -5878,8 +5892,9 @@
         myBig = d; renderMyBig(); renderAgenda(lastAgenda);
       }).catch(() => el.classList.add('d-none'));
     }
-    function renderMyBig() {
-      const el = document.getElementById('bigCard'), d = myBig;
+    function renderMyBig(targetId, data) {
+      const el = document.getElementById(targetId || 'bigCard'), d = data || (targetId ? null : myBig);
+      if (targetId && (!d || !d.enrolled)) { el.innerHTML = `<div class="board-empty">${esc(d && d.name || '')} 沒有排大團課</div>`; return; }
       if (!d || !d.enrolled) { el.classList.add('d-none'); return; }
       el.classList.remove('d-none');
       const c = d.cls, st = d.stats, multi = (d.classes || []).length > 1;
@@ -5915,8 +5930,10 @@
         </div>`;
     }
     function openBigLeave(sid, date, explain) {
+      const src = bigPrevName ? bigPrev : myBig;
+      if (bigPrevName) bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).hide();
       document.getElementById('blSid').value = sid;
-      document.getElementById('blSub').textContent = (myBig && myBig.cls ? myBig.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
+      document.getElementById('blSub').textContent = (bigPrevName ? bigPrevName + ' · ' : '') + (src && src.cls ? src.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
       document.getElementById('blHead').textContent = explain ? '填寫缺席原因' : '請假';
       document.getElementById('blHint').textContent = explain ? '這堂已記為曠課。填寫原因讓老師知道發生什麼事（仍算曠課）。' : '送出後老師就會知道。上課前 2 小時前都可以取消。';
       document.getElementById('blReason').value = '';
@@ -5925,16 +5942,44 @@
     function submitBigLeave() {
       const sid = document.getElementById('blSid').value, reason = document.getElementById('blReason').value.trim();
       if (!reason) return toast('請填寫原因', true);
-      api('requestBigLeave', currentNo, sid, reason, idToken).then(r => {
+      api('requestBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, sid, reason, idToken).then(r => {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).hide();
         toast(r.kind === '請假' ? '已請假' : '已送出缺席原因');
-        loadMyBig();
+        bigPrevName ? (loadBigPreview(), loadBigAdmin()) : loadMyBig();
       }).catch(err => toast(errMsg(err), true));
     }
     function cancelBigLeave(id) {
       if (!confirm('確定取消這次請假？')) return;
-      api('cancelBigLeave', currentNo, id, idToken).then(() => { toast('已取消請假'); loadMyBig(); }).catch(err => toast(errMsg(err), true));
+      api('cancelBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, id, idToken)
+        .then(() => { toast('已取消請假'); bigPrevName ? (loadBigPreview(), loadBigAdmin()) : loadMyBig(); }).catch(err => toast(errMsg(err), true));
     }
+
+    // ---------- 員工：看某位團員的家長畫面（課程預約 → 大團課），也可以代請假 ----------
+    let bigPrevName = '', bigPrev = null;
+    function openBigPreview(name) {
+      const sel = document.getElementById('bpName');
+      const names = [...new Set((bigData ? bigData.classes : []).flatMap(c => c.members.map(m => m.name)))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      sel.innerHTML = '<option value="">選擇團員…</option>' + names.map(n => `<option${n === name ? ' selected' : ''}>${esc(n)}</option>`).join('');
+      bigPrevName = name || '';
+      document.getElementById('bigPrevBody').innerHTML = bigPrevName ? '' : '<div class="board-empty">選一位團員，就會看到他家長在「課程預約」看到的畫面</div>';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).show();
+      if (bigPrevName) loadBigPreview();
+      if (!bigData) loadBigAdmin().then(() => openBigPreview(name));
+    }
+    function loadBigPreview() {
+      const box = document.getElementById('bigPrevBody'), nm = bigPrevName;
+      if (!nm) return;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).show();
+      box.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div>';
+      api('getMyBigClass', 'NAME:' + nm, idToken).then(d => { if (nm !== bigPrevName) return; bigPrev = d; renderMyBig('bigPrevBody', d); })
+        .catch(err => { box.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'bigLeaveModal' && bigPrevName) loadBigPreview(); });
+    document.addEventListener('hidden.bs.modal', e => {
+      if (e.target && e.target.id === 'bigPrevModal' && !document.getElementById('bigLeaveModal').classList.contains('show')) setTimeout(() => {
+        if (!document.getElementById('bigLeaveModal').classList.contains('show')) bigPrevName = '';
+      }, 400);
+    });
 
     // ---------- 大團課：員工 ----------
     let bigData = null, bigSel = '', bigShowAll = false, bigSess = null;
