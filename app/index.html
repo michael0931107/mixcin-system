@@ -1209,17 +1209,17 @@
           </div>
           <div class="col-lg-5">
             <div class="mx-card p-4 mb-3">
-              <div class="board-head"><span><i class="bi bi-people-fill" style="color:var(--mx-red)"></i>我的小團練（兩週內）</span></div>
-              <div class="small mb-2" style="color:var(--mx-muted)">小團練不用在 FitBook 預約，直接到場；老師點名後每堂 +1 米幣。</div>
-              <div id="myPracticeList" class="board-list"><div class="board-empty">目前沒有排定的小團練</div></div>
+              <div class="board-head"><span><i class="bi bi-people-fill" style="color:var(--mx-red)"></i>我的小團練</span></div>
+              <div class="small mb-2" style="color:var(--mx-muted)">小團練不用在 FitBook 預約，直接到場；老師在系統點名後每堂 +1 米幣。</div>
+              <div id="myPracticeList" class="board-list"><div class="board-empty"><i class="bi bi-hourglass-split me-1"></i>等待課程安排</div></div>
             </div>
             <div class="mx-card p-4">
               <div class="board-head"><span><i class="bi bi-stars" style="color:var(--mx-gold)"></i>上課米幣怎麼算</span></div>
               <ul class="small mb-0 ps-3" style="color:var(--mx-slate);line-height:1.9">
-                <li>用以下課卡上課並<b>簽到</b>，每堂 +1 米幣：<span id="bookingCards" class="fw-bold">—</span></li>
-                <li>一晚上三堂就是 +3，沒簽到不算分。</li>
-                <li>小團練由老師點名，出席每堂 +1。</li>
-                <li>米幣由工作人員每週從 FitBook 匯入，可在「我的檔案」查看明細。</li>
+                <li><b>大團課、小團練</b>：由老師在競演團系統點名，出席每堂 +1。</li>
+                <li><b>其他常態課</b>：用以下課卡在 FitBook 預約、上課並<b>簽到</b>，每堂 +1：<span id="bookingCards" class="fw-bold">—</span></li>
+                <li>一晚上三堂就是 +3，沒簽到不算分。常態課米幣由工作人員每週從 FitBook 匯入。</li>
+                <li>米幣明細可在「我的檔案」查看。</li>
                 <li>累積的米幣可以到「道具商店」兌換課程或商品。</li>
               </ul>
             </div>
@@ -1590,6 +1590,7 @@
             <div class="sec-sub">大團課與小團練都在這裡點名。點開要點的課程；出席每堂 +1 米幣，勾錯可以重新點，系統會自動修正。</div>
           </div>
         </div>
+        <div id="rcContent">
         <details class="bk-card mb-3 d-none" id="rcBigWrap" ontoggle="if(this.open&&!bigData)loadBigAdmin()"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-people-fill" style="color:var(--mx-red)"></i>大團課點名與請假</summary>
           <div class="mt-2">
             <div class="bd-box">
@@ -1623,6 +1624,7 @@
           </div>
         </div>
         </details>
+        </div>
       </div>
 
       <div class="tab-pane fade" id="tab-staff">
@@ -1902,21 +1904,23 @@
           </div>
 
           <div class="staff-pane" id="sp-class">
+          <!-- 點名（大團課＋小團練）：員工帳號會把點名區塊搬到這裡 -->
+          <div class="mx-card p-4 mt-4" id="spRcSlot"><div class="mb-2"><div class="eyebrow">Roll Call</div><h4 class="fw-bold m-0">點名與請假</h4>
+            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；學員只需要在「課程預約」看課表與請假。</div></div></div>
           <!-- 大團課出缺勤 -->
           <div class="mx-card p-4 mt-4">
             <div class="mb-3">
               <div class="eyebrow">Weekend Team Class</div>
               <h4 class="fw-bold m-0">大團課出缺勤</h4>
-              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。下課後上傳 FitBook 約課明細，系統自動核對簽到、記曠課，並推播給沒到也沒請假的家長。</div>
+              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。大團課一律在「點名」頁由系統點名（不走 FitBook），出席每堂 +1 米幣；下課 30 分鐘後沒簽到也沒請假的記曠課並推播家長。</div>
             </div>
-            <div class="tracker-box mb-3">
+            <div class="tracker-box mb-3 d-none">
               <div class="row g-2 align-items-end">
                 <div class="col-md-7"><label class="form-label small mb-1">FitBook 約課明細（.xlsx）</label><input type="file" class="form-control form-control-sm" id="bigFbFile" accept=".xlsx,.xls,.csv"></div>
                 <div class="col-md-5"><button type="button" class="btn btn-mixcin btn-sm w-100" id="bigFbBtn" onclick="bigFitbookUpload()"><i class="bi bi-cloud-arrow-up me-1"></i>核對簽到並通知曠課</button></div>
               </div>
               <div id="bigFbResult" class="small mt-2"></div>
             </div>
-            <div class="notice mb-4" style="cursor:pointer" onclick="goTab('tab-rollcall')"><i class="bi bi-clipboard-check"></i><div><b>當日點名與請假</b>已和小團練點名合併到上方「點名」頁 → 點這裡前往</div></div>
             <div class="fw-bold mb-2">各班整年紀錄</div>
             <div id="bigTabs" class="d-flex flex-wrap gap-2 mb-3"></div>
             <div id="bigBody"><div class="board-empty">載入中…</div></div>
@@ -3264,7 +3268,10 @@
     function startApp(pre) {
       // 員工後台只對員工顯示
       document.getElementById('staffTabItem').classList.toggle('d-none', !session.isStaff);
-      document.getElementById('rollcallTabItem').classList.toggle('d-none', !(session.isStaff || session.isTeacher));
+      // 員工：點名放在員工後台「上課與點名」；只有老師身分（沒有後台）才保留獨立的「點名」頁
+      document.getElementById('rollcallTabItem').classList.toggle('d-none', !(session.isTeacher && !session.isStaff));
+      (session.isStaff ? document.getElementById('spRcSlot') : document.getElementById('tab-rollcall')).appendChild(document.getElementById('rcContent'));
+      document.getElementById('rcBigWrap').classList.toggle('d-none', !session.isStaff);
       document.getElementById('bookTabItem').classList.toggle('d-none', !(session.isStaff || session.isTeacher || session.isMember));
       document.getElementById('staffWorkArea').classList.toggle('d-none', !session.isStaff);
       document.getElementById('staffLockBox').classList.add('d-none');
@@ -3369,7 +3376,7 @@
       staffPaneLoaded[id] = true;
       if (id === 'events') loadRecentRegs();
       if (id === 'members') { loadRosterStatus(); loadConsentRequests(); loadPublicFields(); loadCharUnlock(); }
-      if (id === 'class') { initPracticeForm(); loadPractices(); loadBigAdmin(); }
+      if (id === 'class') { initPracticeForm(); loadPractices(); loadBigAdmin(); loadRollcallSessions(); }
       if (id === 'coins') loadFitbookSettings();
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
@@ -5827,6 +5834,8 @@
     function renderMyPractices(list) {
       const el = document.getElementById('myPracticeList');
       if (!el) return;
+      // 小團練還沒分團：一律顯示「等待課程安排」
+      el.innerHTML = '<div class="board-empty"><i class="bi bi-hourglass-split me-1"></i>等待課程安排</div>'; return;
       el.innerHTML = list.length ? list.map(x => `
         <div class="board-item" style="${x.status === 'cancelled' ? 'opacity:.6' : ''}">${dateBox(x.date)}
           <div class="flex-grow-1"><b>${esc(x.title)}</b>${x.status === 'cancelled' ? ' <span class="tag tag-soft">停課</span>' : ''}
@@ -6034,7 +6043,7 @@
       const notify = document.getElementById('bdn-' + sid).checked;
       setBusy(btn, true, '儲存中…');
       api('saveBigSession', sid, keys, notify, idToken).then(r => {
-        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.coins ? `，米幣 ${r.coins > 0 ? '+' : ''}${r.coins}` : ''}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
         return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
