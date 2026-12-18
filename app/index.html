@@ -1586,11 +1586,32 @@
           <div class="sec-no">點</div>
           <div>
             <div class="eyebrow">Roll Call</div>
-            <h2 class="sec-title">小團練點名</h2>
-            <div class="sec-sub">上完課勾選出席的團員再送出，每人自動 +1 米幣。勾錯可以重新點，系統會自動修正米幣。</div>
+            <h2 class="sec-title">點名</h2>
+            <div class="sec-sub">大團課與小團練都在這裡點名。點開要點的課程；出席每堂 +1 米幣，勾錯可以重新點，系統會自動修正。</div>
           </div>
         </div>
-        <div class="row g-3">
+        <details class="bk-card mb-3 d-none" id="rcBigWrap" ontoggle="if(this.open&&!bigData)loadBigAdmin()"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-people-fill" style="color:var(--mx-red)"></i>大團課點名與請假</summary>
+          <div class="mt-2">
+            <div class="bd-box">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <b class="me-1"><i class="bi bi-calendar2-check me-1"></i>當日點名與請假</b>
+                <button type="button" class="btn-mini" onclick="bigDayStep(-1)">‹ 上一堂</button>
+                <input type="date" class="form-control form-control-sm" style="width:auto" id="bigDayDate" onchange="renderBigDay()">
+                <button type="button" class="btn-mini" onclick="bigDayStep(1)">下一堂 ›</button>
+                <button type="button" class="btn-mini" onclick="bigDayToday()">今天</button>
+                <button type="button" class="btn-mini ms-auto" onclick="refreshBigPaid(this)"><i class="bi bi-cash-coin me-1"></i>刷新繳費狀態</button>
+              </div>
+              <div id="bigDayCls" class="d-flex flex-wrap gap-2 mb-2"></div>
+              <div id="bigDayBody"><div class="board-empty">載入中…</div></div>
+              <details class="mt-3" id="bigLeaveWrap"><summary class="fw-bold" style="cursor:pointer"><i class="bi bi-envelope-paper me-1"></i>請假 / 缺席說明紀錄 <span id="bigLeaveCount" class="tag tag-gold ms-1"></span></summary>
+                <div class="d-flex flex-wrap gap-2 my-2" id="bigLeaveRange"></div>
+                <div id="bigLeaveBody"></div>
+              </details>
+            </div>
+          </div>
+        </details>
+        <details class="bk-card mb-3" id="rcSmallWrap"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-person-check-fill" style="color:var(--mx-gold)"></i>小團練點名</summary>
+        <div class="row g-3 mt-1">
           <div class="col-lg-5">
             <div class="mx-card p-4">
               <div class="board-head"><span><i class="bi bi-calendar-week"></i>課表（前三週到後兩週）</span><a href="#" onclick="loadRollcallSessions();return false;">重新整理</a></div>
@@ -1601,6 +1622,7 @@
             <div class="mx-card p-4" id="rcPanel"><div class="board-empty">← 選擇一堂課開始點名</div></div>
           </div>
         </div>
+        </details>
       </div>
 
       <div class="tab-pane fade" id="tab-staff">
@@ -1894,22 +1916,7 @@
               </div>
               <div id="bigFbResult" class="small mt-2"></div>
             </div>
-            <div class="bd-box mb-4">
-              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <b class="me-1"><i class="bi bi-calendar2-check me-1"></i>當日點名與請假</b>
-                <button type="button" class="btn-mini" onclick="bigDayStep(-1)">‹ 上一堂</button>
-                <input type="date" class="form-control form-control-sm" style="width:auto" id="bigDayDate" onchange="renderBigDay()">
-                <button type="button" class="btn-mini" onclick="bigDayStep(1)">下一堂 ›</button>
-                <button type="button" class="btn-mini" onclick="bigDayToday()">今天</button>
-                <button type="button" class="btn-mini ms-auto" onclick="refreshBigPaid(this)"><i class="bi bi-cash-coin me-1"></i>刷新繳費狀態</button>
-              </div>
-              <div id="bigDayCls" class="d-flex flex-wrap gap-2 mb-2"></div>
-              <div id="bigDayBody"><div class="board-empty">載入中…</div></div>
-              <details class="mt-3" id="bigLeaveWrap"><summary class="fw-bold" style="cursor:pointer"><i class="bi bi-envelope-paper me-1"></i>請假 / 缺席說明紀錄 <span id="bigLeaveCount" class="tag tag-gold ms-1"></span></summary>
-                <div class="d-flex flex-wrap gap-2 my-2" id="bigLeaveRange"></div>
-                <div id="bigLeaveBody"></div>
-              </details>
-            </div>
+            <div class="notice mb-4" style="cursor:pointer" onclick="goTab('tab-rollcall')"><i class="bi bi-clipboard-check"></i><div><b>當日點名與請假</b>已和小團練點名合併到上方「點名」頁 → 點這裡前往</div></div>
             <div class="fw-bold mb-2">各班整年紀錄</div>
             <div id="bigTabs" class="d-flex flex-wrap gap-2 mb-3"></div>
             <div id="bigBody"><div class="board-empty">載入中…</div></div>
@@ -3945,7 +3952,12 @@
     function onTabShown(id) {
       if (id === 'tab-home') loadHome();
       if (id === 'tab-staff') loadStaffArea();
-      if (id === 'tab-rollcall') loadRollcallSessions();
+      if (id === 'tab-rollcall') {
+        loadRollcallSessions();
+        const bw = document.getElementById('rcBigWrap');
+        bw.classList.toggle('d-none', !session.isStaff);
+        if (session.isStaff && bw.open) loadBigAdmin();
+      }
       if (id === 'tab-tasks') loadTasks();
       if (id === 'tab-family') loadDirectory();
       if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else { roLeavePresence(); stopForumWatch(); }
