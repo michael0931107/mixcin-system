@@ -1351,6 +1351,7 @@
           </div>
         </div>
         <div id="consentBox" class="mb-3"></div>
+        <div id="dmBoxWrap" class="d-none mb-2 d-flex align-items-center gap-2"><span class="small fw-bold">信箱</span><select class="form-select form-select-sm" style="max-width:240px" id="dmBoxSel" onchange="dmBox=this.value;dmOther='';loadDm()"></select></div>
         <div id="dmOfficeNote" class="notice mb-3 d-none"><i class="bi bi-envelope-paper-fill"></i><div>你正在以「<b>MIXCIN 教室行政</b>」身分使用悄悄話：所有員工共用這個信箱，團員本人和家長都看得到對話。團員或家長傳給教室行政時，員工會收到推播。</div></div>
         <div id="dmStaffNote" class="notice mb-3 d-none"><i class="bi bi-info-circle-fill"></i><div>員工帳號不使用悄悄話。需要了解團員私訊時，請到「員工後台 → 私訊查閱申請」送出申請，家長同意後可查閱 7 天。</div></div>
         <div class="row g-3" id="dmArea">
@@ -2924,6 +2925,7 @@
       createPost: ['content', 'parentId', 'mentions', 'asNo', 'idToken'],
       deletePost: ['postId', 'idToken'],
       getThreads: ['asNo', 'idToken'],
+      myDmBoxes: ['idToken'],
       getThread: ['asNo', 'otherNo', 'idToken'],
       sendMessage: ['asNo', 'toNo', 'content', 'idToken'],
       requestDmAccess: ['studentNo', 'reason', 'idToken'],
@@ -5335,13 +5337,14 @@
     let dmViewNo = '';      // 目前查看誰的私訊（員工查閱時為被查閱的團員）
     let dmReadOnly = false;
     let dmThreads = [];
+    let dmBox = 'OFFICE', dmBoxes = null;   // 員工身分可切換的信箱（教室行政、柏豪老師…）
     const dmPending = {};
 
     function fillDmNewSelect() {
-      const office = dmViewNo === 'OFFICE';
+      const office = dmViewNo === 'OFFICE', own = dmViewNo !== currentNo && !office;
       document.getElementById('dmNewSelect').innerHTML = `<option value="">＋ ${office ? '以教室行政身分傳給團員 / 家長…' : '傳悄悄話給…'}</option>` +
         (office ? '' : '<option value="OFFICE">📮 MIXCIN 教室行政</option>') +
-        directory.filter(m => m.studentNo !== currentNo).map(m => `<option value="${esc(m.studentNo)}">${esc(m.name)}</option>`).join('');
+        directory.filter(m => m.studentNo !== (own ? dmViewNo : currentNo)).map(m => `<option value="${esc(m.studentNo)}">${esc(m.name)}</option>`).join('');
     }
     function loadDm() {
       if (!directory.length) loadDirectory();
@@ -5352,7 +5355,14 @@
       document.getElementById('dmOfficeNote').classList.toggle('d-none', !office);
       document.getElementById('dmArea').classList.toggle('d-none', staffOnly && !dmReadOnly);
       if (staffOnly && !dmReadOnly) return;
-      if (!dmReadOnly) dmViewNo = office ? 'OFFICE' : currentNo;
+      if (!dmReadOnly) dmViewNo = office ? (dmBox || 'OFFICE') : currentNo;
+      document.getElementById('dmBoxWrap').classList.toggle('d-none', !office || !dmBoxes || dmBoxes.length < 2);
+      if (office && !dmBoxes) api('myDmBoxes', idToken).then(l => {
+        dmBoxes = l;
+        document.getElementById('dmBoxSel').innerHTML = l.map(b => `<option value="${esc(b.no)}"${b.no === dmBox ? ' selected' : ''}>${b.no === 'OFFICE' ? '📮 ' : '👤 '}${esc(b.name)}</option>`).join('');
+        document.getElementById('dmBoxWrap').classList.toggle('d-none', l.length < 2);
+      }).catch(() => {});
+      document.getElementById('dmOfficeNote').classList.toggle('d-none', !office || dmViewNo !== 'OFFICE');
       fillDmNewSelect();
       document.getElementById('dmNewSelect').classList.toggle('d-none', dmReadOnly);
       if (!dmReadOnly && dmViewNo && window.FB_ON) watchDmList(dmViewNo);
