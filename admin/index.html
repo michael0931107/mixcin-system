@@ -2093,6 +2093,7 @@ function endCourse(id) {
  *  結業影片：拍完 → 素材已上傳 → 剪輯中 → 剪輯完成 → 已交付
  * ================================================================ */
 const VIDEO_FLOW = [
+  { key: '結業拍待定', hint: '有加課，結業拍日期還沒定', color: 'gray' },
   { key: '即將拍攝', hint: '14 天內要結業拍', color: 'gray' },
   { key: '今日拍攝', hint: '今天結業拍，下課後移到待上傳', color: 'ink' },
   { key: '待上傳', hint: '已拍完，等素材上傳', color: 'red', next: '素材已上傳', nextLabel: '素材已上傳' },
@@ -2211,7 +2212,7 @@ function setVideoStage(id, stage, note, link, quiet) {
 function videoEdit(id) {
   const c = (CACHE.courses || []).find(x => x.id === id); if (!c) return;
   const v = c.video || {};
-  const opts = [['', `自動判斷（目前：${videoStage(Object.assign({}, c, { video: {} })) || '還沒到結業拍'}）`], ['待上傳', '已拍完・待上傳'], ['素材已上傳', '素材已上傳'], ['剪輯中', '剪輯中'], ['剪輯完成', '剪輯完成'], ['已交付', '已給出檔案（已交付）'], ['不需影片', '不需影片（不再提醒）']];
+  const opts = [['', `自動判斷（目前：${videoStage(Object.assign({}, c, { video: {} })) || '還沒到結業拍'}）`], ['結業拍待定', '結業拍時間待定（有加課，最後一堂還不是結業拍）'], ['待上傳', '已拍完・待上傳'], ['素材已上傳', '素材已上傳'], ['剪輯中', '剪輯中'], ['剪輯完成', '剪輯完成'], ['已交付', '已給出檔案（已交付）'], ['不需影片', '不需影片（不再提醒）']];
   openModal('結業影片進度', `
     <p style="margin-bottom:12px"><b>${esc(c.name)}</b><br><span class="muted">${esc(c.venue)}・${esc(c.roomType)}　結業拍 ${esc(videoShootDate(c) || '—')}</span></p>
     <div class="field"><label>進度</label><select class="input" name="stage">${opts.map(([k, n]) => `<option value="${k}" ${k === (v.stage || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
