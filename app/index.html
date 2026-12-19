@@ -4938,8 +4938,8 @@
     let roOnline = new Map(), roMySay = null, roNotes = [];
     // 便利貼：key → 最新一張（24 小時內）
     function roNoteMap() {
-      const since = new Date(Date.now() - 24 * 3600e3).toISOString(), m = new Map();
-      roNotes.forEach(n => { if ((n.createdAt || '') >= since) m.set(n.key, n); });
+      const since = Date.now() - 24 * 3600e3, m = new Map();
+      roNotes.forEach(n => { if (new Date(n.createdAt).getTime() >= since) m.set(n.key, n); });
       return m;
     }
     function dirByNo(no) { return no ? directory.find(d => d.studentNo === no) : null; }
