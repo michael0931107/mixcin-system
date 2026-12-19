@@ -485,6 +485,7 @@
     .post-meta .when { font-size: calc(12px * var(--fs)); color: var(--mx-silver); }
     .post-body { white-space: pre-wrap; word-break: break-word; font-size: calc(14.5px * var(--fs)); }
     .mention { color: var(--mx-red-deep); font-weight: 700; background: var(--mx-red-soft); border-radius: 4px; padding: 0 3px; }
+    .grow-input { resize: none; overflow-y: auto; max-height: 160px; line-height: 1.5; }
     .reply-box { margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--mx-sand); }
     .reply { padding: 8px 0; font-size: calc(14px * var(--fs)); }
     .mention-wrap { position: relative; }
@@ -2294,7 +2295,7 @@
         <div class="modal-body px-3" id="threadBody"></div>
         <div class="modal-footer border-0 pt-0">
           <div class="d-flex gap-2 w-100 mention-wrap">
-            <input type="text" class="form-control" id="threadInput" maxlength="1000" placeholder="加入討論…（可 @ 人）" oninput="onMentionInput(this)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitThreadReply();}">
+            <textarea rows="1" class="form-control grow-input" id="threadInput" maxlength="1000" placeholder="加入討論…（可 @ 人）" oninput="onMentionInput(this);growInput(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitThreadReply();}"></textarea>
             <button class="btn btn-mixcin text-nowrap" onclick="submitThreadReply()">送出</button>
           </div>
         </div>
@@ -3462,6 +3463,8 @@
       if (id === 'admin' && session.isAdmin) loadStaffList();
     }
 
+    // 回覆框：打長字時自動長高（多行可以往回看、點回去修改）
+    function growInput(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; }
     // ---------- 公布欄 ----------
     let notices = [];
     function noticeDate(iso) { return iso ? iso.slice(5, 10).replace('-', '/') : ''; }
@@ -5272,7 +5275,7 @@
               ${p.canDelete ? `<a href="#" onclick="removePost('${esc(p.id)}');return false;">刪除</a>` : ''}</div>
             ${threadRepliesHtml(p, false)}
             <div class="d-none gap-2 mt-2 mention-wrap" id="replybox-${esc(p.id)}">
-              <input type="text" class="form-control form-control-sm" id="reply-${esc(p.id)}" maxlength="1000" placeholder="加入討論…" oninput="onMentionInput(this)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitReply('${esc(p.id)}');}">
+              <textarea rows="1" class="form-control form-control-sm grow-input" id="reply-${esc(p.id)}" maxlength="1000" placeholder="加入討論…" oninput="onMentionInput(this);growInput(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitReply('${esc(p.id)}');}"></textarea>
               <button class="btn btn-sm btn-ink text-nowrap" onclick="submitReply('${esc(p.id)}')">送出</button>
             </div>
           </div>
@@ -5342,7 +5345,7 @@
       const text = input.value.trim();
       if (!text || !threadId) return;
       const ments = collectMentions(text, replyMentions);
-      input.value = ''; replyMentions = {};
+      input.value = ''; input.style.height = ''; replyMentions = {};
       api('createPost', text, threadId, ments, currentNo, idToken)
         .then(() => loadPosts(true)).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
@@ -5407,7 +5410,7 @@
       const text = input.value.trim();
       if (!text) return;
       const ments = collectMentions(text, replyMentions);
-      input.value = ''; replyMentions = {};
+      input.value = ''; input.style.height = ''; replyMentions = {};
       api('createPost', text, postId, ments, currentNo, idToken)
         .then(() => loadPosts(true))
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
