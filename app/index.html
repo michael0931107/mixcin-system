@@ -2085,6 +2085,8 @@
               <div class="col-4 col-md-3"><label class="form-label">成功 +分</label><input type="number" class="form-control" id="taskRewardInput" min="0" value="1"></div>
               <div class="col-4 col-md-3"><label class="form-label">失敗 −分</label><input type="number" class="form-control" id="taskPenaltyInput" min="0" value="0"></div>
               <div class="col-4 col-md-3"><label class="form-label">名額（0=不限）</label><input type="number" class="form-control" id="taskMaxInput" min="0" value="0"></div>
+              <div class="col-12"><label class="small d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" id="taskRepeatInput">可重複承接（每次結算完，同一位團員可以再接一次）</label>
+                <div class="small" style="color:var(--mx-muted)">截止日留空＝沒有期限。</div></div>
               <div class="col-md-3 d-flex gap-2"><button type="submit" class="btn btn-mixcin flex-grow-1">儲存任務</button><button type="button" class="btn btn-line" onclick="resetTaskForm()">清空</button></div>
             </form>
             </div>
@@ -4779,13 +4781,14 @@
             const open = t.status === '開放';
             const full = t.maxTakers > 0 && t.takerCount >= t.maxTakers;
             let action = '';
-            if (t.myStatus) action = `<span class="tag ${t.myStatus === '成功' ? 'tag-gold' : t.myStatus === '失敗' ? 'tag-gray' : 'tag-soft'}">${esc(t.myStatus)}</span>`;
-            else if (open && me() && !full) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="acceptTaskUi('${esc(t.id)}', ${t.penalty})">承接任務</button>`;
+            const again = t.repeat && t.myStatus && t.myStatus !== '進行中';
+            if (t.myStatus && !again) action = `<span class="tag ${t.myStatus === '成功' ? 'tag-gold' : t.myStatus === '失敗' ? 'tag-gray' : 'tag-soft'}">${esc(t.myStatus)}</span>`;
+            else if (open && me() && !full) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="acceptTaskUi('${esc(t.id)}', ${t.penalty})">${again ? '再承接一次' : '承接任務'}</button>`;
             else if (full) action = '<span class="tag tag-gray">名額已滿</span>';
             return `<div class="task-card ${open ? '' : 'closed'}">
               <div class="d-flex justify-content-between gap-2 align-items-start">
                 <div><div class="fw-bold" style="font-size:calc(17px * var(--fs))">${esc(t.title)}</div>
-                  <div class="small" style="color:var(--mx-muted)">${t.deadline ? '截止 ' + esc(t.deadline) + ' · ' : ''}${esc(t.status)}</div></div>
+                  <div class="small" style="color:var(--mx-muted)">${t.deadline ? '截止 ' + esc(t.deadline) : '無期限'} · ${t.repeat ? '可重複承接 · ' : ''}${esc(t.status)}</div></div>
                 ${action}
               </div>
               <div class="task-pts"><span class="tag tag-gold">成功 +${t.reward}</span>${t.penalty ? `<span class="tag tag-soft">失敗 −${t.penalty}</span>` : ''}
@@ -5814,7 +5817,7 @@
             <div class="task-card ${t.status === '開放' ? '' : 'closed'}">
               <div class="d-flex justify-content-between gap-2">
                 <div><b>${esc(t.title)}</b> <span class="tag tag-line ms-1">${esc(t.status)}</span>
-                  <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
+                  <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'}${t.repeat ? ' · 可重複' : ''} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
                 <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
               </div>
               ${t.takers.length ? (() => {
@@ -5859,6 +5862,7 @@
       document.getElementById('taskRewardInput').value = t.reward;
       document.getElementById('taskPenaltyInput').value = t.penalty;
       document.getElementById('taskMaxInput').value = t.maxTakers;
+      document.getElementById('taskRepeatInput').checked = !!t.repeat;
       document.getElementById('taskForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
@@ -5877,7 +5881,8 @@
         description: document.getElementById('taskDescInput').value.trim(),
         reward: document.getElementById('taskRewardInput').value,
         penalty: document.getElementById('taskPenaltyInput').value,
-        maxTakers: document.getElementById('taskMaxInput').value
+        maxTakers: document.getElementById('taskMaxInput').value,
+        repeat: document.getElementById('taskRepeatInput').checked
       };
       if (!task.title) return toast('請填寫任務名稱', true);
       api('saveTask', task, idToken)
@@ -5988,7 +5993,7 @@
           <div class="flex-grow-1">${multi ? `<div class="small fw-bold">${esc(x.title)} ${esc(x.start)}–${esc(x.end)}</div>` : ''}<span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
             ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
             ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}</div>
-          <div class="text-nowrap">${act}</div></div>`;
+          <div class="text-nowrap d-flex flex-column align-items-end gap-1">${act}${x.video ? `<a class="btn-mini" href="${esc(x.video)}" target="_blank" rel="noopener"><i class="bi bi-play-btn-fill me-1"></i>上課影片</a>` : ''}</div></div>`;
       };
       const need = d.past.filter(x => x.canExplain);
       el.innerHTML = (d.unpaid ? `<div class="notice mb-3" style="border-color:var(--mx-red)"><i class="bi bi-exclamation-octagon-fill" style="color:var(--mx-red)"></i><div><b>尚未繳交 2027 團費</b>：繳費完成前無法在系統簽到大團課（不能上課）。已經繳費了？請聯絡教室行政確認。</div></div>` : '') + `
@@ -6143,7 +6148,7 @@
           <div><i class="bi bi-chevron-right bd-chev"></i> <b>${esc(x.title)}</b> <span class="small" style="color:var(--mx-muted)">${esc(x.start)}–${esc(x.end)}</span> ${st}</div>
           <div class="small">應到 <b>${n - lv - up}</b> · 請假 <b style="color:#B8860B">${lv}</b>${up ? ` · 未繳費 <b style="color:var(--mx-red)">${up}</b>` : ''}${x.status === 'done' ? ` · 出席 <b>${pr}</b> · 曠課 <b style="color:var(--mx-red)">${ab}</b>` : ''}</div></div>
         <div class="bd-body">
-        ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap gap-2 mb-1"><button type="button" class="btn-mini" onclick="bdAll('${x.id}',true)">全部到課</button><button type="button" class="btn-mini" onclick="bdAll('${x.id}',false)">全部清除</button></div>`}
+        ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap gap-2 mb-1"><button type="button" class="btn-mini" onclick="bdAll('${x.id}',true)">全部到課</button><button type="button" class="btn-mini" onclick="bdAll('${x.id}',false)">全部清除</button>${x.video ? `<a class="btn btn-sm btn-ink ms-auto" href="${esc(x.video)}" target="_blank" rel="noopener"><i class="bi bi-camera-video-fill me-1"></i>上傳本堂影片</a>` : ''}</div>`}
         <div>${sorted.map(m => `<label class="bd-row ${m.leave ? 'leave' : ''}">
             <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present && !m.unpaid ? 'checked' : ''} ${m.leave || m.unpaid || x.status === 'cancelled' ? 'disabled' : ''}>
             <span class="fw-bold text-nowrap">${esc(m.name)}</span>
