@@ -4794,7 +4794,6 @@
               <div class="task-pts"><span class="tag tag-gold">成功 +${t.reward}</span>${t.penalty ? `<span class="tag tag-soft">失敗 −${t.penalty}</span>` : ''}
                 <span class="tag tag-line">${t.takerCount}${t.maxTakers ? ' / ' + t.maxTakers : ''} 人承接</span></div>
               <div style="white-space:pre-wrap;color:var(--mx-slate)">${esc(t.description)}</div>
-              ${t.takers.length ? `<div class="small mt-2" style="color:var(--mx-muted)">承接者：${t.takers.map(x => esc(x.name)).join('、')}</div>` : ''}
             </div>`;
           }).join('');
         })
