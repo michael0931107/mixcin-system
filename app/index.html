@@ -1907,7 +1907,7 @@
           <div class="staff-pane" id="sp-class">
           <!-- 點名（大團課＋小團練）：員工帳號會把點名區塊搬到這裡 -->
           <div class="mx-card p-4 mt-4" id="spRcSlot"><div class="mb-2"><div class="eyebrow">Roll Call</div><h4 class="fw-bold m-0">點名與請假</h4>
-            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；學員只需要在「課程預約」看課表與請假。</div>
+            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；每位團員旁邊的「請假」按鈕可以直接幫他請假（不受課前 2 小時限制）。</div>
             <button type="button" class="btn btn-sm btn-line mt-2" onclick="openBigPreview('')"><i class="bi bi-phone me-1"></i>看家長畫面 / 代請假</button></div></div>
           <!-- 大團課出缺勤 -->
           <div class="mx-card p-4 mt-4">
@@ -2869,6 +2869,7 @@
       getMyBigClass: ['asNo', 'idToken'],
       requestBigLeave: ['asNo', 'sessionId', 'reason', 'idToken'],
       cancelBigLeave: ['asNo', 'leaveId', 'idToken'],
+      staffBigLeave: ['sessionId', 'key', 'reason', 'cancel', 'idToken'],
       listBigClasses: ['idToken'],
       getBigSession: ['sessionId', 'idToken'],
       saveBigSession: ['sessionId', 'presentKeys', 'notify', 'idToken'],
@@ -6082,11 +6083,23 @@
             ${m.leave ? `<span class="tag tag-gold">請假</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
               : m.state === '曠課' ? `<span class="tag tag-red">曠課</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
               : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
+            ${x.status === 'cancelled' || (m.present && x.status === 'done' && !m.leave) ? '' : `<button type="button" class="btn-mini ms-auto" onclick="event.preventDefault();event.stopPropagation();bdLeave('${esc(x.id)}','${esc(m.key)}',${m.leave ? 'true' : 'false'},this)">${m.leave ? '取消請假' : '請假'}</button>`}
           </label>`).join('') || '<div class="board-empty">這班還沒有名單</div>'}</div>
         ${x.status === 'cancelled' ? '' : `<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
           <label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input m-0" id="bdn-${esc(x.id)}" ${x.ended ? 'checked' : ''}>推播通知曠課又沒請假的家長${x.ended ? '' : '（還沒下課，預設不推播）'}</label>
           <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課當天才能點名'}</button></div>`}
         </div>`;
+    }
+    // 員工直接幫團員請假／取消請假（不受課前 2 小時限制）
+    function bdLeave(sid, key, cancel, btn) {
+      let reason = '';
+      if (!cancel) { reason = prompt('幫 ' + key + ' 請假，請輸入原因（可留空）', ''); if (reason === null) return; }
+      else if (!confirm('取消 ' + key + ' 的請假？')) return;
+      setBusy(btn, true, '…');
+      api('staffBigLeave', sid, key, reason, !!cancel, idToken).then(r => {
+        toast(cancel ? `已取消 ${r.name} 的請假` : `已幫 ${r.name} 請假`);
+        return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigLeaves(); });
+      }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     function refreshBigPaid(btn) {
       setBusy(btn, true, '讀取總名單…');
