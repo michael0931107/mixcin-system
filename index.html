@@ -686,7 +686,15 @@
     .ro-bubble.ro-note.alt { rotate: 3deg; background: #FFF08F; }
     .ro-bubble.ro-note::after { left: 50%; top: -7px; transform: translateX(-50%) rotate(2deg); border: 0; width: 34px; height: 12px; background: rgba(255,255,255,.55); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
     .ro-char.away .ro-bubble.ro-note { display: block; }
-    .ro-notebar { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--mx-sand); }
+    .ro-notepanel { background: #FFE95C; border: 3px solid var(--mx-ink); border-radius: 18px; padding: 14px 16px; box-shadow: 4px 4px 0 var(--mx-ink); margin: 14px 0 18px; position: relative; transform: rotate(-.4deg); }
+    .ro-notepanel::before { content: ''; position: absolute; top: -10px; left: 50%; width: 90px; height: 20px; margin-left: -45px; background: rgba(255,255,255,.65); border: 1px solid rgba(0,0,0,.12); transform: rotate(2deg); }
+    .ro-panel-title { font-weight: 900; font-size: 18px; margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .ro-panel-title .tag { font-size: 12px; font-weight: 900; color: #fff; background: var(--mx-ink); border-radius: 999px; padding: 2px 10px; }
+    .ro-panel-title span:not(.tag) { font-weight: 600; font-size: 13px; color: #5C4D00; }
+    .ro-chatbar .ro-panel-title span:not(.tag) { color: var(--mx-muted); }
+    .ro-chatbar .ro-panel-title .tag { background: var(--mx-red); }
+    .ro-notebar input { font-size: 16px !important; padding: 8px 12px !important; border-color: var(--mx-ink) !important; background: #fff !important; }
+    .ro-notebar { display: flex; gap: 8px; align-items: center; }
     .ro-notebar .pin { font-size: 18px; }
     .ro-notebar input { flex: 1; min-width: 0; background: #FFF8C9; border: 2px solid #E8CF4A; border-radius: 8px; padding: 5px 10px; font-weight: 700; }
     .ro-notebar .mine { font-size: 12px; color: var(--mx-muted); }
@@ -694,7 +702,7 @@
     @keyframes roHop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 100% { transform: translateY(0); } }
     @keyframes roPop { from { opacity: 0; transform: translate(-50%, 8px) scale(.8); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
     .ro-hint { position: absolute; right: 14px; top: 14px; font-size: 12px; color: rgba(255,255,255,.6); }
-    .ro-chatbar { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 3px solid var(--mx-line); border-top: 0; border-radius: 0 0 22px 22px; padding: 12px 14px; box-shadow: var(--mx-shadow); margin-bottom: 18px; }
+    .ro-chatbar { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 3px solid var(--mx-line); border-radius: 22px; padding: 12px 14px; box-shadow: var(--mx-shadow); margin-bottom: 18px; }
     .ro-me { width: 56px; flex-shrink: 0; }
     .ro-me img { width: 100%; border-radius: 10px; border: 2px solid var(--mx-ink); display: block; }
     .ro-log-head { display: flex; justify-content: space-between; align-items: center; font-weight: 900; margin: 0 4px 8px; }
@@ -1330,10 +1338,21 @@
             <div class="ro-stage" id="roStage"></div>
             <div class="ro-hint" id="roHint">點地板走路・點門換地圖・點角色看他的發言</div>
           </div>
-          <!-- 發言列 -->
+          <!-- 便利貼：貼在自己的人偶頭上（跟聊天分開） -->
+          <div class="ro-notepanel">
+            <div class="ro-panel-title">📌 我的便利貼 <span class="tag">功能 1・貼在人偶頭上</span><span>貼在上面廣場你的人偶頭上，大家都看得到，24 小時後自動消失</span></div>
+            <div class="ro-notebar">
+              <input type="text" id="noteInput" maxlength="40" placeholder="例如：今天練到好累！（最多 40 字）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNote();}">
+              <button class="btn btn-sm btn-ink text-nowrap" type="button" onclick="submitNote()">貼上</button>
+              <button class="btn btn-sm btn-line text-nowrap d-none" type="button" id="noteRemoveBtn" onclick="removeNote()">撕掉</button>
+            </div>
+            <div class="small mt-1" style="color:#6B5A10" id="noteMine"></div>
+          </div>
+          <!-- 發言列：留言到下方聊天紀錄 -->
           <div class="ro-chatbar">
             <div class="ro-me" id="roMe"></div>
             <div class="flex-grow-1">
+              <div class="ro-panel-title">💬 留言 <span class="tag">功能 2・聊天紀錄</span><span>會留在下方聊天紀錄，可以回覆、@ 標記團員</span></div>
               <div class="mention-wrap">
                 <textarea class="form-control" id="postInput" rows="2" maxlength="1000" placeholder="在廣場說點什麼…（輸入 @ 可以標記團員）" oninput="onMentionInput(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitPost();}"></textarea>
                 <div class="mention-pop d-none" id="mentionPop"></div>
@@ -1342,13 +1361,6 @@
                 <span class="small" style="color:var(--mx-muted)" id="postAsLabel"></span>
                 <button class="btn btn-mixcin px-4" type="button" onclick="submitPost()"><i class="bi bi-chat-dots-fill me-1"></i>發言</button>
               </div>
-              <div class="ro-notebar">
-                <span class="pin">📌</span>
-                <input type="text" id="noteInput" maxlength="40" placeholder="寫張便利貼貼在你的人偶頭上（24 小時後自動消失）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNote();}">
-                <button class="btn btn-sm btn-ink text-nowrap" type="button" onclick="submitNote()">貼上</button>
-                <button class="btn btn-sm btn-line text-nowrap d-none" type="button" id="noteRemoveBtn" onclick="removeNote()">撕掉</button>
-              </div>
-              <div class="small mt-1" style="color:var(--mx-muted)" id="noteMine"></div>
             </div>
           </div>
           <!-- 聊天紀錄 -->
