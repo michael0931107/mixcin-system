@@ -6213,7 +6213,7 @@
       const notify = document.getElementById('bdn-' + sid).checked;
       setBusy(btn, true, '儲存中…');
       api('saveBigSession', sid, keys, notify, idToken).then(r => {
-        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.coins ? `，米幣 ${r.coins > 0 ? '+' : ''}${r.coins}` : ''}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.coins > 0 ? `，這次新發米幣 ${r.coins} 人（每人 +1）` : r.coins < 0 ? `，收回 ${-r.coins} 人的米幣（每人 −1）` : ''}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
         return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
