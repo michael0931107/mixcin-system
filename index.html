@@ -680,6 +680,16 @@
     .ro-bubble::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: var(--mx-ink); }
     .ro-bubble.new { background: #FFF6C7; }
     .ro-bubble .at { color: var(--mx-red); }
+    /* 便利貼：貼在人偶頭上 24 小時 */
+    .ro-bubble.ro-note { background: #FFE97A; border: 0; border-radius: 2px; padding: 9px 10px 7px; box-shadow: 2px 4px 8px rgba(0,0,0,.35); rotate: -3deg; font-weight: 800; color: #3A2E00; }
+    .ro-bubble.ro-note.new { background: #FFD84D; }
+    .ro-bubble.ro-note.alt { rotate: 3deg; background: #FFF08F; }
+    .ro-bubble.ro-note::after { left: 50%; top: -7px; transform: translateX(-50%) rotate(2deg); border: 0; width: 34px; height: 12px; background: rgba(255,255,255,.55); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+    .ro-char.away .ro-bubble.ro-note { display: block; }
+    .ro-notebar { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--mx-sand); }
+    .ro-notebar .pin { font-size: 18px; }
+    .ro-notebar input { flex: 1; min-width: 0; background: #FFF8C9; border: 2px solid #E8CF4A; border-radius: 8px; padding: 5px 10px; font-weight: 700; }
+    .ro-notebar .mine { font-size: 12px; color: var(--mx-muted); }
     @keyframes roIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
     @keyframes roHop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 100% { transform: translateY(0); } }
     @keyframes roPop { from { opacity: 0; transform: translate(-50%, 8px) scale(.8); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
@@ -1311,7 +1321,7 @@
           </div>
         </div>
         <div class="ro-wrap">
-          <!-- 舞台廣場：最近發言的人站在台上，頭上冒對話泡泡 -->
+          <!-- 舞台廣場：最近發言的人站在台上，頭上貼著自己的便利貼（24 小時） -->
           <div class="ro-scene" id="roScene" aria-label="討論區廣場">
             <div class="ro-sign">MIXCIN <span>STREET</span></div>
             <div class="ro-beam b1"></div><div class="ro-beam b2"></div>
@@ -1332,6 +1342,13 @@
                 <span class="small" style="color:var(--mx-muted)" id="postAsLabel"></span>
                 <button class="btn btn-mixcin px-4" type="button" onclick="submitPost()"><i class="bi bi-chat-dots-fill me-1"></i>發言</button>
               </div>
+              <div class="ro-notebar">
+                <span class="pin">📌</span>
+                <input type="text" id="noteInput" maxlength="40" placeholder="寫張便利貼貼在你的人偶頭上（24 小時後自動消失）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNote();}">
+                <button class="btn btn-sm btn-ink text-nowrap" type="button" onclick="submitNote()">貼上</button>
+                <button class="btn btn-sm btn-line text-nowrap d-none" type="button" id="noteRemoveBtn" onclick="removeNote()">撕掉</button>
+              </div>
+              <div class="small mt-1" style="color:var(--mx-muted)" id="noteMine"></div>
             </div>
           </div>
           <!-- 聊天紀錄 -->
@@ -2639,6 +2656,7 @@
         });
       }),
       getDirectory: () => fsDoc('v/directory').then(d => fsFillAvatars(clone(d))),
+      getNotes: () => fsDoc('v/posts').then(d => clone(d.notes || [])),
       getPosts: (_tok, limit) => Promise.all([fsAcct(), fsDoc('v/posts')]).then(([acct, d]) => {
         const nos = acct.nos || [];
         const fix = p => Object.assign(p, {
@@ -2924,6 +2942,8 @@
       savePublicSettings: ['settings', 'idToken'],
       getPosts: ['idToken', 'limit'],
       createPost: ['content', 'parentId', 'mentions', 'asNo', 'idToken'],
+      postNote: ['content', 'asNo', 'idToken'],
+      getNotes: ['idToken'],
       deletePost: ['postId', 'idToken'],
       getThreads: ['asNo', 'idToken'],
       myDmBoxes: ['idToken'],
@@ -4915,10 +4935,17 @@
       return session && session.isStaff ? 'staff:' + (session.name || 'MIXCIN') : '';
     }
     // ---------- 即時同步：線上的人 ----------
-    let roOnline = new Map(), roMySay = '';
-    // 自己剛說的話：馬上顯示在自己頭上，並透過即時同步讓同地圖的人立刻看到
+    let roOnline = new Map(), roMySay = null, roNotes = [];
+    // 便利貼：key → 最新一張（24 小時內）
+    function roNoteMap() {
+      const since = new Date(Date.now() - 24 * 3600e3).toISOString(), m = new Map();
+      roNotes.forEach(n => { if ((n.createdAt || '') >= since) m.set(n.key, n); });
+      return m;
+    }
+    function dirByNo(no) { return no ? directory.find(d => d.studentNo === no) : null; }
+    // 自己的便利貼：馬上顯示在自己頭上，並透過即時同步讓同地圖的人立刻看到
     function roSay(text) {
-      roMySay = roShort(text, 79);
+      roMySay = roShort(text, 40);
       renderRoScene();
       if (roLive() && window.roPresenceActive) window.roPresence.update({ say: roMySay });
     }
@@ -4926,8 +4953,9 @@
     function roMeInfo() {
       const m = me(), k = roMeKey();
       const pos = roPos[k] || roLoadPos() || { x: 50, y: 0.3 };
-      return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y, say: roMySay }
-        : { no: '', k, name: session.name || 'MIXCIN', ch: myStaffCh(), staff: true, x: pos.x, y: pos.y, say: roMySay };
+      const say = roMySay !== null ? roMySay : ((roNoteMap().get(k) || {}).content || '');
+      return m ? { no: m.studentNo, k, name: m.name, ch: m.character || '', staff: false, x: pos.x, y: pos.y, say }
+        : { no: '', k, name: session.name || 'MIXCIN', ch: myStaffCh(), staff: true, x: pos.x, y: pos.y, say };
     }
     function roJoinPresence() {
       if (!roLive() || !roMeKey()) return;
@@ -4969,29 +4997,37 @@
       const seen = new Map();
       all.forEach(m => { const k = roKey(m); if (!seen.has(k)) seen.set(k, m); });
       const mk = roMeKey();
+      // 頭上顯示的是「便利貼」（24 小時），不是討論區留言；回覆留言不會改到它
+      const notes = roNoteMap();
+      const noteOf = k => (notes.get(k) || {}).content || '';
       // 1) 線上的人（真的在這張地圖上）
       const people = [];
       roOnline.forEach((d, k) => {
         if (k === mk) return;
-        const said = seen.get(k);
+        const said = seen.get(k) || notes.get(k);
         people.push({ studentNo: d.staff ? '' : k, author: d.name, character: d.ch, staff: d.staff, avatar: said ? said.avatar : '',
-          content: d.say || (said ? said.content : ''), createdAt: said ? said.createdAt : '', online: true });
+          content: noteOf(k) || d.say || '', createdAt: said ? said.createdAt : '', online: true });
       });
-      // 2) 最近有發言、但不在線上的人：站在原地（半透明）
+      // 2) 有貼便利貼、或最近有發言，但不在線上的人：站在原地（半透明）
       if (!roLive() || people.length < max - 1) {
-        [...seen.values()].forEach(p => {
-          const k = roKey(p);
+        const cands = new Map();
+        notes.forEach((n, k) => cands.set(k, Object.assign({}, seen.get(k) || {}, { studentNo: n.studentNo, author: n.author, staff: n.staff, character: (seen.get(k) || {}).character || (dirByNo(n.studentNo) || {}).character || '' })));
+        seen.forEach((p, k) => { if (!cands.has(k)) cands.set(k, p); });
+        cands.forEach((p, k) => {
           if (k === mk || roOnline.has(k) || people.length >= max - 1) return;
-          people.push(Object.assign({}, p, { away: roLive() }));
+          people.push(Object.assign({}, p, { content: noteOf(k), away: roLive() }));
         });
       }
       // 3) 自己
       if (mk) {
         const m = me(), said = seen.get(mk);
-        people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: roMySay || (said ? said.content : ''), createdAt: said ? said.createdAt : '', isMe: true }
-          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, character: myStaffCh(), content: roMySay || (said ? said.content : ''), createdAt: said ? said.createdAt : '', isMe: true });
+        const mine = roMySay !== null ? roMySay : noteOf(mk);
+        people.push(m ? { studentNo: m.studentNo, author: m.name, character: m.character, avatar: m.avatar, content: mine, createdAt: said ? said.createdAt : '', isMe: true }
+          : { studentNo: '', author: session.name || 'MIXCIN', staff: true, character: myStaffCh(), content: mine, createdAt: said ? said.createdAt : '', isMe: true });
       }
-      return { people, newest: all[0] ? roKey(all[0]) : '' };
+      let newest = '', nt = '';
+      notes.forEach((n, k) => { if ((n.createdAt || '') > nt) { nt = n.createdAt || ''; newest = k; } });
+      return { people, newest };
     }
 
     function roPlace(el, pos, ms) {
@@ -5035,7 +5071,7 @@
         el.className = `ro-char ${p.isMe ? 'me' : ''} ${p.online ? 'online' : ''} ${p.away ? 'away' : ''} ${roSel === k ? 'sel' : ''} ${el.classList.contains('walking') ? 'walking' : ''} ${el.classList.contains('face-l') ? 'face-l' : ''}`;
         el.title = p.author;
         el.querySelector('.fig').style.setProperty('--d', '-' + (hashNum(k) % 20) / 10 + 's');
-        el.querySelector('.fig').innerHTML = (p.content ? `<div class="ro-bubble ${k === newest ? 'new' : ''}">${esc(roShort(p.content, mobile ? 18 : 30))}</div>` : '') + roFigure(p);
+        el.querySelector('.fig').innerHTML = (p.content ? `<div class="ro-bubble ro-note ${k === newest ? 'new' : (hashNum(k) % 2 ? 'alt' : '')}">${esc(roShort(p.content, mobile ? 24 : 40))}</div>` : '') + roFigure(p);
         const nm = el.querySelector('.name');
         nm.className = 'name ' + (p.staff ? 'staff' : '');
         nm.textContent = p.isMe ? '你' : p.author;
@@ -5242,8 +5278,13 @@
 
     function loadPosts(silent) {
       if (!directory.length) loadDirectory();
-      return api('getPosts', idToken, 60)
-        .then(posts => {
+      return Promise.all([api('getPosts', idToken, 60), api('getNotes', idToken).catch(() => roNotes)])
+        .then(([posts, notes]) => {
+          roNotes = notes || [];
+          // 自己剛貼／剛撕的便利貼：等伺服器資料跟上了才改用伺服器的
+          if (roMySay !== null && ((roNoteMap().get(roMeKey()) || {}).content || '') === roMySay) roMySay = null;
+          renderNoteMine();
+          if (roMySay === null && roLive() && window.roPresenceActive) window.roPresence.update({ say: (roNoteMap().get(roMeKey()) || {}).content || '' });
           // 背景自動更新時，如果有人正在打回覆就先不重畫紀錄
           const typing = silent && [...document.querySelectorAll('#postList input')].some(i => i.value || i === document.activeElement);
           forumPosts = posts || [];
@@ -5282,24 +5323,51 @@
       const input = document.getElementById('postInput');
       const text = input.value.trim();
       if (!text) return toast('請輸入內容', true);
-      const ments = collectMentions(text, pendingMentions), prevSay = roMySay;
+      const ments = collectMentions(text, pendingMentions);
       input.value = ''; pendingMentions = {};
-      roSay(text);   // 先讓大家看到，再背景存檔
       api('createPost', text, '', ments, currentNo, idToken)
         .then(() => loadPosts(true))
-        .catch(err => { roSay(prevSay); if (!input.value) input.value = text; toast('發佈失敗：' + errMsg(err), true); });
+        .catch(err => { if (!input.value) input.value = text; toast('發佈失敗：' + errMsg(err), true); });
     }
 
     function submitReply(postId) {
       const input = document.getElementById('reply-' + postId);
       const text = input.value.trim();
       if (!text) return;
-      const ments = collectMentions(text, replyMentions), prevSay = roMySay;
+      const ments = collectMentions(text, replyMentions);
       input.value = ''; replyMentions = {};
-      roSay(text);
       api('createPost', text, postId, ments, currentNo, idToken)
         .then(() => loadPosts(true))
-        .catch(err => { roSay(prevSay); if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
+        .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
+    }
+
+    // ---------- 便利貼（貼在自己人偶頭上 24 小時） ----------
+    function renderNoteMine() {
+      const el = document.getElementById('noteMine'), btn = document.getElementById('noteRemoveBtn');
+      if (!el) return;
+      const n = roNoteMap().get(roMeKey());
+      const txt = roMySay !== null ? roMySay : (n ? n.content : '');
+      btn.classList.toggle('d-none', !txt);
+      if (!txt) { el.textContent = ''; return; }
+      const left = n && roMySay === null ? Math.max(0, Math.round((new Date(n.createdAt).getTime() + 24 * 3600e3 - Date.now()) / 3600e3)) : 24;
+      el.textContent = `你的便利貼：「${txt}」・約 ${left} 小時後消失`;
+    }
+    function submitNote() {
+      const input = document.getElementById('noteInput');
+      const text = input.value.trim();
+      if (!text) return toast('寫點什麼再貼上吧', true);
+      const prev = roMySay;
+      input.value = '';
+      roSay(text); renderNoteMine();
+      api('postNote', text, currentNo, idToken)
+        .then(() => { toast('📌 便利貼貼好了，24 小時後自動消失'); return loadPosts(true); })
+        .catch(err => { roMySay = prev; renderRoScene(); renderNoteMine(); input.value = text; toast(errMsg(err), true); });
+    }
+    function removeNote() {
+      roSay(''); renderNoteMine();
+      api('postNote', '', currentNo, idToken)
+        .then(() => { toast('已撕掉便利貼'); return loadPosts(true); })
+        .catch(err => { roMySay = null; renderRoScene(); renderNoteMine(); toast(errMsg(err), true); });
     }
 
     function removePost(id) {
