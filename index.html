@@ -2345,6 +2345,16 @@
     </div>
   </div>
 
+  <!-- 大團課影片：系統內直接播放 -->
+  <div class="modal fade" id="bigVidModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><div><div class="eyebrow">Class Video</div><h5 class="modal-title fw-bold" id="bvTitle">上課影片</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="bvPlayer" class="mb-2"></div>
+        <div id="bvList"></div>
+      </div>
+    </div></div>
+  </div>
   <div class="modal fade" id="bigLeaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -2892,6 +2902,7 @@
       staffBigLeave: ['sessionId', 'key', 'reason', 'cancel', 'idToken'],
       listBigClasses: ['idToken'],
       getBigSession: ['sessionId', 'idToken'],
+      bigVideoFiles: ['sessionId', 'idToken'],
       saveBigSession: ['sessionId', 'presentKeys', 'notify', 'idToken'],
       cancelBigSession: ['sessionId', 'cancel', 'notify', 'idToken'],
       saveBigMembers: ['classId', 'names', 'idToken'],
@@ -5992,7 +6003,7 @@
           <div class="flex-grow-1">${multi ? `<div class="small fw-bold">${esc(x.title)} ${esc(x.start)}–${esc(x.end)}</div>` : ''}<span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
             ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
             ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}</div>
-          <div class="text-nowrap d-flex flex-column align-items-end gap-1">${act}${x.video ? `<a class="btn-mini" href="${esc(x.video)}" target="_blank" rel="noopener"><i class="bi bi-play-btn-fill me-1"></i>上課影片</a>` : ''}</div></div>`;
+          <div class="text-nowrap d-flex flex-column align-items-end gap-1">${act}${x.video ? `<button type="button" class="btn-mini" onclick="openBigVideo('${esc(x.id)}','${esc(x.date)}','${esc(x.title)}')"><i class="bi bi-play-btn-fill me-1"></i>上課影片</button>` : ''}</div></div>`;
       };
       const need = d.past.filter(x => x.canExplain);
       el.innerHTML = (d.unpaid ? `<div class="notice mb-3" style="border-color:var(--mx-red)"><i class="bi bi-exclamation-octagon-fill" style="color:var(--mx-red)"></i><div><b>尚未繳交 2027 團費</b>：繳費完成前無法在系統簽到大團課（不能上課）。已經繳費了？請聯絡教室行政確認。</div></div>` : '') + `
@@ -6013,6 +6024,24 @@
           <div class="col-md-6"><div class="small fw-bold mb-1">最近紀錄</div><div class="board-list">${d.past.length ? d.past.map(row).join('') : '<div class="board-empty">還沒有上課紀錄</div>'}</div></div>
         </div>`;
     }
+    // 大團課影片：列出這堂的影片，點了直接在系統裡播放
+    function openBigVideo(sid, date, title) {
+      document.getElementById('bvTitle').textContent = (title || '大團課') + '・' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
+      document.getElementById('bvPlayer').innerHTML = '';
+      document.getElementById('bvList').innerHTML = '<div class="board-empty">讀取影片中…</div>';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('bigVidModal')).show();
+      api('bigVideoFiles', sid, idToken).then(r => {
+        const fs = (r && r.files) || [];
+        if (!fs.length) { document.getElementById('bvList').innerHTML = '<div class="board-empty">這堂的影片還沒上傳，請晚點再來看</div>'; return; }
+        document.getElementById('bvList').innerHTML = fs.length > 1 ? `<div class="d-flex flex-wrap gap-2">${fs.map((f, i) => `<button type="button" class="btn btn-sm ${i ? 'btn-line' : 'btn-ink'} bv-pick" onclick="playBigVideo('${esc(f.id)}', this)"><i class="bi bi-play-fill me-1"></i>${esc(f.name)}</button>`).join('')}</div>` : `<div class="small" style="color:var(--mx-muted)">${esc(fs[0].name)}</div>`;
+        playBigVideo(fs[0].id);
+      }).catch(err => { document.getElementById('bvList').innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function playBigVideo(id, btn) {
+      document.querySelectorAll('.bv-pick').forEach(b => { b.classList.toggle('btn-ink', b === btn); b.classList.toggle('btn-line', b !== btn); });
+      document.getElementById('bvPlayer').innerHTML = `<div class="ratio ratio-16x9" style="border-radius:12px;overflow:hidden;background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+    }
+    document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'bigVidModal') document.getElementById('bvPlayer').innerHTML = ''; });
     function openBigLeave(sid, date, explain) {
       const src = bigPrevName ? bigPrev : myBig;
       if (bigPrevName) bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).hide();
