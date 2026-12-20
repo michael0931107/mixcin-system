@@ -397,7 +397,9 @@
     .bell-btn.on .bell-dot { background: #1e9e55; }
     .bell-btn.off .bell-dot { background: var(--mx-red); }
     .bell-btn .bell-txt { margin-left: 4px; }
-    @media (max-width: 420px) { .bell-btn .bell-txt { display: none; } }
+    /* 窄手機也一律顯示「通知」兩個字，只把按鈕縮小一點 */
+    @media (max-width: 420px) { .bell-btn .bell-txt { margin-left: 2px; } #btnSignOut, .bell-btn { padding-left: 10px !important; padding-right: 10px !important; } }
+    @media (max-width: 360px) { .bell-btn .bell-txt { font-size: 13px; } }
     .push-status { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: #f6f3ee; margin-bottom: 14px; }
     .push-status i { font-size: 30px; }
     .stat-tile.dark { background: var(--mx-charcoal); border-color: var(--mx-charcoal); color: #fff; }
@@ -3052,7 +3054,7 @@
       if (fbUser && 'idToken' in req) { try { req.idToken = await fbUser.getIdToken(); } catch (e) { /* 用原本的 */ } }
       const busy = !READ_ONLY_API.test(fn);
       const slowRead = !busy && (fn in BUSY_READ);
-      const quiet = fn === 'createPost' || fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言：畫面先顯示，背景送出，不擋畫面
+      const quiet = fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
       if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = window.FB_ON && fbUser && (busy || fn === 'getThread');
@@ -5287,7 +5289,7 @@
       if (!box) return;
       const show = box.classList.contains('d-none');
       box.classList.toggle('d-none', !show); box.classList.toggle('d-flex', show);
-      if (show) box.querySelector('input').focus();
+      if (show) { const t = box.querySelector('textarea,input'); if (t) t.focus(); }
     }
 
     // 討論串：每則回覆都能再回（自動 @ 對方），超過 2 則先摺疊，點開成獨立討論串
@@ -5347,7 +5349,7 @@
       const ments = collectMentions(text, replyMentions);
       input.value = ''; input.style.height = ''; replyMentions = {};
       api('createPost', text, threadId, ments, currentNo, idToken)
-        .then(() => loadPosts(true)).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
+        .then(() => { const b = document.getElementById('threadBody'); if (b) { b.insertAdjacentHTML('beforeend', pendingHtml(text, true)); b.scrollTop = b.scrollHeight; } return loadPosts(true); }).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
     }
 
@@ -5361,7 +5363,7 @@
           renderNoteMine();
           if (roMySay === null && roLive() && window.roPresenceActive) window.roPresence.update({ say: (roNoteMap().get(roMeKey()) || {}).content || '' });
           // 背景自動更新時，如果有人正在打回覆就先不重畫紀錄
-          const typing = silent && [...document.querySelectorAll('#postList input')].some(i => i.value || i === document.activeElement);
+          const typing = silent && [...document.querySelectorAll('#postList input, #postList textarea')].some(i => i.value.trim());
           forumPosts = posts || [];
           renderRoScene();
           if (!typing) renderRoLog();
@@ -5394,6 +5396,11 @@
       return out;
     }
 
+    // 送出後先在畫面上顯示「傳送中」，等伺服器更新完就換成正式的
+    function pendingHtml(text, small) {
+      const me = esc((document.getElementById('postAsLabel').textContent || '').replace(/^以「|」的身分發言$/g, '') || '我');
+      return `<div class="ro-pending ${small ? 'small mt-1' : 'ro-msg'}" style="opacity:.65"><div><b>${me}</b>：${esc(text)} <span class="tag tag-gray ms-1"><span class="spinner-border spinner-border-sm me-1" style="width:.8em;height:.8em"></span>傳送中</span></div></div>`;
+    }
     function submitPost() {
       const input = document.getElementById('postInput');
       const text = input.value.trim();
@@ -5401,7 +5408,7 @@
       const ments = collectMentions(text, pendingMentions);
       input.value = ''; pendingMentions = {};
       api('createPost', text, '', ments, currentNo, idToken)
-        .then(() => loadPosts(true))
+        .then(() => { const l = document.getElementById('postList'); if (l) { l.querySelector('.board-empty')?.remove(); l.insertAdjacentHTML('afterbegin', pendingHtml(text)); } return loadPosts(true); })
         .catch(err => { if (!input.value) input.value = text; toast('發佈失敗：' + errMsg(err), true); });
     }
 
@@ -5410,9 +5417,9 @@
       const text = input.value.trim();
       if (!text) return;
       const ments = collectMentions(text, replyMentions);
-      input.value = ''; input.style.height = ''; replyMentions = {};
+      input.value = ''; input.style.height = ''; replyMentions = {}; input.blur();
       api('createPost', text, postId, ments, currentNo, idToken)
-        .then(() => loadPosts(true))
+        .then(() => { const b = document.getElementById('replybox-' + postId); if (b) b.insertAdjacentHTML('beforebegin', pendingHtml(text, true)); return loadPosts(true); })
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
     }
 
