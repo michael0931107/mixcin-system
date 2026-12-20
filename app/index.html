@@ -2616,6 +2616,13 @@
         try { cb(data); } catch (e) { console.warn(e); }
       }, e => console.warn('[watch]', path, e.message));
     }
+    // ---------- 即時寫入（討論區留言 lp、悄悄話 ld）：先寫進 Firebase 讓大家馬上看到，後台再正式存檔 ----------
+    function fsLiveId(prefix) { return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function fsLiveWrite(coll, id, data) {
+      const d = Object.assign({}, data, { ts: firebase.firestore.FieldValue.serverTimestamp(), em: String(fbUser.email || '').toLowerCase() });
+      return firebase.firestore().collection(coll).doc(id).set(d);
+    }
+    function fsLiveDel(coll, id) { try { return firebase.firestore().collection(coll).doc(id).delete().catch(() => {}); } catch (e) { return Promise.resolve(); } }
     function fsAcct() { return fsDoc('acct/' + String(fbUser.email || '').toLowerCase()); }
     function fsUsers(acct) { return Promise.all((acct.nos || []).map(no => fsDoc('u/' + no).catch(() => null))).then(l => l.filter(Boolean)); }
     function fsPickNo(acct, asNo) { const nos = acct.nos || []; return nos.indexOf(asNo) >= 0 ? asNo : (nos[0] || ''); }
@@ -3034,14 +3041,14 @@
       getPublicSettings: ['idToken'],
       savePublicSettings: ['settings', 'idToken'],
       getPosts: ['idToken', 'limit'],
-      createPost: ['content', 'parentId', 'mentions', 'asNo', 'idToken'],
+      createPost: ['content', 'parentId', 'mentions', 'asNo', 'idToken', 'clientId'],
       postNote: ['content', 'asNo', 'idToken'],
       getNotes: ['idToken'],
       deletePost: ['postId', 'idToken'],
       getThreads: ['asNo', 'idToken'],
       myDmBoxes: ['idToken'],
       getThread: ['asNo', 'otherNo', 'idToken'],
-      sendMessage: ['asNo', 'toNo', 'content', 'idToken'],
+      sendMessage: ['asNo', 'toNo', 'content', 'idToken', 'clientId'],
       requestDmAccess: ['studentNo', 'reason', 'idToken'],
       getDmAccessRequests: ['idToken'],
       decideDmAccess: ['reqId', 'approve', 'idToken'],
@@ -3139,7 +3146,7 @@
         req.viewAs = VIEW_AS.no; req.viewRel = VIEW_AS.rel;
       }
       const slowRead = !busy && (fn in BUSY_READ);
-      const quiet = fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
+      const quiet = fn === 'sendMessage' || fn === 'markThreadRead' || (window._quietNext === fn && !(window._quietNext = null));   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
       if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = !window.VIEW_AS && window.FB_ON && fbUser && (busy || fn === 'getThread');
@@ -5469,10 +5476,78 @@
       if (!text || !threadId) return;
       const ments = collectMentions(text, replyMentions);
       input.value = ''; input.style.height = ''; replyMentions = {};
-      api('createPost', text, threadId, ments, currentNo, idToken)
-        .then(() => { const b = document.getElementById('threadBody'); if (b) { b.insertAdjacentHTML('beforeend', pendingHtml(text, true)); b.scrollTop = b.scrollHeight; } return loadPosts(true); }).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
+      sendPostLive(text, threadId, ments)
+        .then(o => { const b = document.getElementById('threadBody'); if (b && !o.live) { b.insertAdjacentHTML('beforeend', pendingHtml(text, true)); b.scrollTop = b.scrollHeight; } return loadPosts(true); }).then(() => { const b = document.getElementById('threadBody'); if (b) b.scrollTop = b.scrollHeight; })
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
     }
+
+    // ---------- 討論區即時留言：先寫進 Firebase（大家 1 秒內看到），後台再存進試算表 ----------
+    let lpLive = {}, lpWatch = null, forumServer = [];
+    function dirOf(no) { return directory.find(x => x.studentNo === no) || null; }
+    function sendPostLive(text, parentId, ments) {
+      let cid = '';
+      const tryLive = () => {
+        if (typeof fsLiveWrite !== 'function' || !fbReady() || window.VIEW_AS) return Promise.resolve(false);
+        return fsAcct().then(acct => {
+          const staff = !currentNo && !!session.isStaff;
+          const no = staff ? '' : currentNo;
+          if (!staff && !(acct.nos || []).includes(no)) return false;
+          const m = staff ? null : dirOf(no);
+          cid = fsLiveId('LP');
+          return fsLiveWrite('lp', cid, {
+            no: no, staff: staff, name: String(staff ? (session.name || 'MIXCIN') : ((m && m.name) || '')).slice(0, 40),
+            ch: String(staff ? (myStaffCh() || '') : ((m && m.character) || '')).slice(0, 6),
+            par: !staff && (acct.rel || {})[no] === '家長', text: text, pid: parentId || '', men: (ments || []).slice(0, 20)
+          }).then(() => true);
+        }).catch(e => { console.warn('[lp]', e && e.message); cid = ''; return false; });
+      };
+      return tryLive().then(live => {
+        if (live) window._quietNext = 'createPost';   // 已經即時顯示了，就不用跳「發佈中」擋畫面
+        return api('createPost', text, parentId || '', ments, currentNo, idToken, cid)
+          .then(r => ({ live: live, r: r }))
+          .catch(err => { if (cid) fsLiveDel('lp', cid); throw err; });
+      });
+    }
+    function lpView(d) {
+      const m = d.staff ? null : dirOf(d.no);
+      const at = d.ts && d.ts.toDate ? d.ts.toDate().toISOString() : new Date().toISOString();
+      return {
+        id: d.id, parentId: d.pid || '', author: d.staff ? d.name : ((m && m.name) || d.name || '團員'), tag: d.par ? '家長' : '',
+        avatar: (m && m.avatar) || '', team: (m && m.team) || '', staff: !!d.staff, character: d.staff ? (d.ch || '') : ((m && m.character) || d.ch || ''),
+        studentNo: d.no || '', content: String(d.text || ''), createdAt: at,
+        mentions: (d.men || []).map(no => ({ no: no, name: (dirOf(no) || {}).name || '' })),
+        mentionsMe: (d.men || []).some(no => myLinkedList.some(x => x.studentNo === no)),
+        canDelete: false, replies: [], live: true
+      };
+    }
+    function mergeLivePosts() {
+      const list = forumServer.map(p => Object.assign({}, p, { replies: (p.replies || []).slice() }));
+      const have = new Set();
+      list.forEach(p => { have.add(p.id); p.replies.forEach(r => have.add(r.id)); });
+      Object.values(lpLive).sort((a, b) => ((a.ts && a.ts.toMillis ? a.ts.toMillis() : Date.now()) - (b.ts && b.ts.toMillis ? b.ts.toMillis() : Date.now()))).forEach(d => {
+        if (have.has(d.id)) return;
+        const v = lpView(d);
+        if (v.parentId) { const p = list.find(x => x.id === v.parentId); if (p) p.replies.push(v); }
+        else list.unshift(v);
+        have.add(d.id);
+      });
+      return list;
+    }
+    function startLpWatch() {
+      if (lpWatch || !fbReady() || !window.firebase || !firebase.firestore) return;
+      try {
+        lpWatch = firebase.firestore().collection('lp').where('ts', '>', new Date(Date.now() - 86400000)).onSnapshot(snap => {
+          lpLive = {};
+          snap.forEach(doc => { lpLive[doc.id] = Object.assign({ id: doc.id }, doc.data({ serverTimestamps: 'estimate' })); });
+          forumPosts = mergeLivePosts();
+          const typing = [...document.querySelectorAll('#postList input, #postList textarea')].some(i => i.value.trim());
+          renderRoScene();
+          if (!typing) renderRoLog();
+          if (threadId && document.getElementById('threadModal').classList.contains('show')) renderThread();
+        }, e => { console.warn('[lp watch]', e.message); lpWatch = null; });
+      } catch (e) { lpWatch = null; }
+    }
+    function stopLpWatch() { if (lpWatch) { try { lpWatch(); } catch (e) {} lpWatch = null; } }
 
     function loadPosts(silent) {
       if (!directory.length) loadDirectory();
@@ -5485,7 +5560,8 @@
           if (roMySay === null && roLive() && window.roPresenceActive) window.roPresence.update({ say: (roNoteMap().get(roMeKey()) || {}).content || '' });
           // 背景自動更新時，如果有人正在打回覆就先不重畫紀錄
           const typing = silent && [...document.querySelectorAll('#postList input, #postList textarea')].some(i => i.value.trim());
-          forumPosts = posts || [];
+          forumServer = posts || [];
+          forumPosts = mergeLivePosts();
           renderRoScene();
           if (!typing) renderRoLog();
           if (threadId && document.getElementById('threadModal').classList.contains('show')) renderThread();
@@ -5494,9 +5570,10 @@
     }
     // 停在討論區時：即時監聽留言（有人發言約幾秒內就出現）；連不上即時才改成每 30 秒自動更新
     let forumWatch = null, forumWatchFirst = true;
-    function stopForumWatch() { if (forumWatch) { forumWatch(); forumWatch = null; } }
+    function stopForumWatch() { if (forumWatch) { forumWatch(); forumWatch = null; } stopLpWatch(); }
     function startForumAuto() {
       clearInterval(forumTimer);
+      startLpWatch();
       if (!forumWatch && typeof fsWatchDoc === 'function') {
         forumWatchFirst = true;
         forumWatch = fsWatchDoc('v/posts', () => { if (forumWatchFirst) { forumWatchFirst = false; return; } loadPosts(true); });
@@ -5528,8 +5605,8 @@
       if (!text) return toast('請輸入內容', true);
       const ments = collectMentions(text, pendingMentions);
       input.value = ''; pendingMentions = {};
-      api('createPost', text, '', ments, currentNo, idToken)
-        .then(() => { const l = document.getElementById('postList'); if (l) { l.querySelector('.board-empty')?.remove(); l.insertAdjacentHTML('afterbegin', pendingHtml(text)); } return loadPosts(true); })
+      sendPostLive(text, '', ments)
+        .then(o => { const l = document.getElementById('postList'); if (l && !o.live) { l.querySelector('.board-empty')?.remove(); l.insertAdjacentHTML('afterbegin', pendingHtml(text)); } return loadPosts(true); })
         .catch(err => { if (!input.value) input.value = text; toast('發佈失敗：' + errMsg(err), true); });
     }
 
@@ -5539,8 +5616,8 @@
       if (!text) return;
       const ments = collectMentions(text, replyMentions);
       input.value = ''; input.style.height = ''; replyMentions = {}; input.blur();
-      api('createPost', text, postId, ments, currentNo, idToken)
-        .then(() => { const b = document.getElementById('replybox-' + postId); if (b) b.insertAdjacentHTML('beforebegin', pendingHtml(text, true)); return loadPosts(true); })
+      sendPostLive(text, postId, ments)
+        .then(o => { const b = document.getElementById('replybox-' + postId); if (b && !o.live) b.insertAdjacentHTML('beforebegin', pendingHtml(text, true)); return loadPosts(true); })
         .catch(err => { if (!input.value) input.value = text; toast('回覆失敗：' + errMsg(err), true); });
     }
 
@@ -5660,7 +5737,10 @@
       document.getElementById('dmHead').innerHTML = `${avatarHtml(res.other.avatar, res.other.name, 'avatar-sm')}<span>${esc(res.other.name)}</span>
         ${res.readOnly ? '<span class="tag tag-soft ms-auto">員工唯讀查閱</span>' : ''}`;
       const body = document.getElementById('dmBody');
-      const list = res.messages.concat(pending || []);
+      // 對方剛傳、還在正式存檔中的即時訊息（ld）一起顯示
+      const ids = new Set(res.messages.map(m => m.id));
+      const lv = (res === dmCache[dmLiveKey] ? dmLiveMsgs : []).filter(m => !ids.has(m.id));
+      const list = res.messages.concat(lv, pending || []);
       body.innerHTML = list.map(m => `
         <div class="bubble ${m.fromMe ? 'me' : 'them'}"${m.sending ? ' style="opacity:.6"' : ''}>${esc(m.content).replace(/\n/g, '<br>')}<span class="t">${m.sending ? '傳送中…' : (m.asParent ? '家長 · ' : '') + fmtWhen(m.at)}</span></div>`).join('')
         || '<div class="board-empty text-center">打聲招呼吧！</div>';
@@ -5669,8 +5749,25 @@
     }
     // 對話開著時即時收到新訊息（Firestore 推送）
     let dmWatch = null, dmWatchKey = '', dmListWatch = null, dmListKey = '';
+    let dmLiveWatch = null, dmLiveKey = '', dmLiveMsgs = [];
+    function watchLiveDm(asNo, other) {
+      const ck = asNo + '|' + other;
+      if (dmLiveKey === ck) return;
+      if (dmLiveWatch) { try { dmLiveWatch(); } catch (e) {} dmLiveWatch = null; }
+      dmLiveKey = ck; dmLiveMsgs = [];
+      if (!fbReady() || !window.firebase || !firebase.firestore) return;
+      try {
+        dmLiveWatch = firebase.firestore().collection('ld').where('to', '==', asNo).where('fr', '==', other).onSnapshot(snap => {
+          dmLiveMsgs = [];
+          snap.forEach(doc => { const d = doc.data({ serverTimestamps: 'estimate' }); dmLiveMsgs.push({ id: doc.id, fromMe: false, asParent: !!d.par, content: String(d.text || ''), at: d.ts && d.ts.toDate ? d.ts.toDate().toISOString() : new Date().toISOString() }); });
+          dmLiveMsgs.sort((a, b) => a.at.localeCompare(b.at));
+          if (dmCache[ck] && dmOther === other && document.getElementById('tab-dm').classList.contains('active')) drawThread(dmCache[ck], dmPending[ck]);
+        }, e => { console.warn('[ld watch]', e.message); });
+      } catch (e) { dmLiveWatch = null; }
+    }
     function watchThread(asNo, other) {
       const key = asNo + '_' + other;
+      watchLiveDm(asNo, other);
       if (dmWatchKey === key || typeof fsWatchDoc !== 'function') return;
       if (dmWatch) { try { dmWatch(); } catch (e) {} }
       dmWatchKey = key;
@@ -5741,7 +5838,16 @@
       input.value = ''; autoGrow(input);
       if (dmCache[ck]) drawThread(dmCache[ck], dmPending[ck]);
       else drawThread({ other: { name: (dmThreads.find(x => x.other === to) || {}).name || '', avatar: '' }, messages: [], readOnly: false }, dmPending[ck]);
-      api('sendMessage', dmViewNo || currentNo, to, text, idToken)
+      const asNo = dmViewNo || currentNo;
+      let cid = '';
+      const live = (typeof fsLiveWrite === 'function' && fbReady() && !window.VIEW_AS && to !== 'OFFICE')
+        ? fsAcct().then(acct => {
+            if (!(acct.nos || []).includes(asNo)) return false;
+            cid = fsLiveId('LD');
+            return fsLiveWrite('ld', cid, { fr: asNo, to: to, par: (acct.rel || {})[asNo] === '家長', text: text }).then(() => true);
+          }).catch(e => { console.warn('[ld]', e && e.message); cid = ''; return false; })
+        : Promise.resolve(false);
+      live.then(() => api('sendMessage', asNo, to, text, idToken, cid).catch(err => { if (cid) fsLiveDel('ld', cid); throw err; }))
         .then(() => { dmPending[ck] = dmPending[ck].filter(x => x !== item); return openThread(to); })
         .catch(err => {
           dmPending[ck] = dmPending[ck].filter(x => x !== item);
