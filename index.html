@@ -1155,6 +1155,7 @@
             <div class="mx-card-dark p-4 mb-3">
               <div class="board-head light"><span><i class="bi bi-star-fill" style="color:var(--mx-gold)"></i>經驗值排行榜</span><span class="small" style="color:var(--mx-silver);font-weight:600">依累積出席堂數</span></div>
               <div id="homeExpBoard"></div>
+              <label class="lb-privacy d-none" id="expPrivBox"><input type="checkbox" class="form-check-input m-0" id="expPublic" onchange="setExpPublic(this.checked)"> 在排行榜公開我的上課堂數</label>
             </div>
             <div class="row g-3">
               <div class="col-6"><div class="soon-tile" onclick="goTab('tab-shop')"><i class="bi bi-bag-heart-fill"></i><b>道具商店</b><span>即將開放兌換</span></div></div>
@@ -1233,9 +1234,10 @@
           <h3 class="fw-bold mt-1 mb-1">🎬 課程影片</h3>
           <div class="small mb-3" style="color:var(--mx-muted)">老師上傳的課堂影片，點進去就能直接在這裡播放複習。</div>
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1ec9RSD4U41TumivNUqzv0n7YybtdAdiB','街舞課程影片')"><i class="bi bi-play-btn-fill me-1"></i>街舞課程影片</button>
-            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1Mt1k0i8QDvI2HF2rvhMp1LR9Ab4BNXDU','休閒課程影片')"><i class="bi bi-play-btn-fill me-1"></i>休閒課程影片</button>
-            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1-Abyp8zO_8I4w2GHWJi5zFsixVBMDsQg','超我影片')"><i class="bi bi-play-btn-fill me-1"></i>超我影片</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1zk63fdWUH00yo_wYhTLIgYR3Tur3rSqV','競演團大團課')"><i class="bi bi-play-btn-fill me-1"></i>競演團大團課</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1ec9RSD4U41TumivNUqzv0n7YybtdAdiB','成人常態街舞課')"><i class="bi bi-play-btn-fill me-1"></i>成人常態街舞課</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1Mt1k0i8QDvI2HF2rvhMp1LR9Ab4BNXDU','成人常態休閒課')"><i class="bi bi-play-btn-fill me-1"></i>成人常態休閒課</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1-Abyp8zO_8I4w2GHWJi5zFsixVBMDsQg','超我課')"><i class="bi bi-play-btn-fill me-1"></i>超我課</button>
           </div>
         </div>
         <div class="row g-3">
@@ -3070,6 +3072,7 @@
       listStaffNames: ['idToken'],
       saveCharacter: ['studentNo', 'code', 'idToken'],
       setCoinPrivacy: ['studentNo', 'on', 'idToken'],
+      setExpPrivacy: ['studentNo', 'on', 'idToken'],
       refreshBigPaid: ['idToken'],
       getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
@@ -4890,8 +4893,9 @@
           const xb = h.expBoard || [];
           document.getElementById('homeExpBoard').innerHTML = xb.length ? xb.map((r, i) => `
             <div class="lb-row"><span class="lb-rank">${i + 1}</span>${avatarHtml(r.avatar, r.name, 'avatar-sm', r.character)}
-              <span>${esc(r.name)} <span class="small" style="color:var(--mx-gold);font-weight:800">Lv.${r.lv}</span></span><span class="lb-pts">${r.classes} 堂</span></div>`).join('')
+              <span>${esc(r.name)} <span class="small" style="color:var(--mx-gold);font-weight:800">Lv.${r.lv}</span></span><span class="lb-pts">${r.classes == null ? (myLinkedList.some(m => m.studentNo === r.studentNo) ? `<i class="bi bi-lock-fill" title="只有你看得到"></i> ${((myLinkedList.find(m => m.studentNo === r.studentNo) || {}).level || {}).classes ?? ''} 堂` : '<i class="bi bi-lock-fill"></i> 不公開') : r.classes + ' 堂'}</span></div>`).join('')
             : '<div class="small" style="color:var(--mx-silver)">還沒有人累積出席</div>';
+          renderExpPrivacy();
       }
     }
 
@@ -5757,6 +5761,18 @@
       api('setCoinPrivacy', m.studentNo, !pub, idToken)
         .then(() => { m.coinPrivate = !pub; toast(pub ? '已公開：排行榜會顯示你的米幣數量' : '已設為不公開：排行榜只顯示名次，不顯示數量'); loadHome && loadHome(); })
         .catch(err => { document.getElementById('coinPublic').checked = !pub; toast(errMsg(err), true); });
+    }
+    function renderExpPrivacy() {
+      const m = me(), box = document.getElementById('expPrivBox');
+      if (!box) return;
+      box.classList.toggle('d-none', !m);
+      if (m) document.getElementById('expPublic').checked = m.expPrivate === false;
+    }
+    function setExpPublic(pub) {
+      const m = me(); if (!m) return;
+      api('setExpPrivacy', m.studentNo, !pub, idToken)
+        .then(() => { m.expPrivate = !pub; toast(pub ? '已公開：排行榜會顯示你的上課堂數' : '已設為不公開：排行榜只顯示名次，不顯示堂數'); loadHome && loadHome(); })
+        .catch(err => { document.getElementById('expPublic').checked = !pub; toast(errMsg(err), true); });
     }
     function myCoins() { const m = me(); return m ? (Number(m.points) || 0) : 0; }
 
