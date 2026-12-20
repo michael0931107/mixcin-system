@@ -2160,10 +2160,11 @@
               </div>
             </div>
             <div class="row g-2 mb-3" id="enrollSummary"></div>
+            <div class="notice mb-2"><i class="bi bi-link-45deg"></i><div>繳費欄位（團費、繳費方式、方案、已收、收款說明）<b>直接讀寫「2027總名單」</b>：在這裡改會同步寫進總名單，在總名單改這裡也會跟著變。團費欄開頭打 ✅、已收大於 0、刷卡、或寫「先放行」，大團課就會放行。</div></div>
             <div class="table-responsive">
-              <table class="table table-sm align-middle" style="min-width:860px">
-                <thead><tr><th>團員</th><th style="width:150px">合約</th><th style="width:150px">繳費</th><th style="width:100px">應繳</th><th style="width:100px">實收</th><th>備註</th><th></th></tr></thead>
-                <tbody id="enrollTbody"><tr><td colspan="7" class="text-center small" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
+              <table class="table table-sm align-middle" style="min-width:1100px">
+                <thead><tr><th>團員</th><th style="width:140px">合約</th><th style="width:200px">團費（總名單）</th><th style="width:170px">繳費方式</th><th style="width:110px">方案</th><th style="width:100px">已收</th><th>收款說明</th><th></th></tr></thead>
+                <tbody id="enrollTbody"><tr><td colspan="8" class="text-center small" style="color:var(--mx-muted)">載入中…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -4007,24 +4008,28 @@
       document.getElementById('enrollTbody').innerHTML = rows.length ? rows.map(([r, i]) => `<tr id="enr-${i}" style="${enrollIsOut(r) ? 'opacity:.5' : ''}">
         <td><div class="fw-bold">${esc(r.name)}</div><div class="small" style="color:var(--mx-muted)">${esc(r.studentNo || '尚未註冊')}${r.group ? '・' + esc(r.group) : ''}${r.rosterNote ? '<br>' + esc(r.rosterNote) : ''}${r.reportedAt ? '<br><i class="bi bi-person-check"></i> 團員回報 ' + esc(r.reportedAt.slice(5, 10)) : ''}</div></td>
         <td>${sel('en-c', ENROLL_C, r.contract)}<label class="small d-flex align-items-center gap-1 mt-1"><input type="checkbox" class="en-cok" ${r.contractOk ? 'checked' : ''}>已確認</label></td>
-        <td>${sel('en-p', ENROLL_P, r.payMethod)}<input type="text" class="form-control form-control-sm mt-1 en-l5" maxlength="5" inputmode="numeric" placeholder="末五碼" value="${esc(r.payLast5)}"><label class="small d-flex align-items-center gap-1 mt-1"><input type="checkbox" class="en-pok" ${r.payOk ? 'checked' : ''}>已確認</label></td>
-        <td><input type="number" min="0" class="form-control form-control-sm en-due" value="${r.due === '' ? '' : r.due}"></td>
-        <td><input type="number" min="0" class="form-control form-control-sm en-paid" value="${r.paid === '' ? '' : r.paid}"></td>
-        <td><input type="text" class="form-control form-control-sm en-note" maxlength="300" value="${esc(r.note)}"></td>
+        ${r.inMaster ? `<td><input type="text" class="form-control form-control-sm en-fee" value="${esc(r.fee)}"><div class="small mt-1">${r.payOk ? '<span class="tag tag-soft">大團課放行</span>' : '<span class="tag tag-red">未繳・不放行</span>'}</div></td>
+        <td><input type="text" class="form-control form-control-sm en-way" value="${esc(r.way)}">${r.payMethod ? `<div class="small mt-1" style="color:var(--mx-muted)">家長回報：${esc(r.payMethod)}${r.payLast5 ? ' ' + esc(r.payLast5) : ''}</div>` : ''}</td>
+        <td><input type="text" class="form-control form-control-sm en-plan" value="${esc(r.plan)}"></td>
+        <td><input type="text" inputmode="numeric" class="form-control form-control-sm en-got" value="${r.paid === '' ? '' : r.paid}"></td>
+        <td><textarea rows="2" class="form-control form-control-sm en-memo">${esc(r.memo)}</textarea></td>`
+        : `<td colspan="5" class="small" style="color:var(--mx-red)">2027總名單找不到這個名字，繳費請先在總名單加上此人</td>`}
         <td><button type="button" class="btn btn-mixcin btn-sm" onclick="saveEnrollRow(${i})">儲存</button></td>
-      </tr>`).join('') : '<tr><td colspan="7" class="text-center small" style="color:var(--mx-muted)">沒有符合的團員</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="8" class="text-center small" style="color:var(--mx-muted)">沒有符合的團員</td></tr>';
     }
     function saveEnrollRow(i) {
       const r = enrollRows[i], tr = document.getElementById('enr-' + i);
       if (!r || !tr) return;
       const v = (c) => tr.querySelector(c).value.trim();
       const entry = {
-        name: r.name, studentNo: r.studentNo, contract: v('.en-c'), payMethod: v('.en-p'), payLast5: v('.en-l5'),
-        contractOk: tr.querySelector('.en-cok').checked, payOk: tr.querySelector('.en-pok').checked,
-        due: v('.en-due'), paid: v('.en-paid'), note: v('.en-note')
+        name: r.name, studentNo: r.studentNo, contract: v('.en-c'), payMethod: r.payMethod || '', payLast5: r.payLast5 || '',
+        contractOk: tr.querySelector('.en-cok').checked, payOk: !!r.payOk,
+        due: r.due, paid: r.paid, note: r.note || ''
       };
-      api('saveEnrollmentAdmin', entry, idToken).then(() => {
-        Object.assign(enrollRows[i], entry, { due: entry.due === '' ? '' : Number(entry.due), paid: entry.paid === '' ? '' : Number(entry.paid) });
+      if (r.inMaster) entry.master = { fee: v('.en-fee'), way: v('.en-way'), plan: v('.en-plan'), got: v('.en-got'), memo: v('.en-memo') };
+      api('saveEnrollmentAdmin', entry, idToken).then(res => {
+        Object.assign(enrollRows[i], { contract: entry.contract, contractOk: entry.contractOk, payOk: res && res.payOk !== undefined ? res.payOk : r.payOk });
+        if (entry.master) Object.assign(enrollRows[i], { fee: entry.master.fee, way: entry.master.way, plan: entry.master.plan, memo: entry.master.memo, paid: Number(String(entry.master.got).replace(/[^\d.]/g, '')) || '' });
         toast('已儲存：' + r.name);
         drawEnrollAdmin();
       }).catch(err => toast(errMsg(err), true));
