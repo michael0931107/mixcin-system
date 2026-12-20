@@ -18,6 +18,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <script>
+    // 員工「前台預覽」：用某位學員／家長的視角看畫面（只能看、不能改）
+    window.VIEW_AS = null;
+    try { const v = JSON.parse(sessionStorage.getItem('mx_viewas') || 'null'); if (v && v.no) window.VIEW_AS = v; } catch (e) {}
+  </script>
+  <script>
     // LINE / IG / FB 等 App 內建瀏覽器會被 Google 擋登入：LINE 可自動改用外部瀏覽器開啟
     (function () {
       var ua = navigator.userAgent || '';
@@ -392,6 +397,8 @@
     .as-box option { color: var(--mx-ink); }
     .stat-tile { background: #fff; border: 1px solid var(--mx-sand); border-radius: var(--mx-radius); padding: 16px 18px; cursor: default; height: 100%; }
     .stat-tile[onclick] { cursor: pointer; }
+    .viewas-bar { position: sticky; top: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; background: #1E9E55; color: #fff; font-weight: 800; padding: 8px 12px; font-size: 14px; text-align: center; }
+    .viewas-bar button { background: #fff; color: #1E9E55; border: 0; border-radius: 999px; padding: 3px 14px; font-weight: 900; font-size: 13px; }
     .bell-btn { position: relative; }
     .bell-btn .bell-dot { position: absolute; top: 4px; left: 22px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: #9a9a9a; }
     .bell-btn.on .bell-dot { background: #1e9e55; }
@@ -933,6 +940,7 @@
   </style>
 </head>
 <body>
+  <div id="viewAsBar" class="viewas-bar d-none"><i class="bi bi-eye-fill"></i><span id="viewAsText"></span><button type="button" onclick="stopViewAs()">結束預覽，回到員工身分</button></div>
 
   <!-- 頂部列 -->
   <header class="mx-topbar d-flex justify-content-between align-items-center gap-2">
@@ -1679,6 +1687,16 @@
         <div id="staffWorkArea" class="d-none">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <span class="tag tag-line" style="font-size:calc(13px * var(--fs)); padding:6px 12px;"><i class="bi bi-person-gear"></i>目前身分：<b id="roleBadge" style="color:var(--mx-red)">Staff</b></span>
+          </div>
+          <div class="mx-card p-3 mb-3" style="border:2px dashed #1E9E55">
+            <div class="fw-bold mb-1"><i class="bi bi-phone me-1" style="color:#1E9E55"></i>前台預覽：看學員／家長看到的畫面</div>
+            <div class="small mb-2" style="color:var(--mx-muted)">選一位團員，就能用他（或他家長）的帳號畫面看課程預約、聯絡簿、任務…，方便跟家長說明。預覽中只能看，不能送出或修改任何資料，也看不到悄悄話。</div>
+            <div class="d-flex flex-wrap gap-2">
+              <input class="form-control" style="max-width:260px" id="viewAsPick" list="viewAsList" placeholder="輸入團員姓名…" onfocus="fillViewAsList()">
+              <datalist id="viewAsList"></datalist>
+              <select class="form-select" style="max-width:140px" id="viewAsRel"><option value="P">家長視角</option><option value="S">學員本人視角</option></select>
+              <button type="button" class="btn btn-mixcin" onclick="startViewAs()"><i class="bi bi-eye me-1"></i>開始預覽</button>
+            </div>
           </div>
           <div class="staff-nav mb-4" id="staffNav">
             <button type="button" class="on" data-sp="events" onclick="showStaffPane('events')"><i class="bi bi-calendar-event"></i>活動與報名<span class="sn-badge d-none" id="snRegBadge"></span></button>
@@ -3039,7 +3057,7 @@
 
     function api(fn, ...args) {
       // 讀資料：先走 Firebase（快），出錯再改走 Apps Script
-      if (FS_READ[fn] && fbReady()) {
+      if (FS_READ[fn] && fbReady() && !window.VIEW_AS) {
         // 剛寫入的資料還在發布到 Firebase：等它好（最多 8 秒）再讀，確保看到最新的
         const wait = pendingPublish ? Promise.race([pendingPublish, new Promise(r => setTimeout(r, 8000))]) : Promise.resolve();
         return wait.then(() => FS_READ[fn](...args)).catch(err => { console.warn('[FS] fallback', fn, err && err.message); return gasApi(fn, ...args); });
@@ -3053,11 +3071,16 @@
       (API_ARGS[fn] || []).forEach((k, i) => { req[k] = args[i]; });
       if (fbUser && 'idToken' in req) { try { req.idToken = await fbUser.getIdToken(); } catch (e) { /* 用原本的 */ } }
       const busy = !READ_ONLY_API.test(fn);
+      if (window.VIEW_AS) {
+        // 前台預覽：只能看，不送出任何修改
+        if (busy) { if (!window._vaT || Date.now() - window._vaT > 4000) { window._vaT = Date.now(); toast('預覽模式只能看畫面，不能送出或修改資料', true); } return Promise.reject(new Error('預覽模式只能看畫面')); }
+        req.viewAs = VIEW_AS.no; req.viewRel = VIEW_AS.rel;
+      }
       const slowRead = !busy && (fn in BUSY_READ);
       const quiet = fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
       if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
       if (slowRead) busyOn(BUSY_READ[fn]);
-      const deferPub = window.FB_ON && fbUser && (busy || fn === 'getThread');
+      const deferPub = !window.VIEW_AS && window.FB_ON && fbUser && (busy || fn === 'getThread');
       if (deferPub) req.deferPublish = true;
       // 用 text/plain 送出，避免跨網域預檢請求（Apps Script 不支援 OPTIONS）
       return fetch(CONFIG.GAS_URL, { method: 'POST', body: JSON.stringify(req), redirect: 'follow' })
@@ -3316,7 +3339,7 @@
       const allowed = session.isStaff || session.isMember || session.isTeacher;
 
       document.getElementById('userPill').classList.toggle('is-in', loggedIn);
-      document.getElementById('userBadge').innerText = loggedIn ? session.email : '尚未登入';
+      document.getElementById('userBadge').innerText = window.VIEW_AS ? '預覽：' + VIEW_AS.name : loggedIn ? session.email : '尚未登入';
       const chip = document.getElementById('roleChip');
       chip.classList.toggle('d-none', !session.isStaff);
       chip.innerText = session.role || '';
@@ -3467,6 +3490,31 @@
 
     // 回覆框：打長字時自動長高（多行可以往回看、點回去修改）
     function growInput(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; }
+    // ---------- 前台預覽（員工用學員／家長的視角看畫面） ----------
+    function fillViewAsList() {
+      const fill = () => { document.getElementById('viewAsList').innerHTML = directory.map(m => `<option value="${esc(m.name)}（${esc(m.studentNo)}）">`).join(''); };
+      if (directory.length) fill(); else loadDirectory().then(fill).catch(() => {});
+    }
+    function startViewAs() {
+      const v = document.getElementById('viewAsPick').value.trim();
+      const m = v.match(/MX\d+/i);
+      const hit = m ? directory.find(x => x.studentNo.toUpperCase() === m[0].toUpperCase()) : directory.find(x => x.name === v);
+      if (!hit) return toast('請從清單選一位團員', true);
+      const rel = document.getElementById('viewAsRel').value;
+      try { sessionStorage.setItem('mx_viewas', JSON.stringify({ no: hit.studentNo, name: hit.name, rel: rel })); } catch (e) { return toast('這個瀏覽器不能開預覽', true); }
+      location.href = location.pathname + location.search.replace(/[?&]v=[^&]*/, '') + '#tab-home';
+      location.reload();
+    }
+    function stopViewAs() {
+      try { sessionStorage.removeItem('mx_viewas'); } catch (e) {}
+      location.href = location.pathname + '#tab-staff';
+      location.reload();
+    }
+    if (window.VIEW_AS) {
+      document.getElementById('viewAsBar').classList.remove('d-none');
+      document.getElementById('viewAsText').textContent = '預覽中：' + VIEW_AS.name + (VIEW_AS.rel === 'P' ? ' 的家長' : '') + ' 看到的畫面（只能看，不能修改）';
+    }
+
     // ---------- 公布欄 ----------
     let notices = [];
     function noticeDate(iso) { return iso ? iso.slice(5, 10).replace('-', '/') : ''; }
@@ -5026,7 +5074,7 @@
       renderRoScene();
       if (roLive() && window.roPresenceActive) window.roPresence.update({ say: roMySay });
     }
-    const roLive = () => !!(window.roPresence && window.roPresence.available());
+    const roLive = () => !window.VIEW_AS && !!(window.roPresence && window.roPresence.available());
     function roMeInfo() {
       const m = me(), k = roMeKey();
       const pos = roPos[k] || roLoadPos() || { x: 50, y: 0.3 };
