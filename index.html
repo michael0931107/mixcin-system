@@ -1705,7 +1705,7 @@
             <button type="button" data-sp="coins" onclick="showStaffPane('coins')"><i class="bi bi-coin"></i>米幣</button>
             <button type="button" data-sp="shop" onclick="showStaffPane('shop')"><i class="bi bi-bag"></i>商店與兌換<span class="sn-badge d-none" id="snRedeemBadge"></span></button>
             <button type="button" data-sp="tasks" onclick="showStaffPane('tasks')"><i class="bi bi-flag"></i>任務</button>
-            <button type="button" data-sp="enroll" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
+            <button type="button" data-sp="enroll" class="d-none" id="snEnrollBtn" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
             <button type="button" data-sp="push" onclick="showStaffPane('push')"><i class="bi bi-megaphone"></i>公告與推播</button>
             <button type="button" data-sp="admin" class="d-none" id="snAdminBtn" onclick="showStaffPane('admin')"><i class="bi bi-shield-lock"></i>員工帳號</button>
           </div>
@@ -2697,7 +2697,7 @@
       getFitbookSettings: () => stFresh().then(() => fsDoc('st/fb')).then(d => clone(d)),
       listPractices: () => stFresh().then(() => fsDoc('st/practices')).then(d => clone(d.list || [])),
       listRedemptions: () => stFresh().then(() => fsDoc('st/reds')).then(d => clone(d.list || [])),
-      listEnrollments: () => stFresh().then(() => fsDoc('st/enroll')).then(d => clone(d.list || [])),
+      // listEnrollments：合約與繳費只給 Admin，一律走 Apps Script 檢查權限，不放在 Firebase
       getPushStats: () => stFresh().then(() => fsDoc('st/push')).then(d => clone(d)),
       getPublicSettings: () => fsDoc('v/board').then(d => { if (!d.publicFields) throw new Error('no settings'); return clone(d.publicFields); }),
       // 員工切換查看團員：直接讀 Firebase 的團員文件（員工有讀取權限），找不到再走 Apps Script
@@ -3381,6 +3381,7 @@
       document.getElementById('roleBadge').innerText = session.role || 'Staff';
       document.getElementById('staffAdminCard').classList.toggle('d-none', !session.isAdmin);
       document.getElementById('snAdminBtn').classList.toggle('d-none', !session.isAdmin);
+      document.getElementById('snEnrollBtn').classList.toggle('d-none', !session.isAdmin);   // 合約與繳費：只有 Admin（主理人、營運長、執行總監）
 
       // 我的檔案：員工才能改的欄位
       document.getElementById('adminMemberSwitchBox').classList.toggle('d-none', !session.isStaff);
@@ -3470,7 +3471,7 @@
       loadAdminMembersList();     // 團員下拉選單，多個分類共用
       loadStaffRedemptions();     // 分類按鈕上的「待發」提醒
       let last = 'events'; try { last = localStorage.getItem('mx_staff_pane') || 'events'; } catch (e) {}
-      if (last === 'admin' && !session.isAdmin) last = 'events';
+      if ((last === 'admin' || last === 'enroll') && !session.isAdmin) last = 'events';
       showStaffPane(last);
     }
 
@@ -3483,7 +3484,7 @@
       if (id === 'coins') loadFitbookSettings();
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
-      if (id === 'enroll') loadEnrollAdmin();
+      if (id === 'enroll' && session.isAdmin) loadEnrollAdmin();
       if (id === 'push') loadPushAdmin();
       if (id === 'admin' && session.isAdmin) loadStaffList();
     }
@@ -4032,7 +4033,7 @@
     }
 
     function showStaffPane(id) {
-      if (!document.getElementById('sp-' + id)) id = 'events';
+      if (!document.getElementById('sp-' + id) || ((id === 'enroll' || id === 'admin') && !session.isAdmin)) id = 'events';
       loadStaffPane(id);
       document.querySelectorAll('.staff-pane').forEach(p => p.classList.toggle('on', p.id === 'sp-' + id));
       document.querySelectorAll('#staffNav button').forEach(b => b.classList.toggle('on', b.dataset.sp === id));
