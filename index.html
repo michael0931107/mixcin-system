@@ -1221,6 +1221,16 @@
           </div>
         </div>
         <div class="mx-card p-4 mb-3 d-none" id="bigCard"></div>
+        <div class="mx-card p-4 mb-3">
+          <div class="eyebrow">Class Videos</div>
+          <h3 class="fw-bold mt-1 mb-1">🎬 成人常態課影片</h3>
+          <div class="small mb-3" style="color:var(--mx-muted)">老師上傳的課堂影片，點進去就能直接在這裡播放複習。</div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1ec9RSD4U41TumivNUqzv0n7YybtdAdiB','街舞課程影片')"><i class="bi bi-play-btn-fill me-1"></i>街舞課程影片</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1Mt1k0i8QDvI2HF2rvhMp1LR9Ab4BNXDU','休閒課程影片')"><i class="bi bi-play-btn-fill me-1"></i>休閒課程影片</button>
+            <button type="button" class="btn btn-ink" onclick="openCourseVideos('1-Abyp8zO_8I4w2GHWJi5zFsixVBMDsQg','超我影片')"><i class="bi bi-play-btn-fill me-1"></i>超我影片</button>
+          </div>
+        </div>
         <div class="row g-3">
           <div class="col-lg-7">
             <div class="mx-card-dark p-4 h-100">
@@ -2403,6 +2413,16 @@
       </div>
     </div></div>
   </div>
+  <div class="modal fade" id="cvModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><div><div class="eyebrow">Class Video</div><h5 class="modal-title fw-bold" id="cvTitle">課程影片</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="small mb-2 d-flex flex-wrap gap-1 align-items-center" id="cvCrumb"></div>
+        <div id="cvPlayer" class="mb-2"></div>
+        <div id="cvList"></div>
+      </div>
+    </div></div>
+  </div>
   <div class="modal fade" id="bigLeaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -2950,6 +2970,7 @@
       staffBigLeave: ['sessionId', 'key', 'reason', 'cancel', 'idToken'],
       listBigClasses: ['idToken'],
       getBigSession: ['sessionId', 'idToken'],
+      getCourseVideos: ['folderId', 'idToken'],
       bigVideoFiles: ['sessionId', 'idToken'],
       saveBigSession: ['sessionId', 'presentKeys', 'notify', 'idToken'],
       cancelBigSession: ['sessionId', 'cancel', 'notify', 'idToken'],
@@ -6160,6 +6181,36 @@
       document.getElementById('bvPlayer').innerHTML = `<div class="ratio ratio-16x9" style="border-radius:12px;overflow:hidden;background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
     }
     document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'bigVidModal') document.getElementById('bvPlayer').innerHTML = ''; });
+    // 成人常態課影片：一層層點資料夾，影片在系統內播放
+    let cvPath = [];
+    function openCourseVideos(id, name) {
+      cvPath = [{ id, name }];
+      document.getElementById('cvTitle').textContent = name;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('cvModal')).show();
+      loadCourseVideos();
+    }
+    function cvGo(i) { cvPath = cvPath.slice(0, i + 1); loadCourseVideos(); }
+    function cvOpen(id, name) { cvPath.push({ id, name }); loadCourseVideos(); }
+    function loadCourseVideos() {
+      const cur = cvPath[cvPath.length - 1];
+      document.getElementById('cvCrumb').innerHTML = cvPath.map((p, i) => i === cvPath.length - 1 ? `<b>${esc(p.name)}</b>` : `<a href="#" onclick="cvGo(${i});return false;">${esc(p.name)}</a><span style="color:var(--mx-muted)">›</span>`).join(' ');
+      document.getElementById('cvPlayer').innerHTML = '';
+      document.getElementById('cvList').innerHTML = '<div class="board-empty">讀取中…</div>';
+      api('getCourseVideos', cur.id, idToken).then(r => {
+        if (cvPath[cvPath.length - 1] !== cur) return;
+        const fo = (r && r.folders) || [], fs = (r && r.files) || [];
+        if (!fo.length && !fs.length) { document.getElementById('cvList').innerHTML = '<div class="board-empty">這裡還沒有影片</div>'; return; }
+        document.getElementById('cvList').innerHTML =
+          (fo.length ? `<div class="d-flex flex-wrap gap-2 mb-3">${(window._cvFo = fo).map((f, i) => `<button type="button" class="btn btn-line" onclick="cvOpen(_cvFo[${i}].id, _cvFo[${i}].name)"><i class="bi bi-folder-fill me-1" style="color:#E8B730"></i>${esc(f.name)}</button>`).join('')}</div>` : '') +
+          (fs.length ? `<div class="d-flex flex-column gap-2">${fs.map(f => `<button type="button" class="btn btn-sm btn-line text-start cv-pick" onclick="playCourseVideo('${esc(f.id)}', this)"><i class="bi bi-play-circle-fill me-1" style="color:var(--mx-red)"></i>${esc(f.name)}</button>`).join('')}</div>` : '');
+      }).catch(err => { document.getElementById('cvList').innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function playCourseVideo(id, btn) {
+      document.querySelectorAll('.cv-pick').forEach(b => { b.classList.toggle('btn-ink', b === btn); b.classList.toggle('btn-line', b !== btn); });
+      document.getElementById('cvPlayer').innerHTML = `<div class="ratio ratio-16x9" style="border-radius:12px;overflow:hidden;background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+      document.getElementById('cvPlayer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'cvModal') document.getElementById('cvPlayer').innerHTML = ''; });
     function openBigLeave(sid, date, explain) {
       const src = bigPrevName ? bigPrev : myBig;
       if (bigPrevName) bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).hide();
