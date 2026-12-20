@@ -2214,6 +2214,23 @@
           </div>
 
           <div class="staff-pane" id="sp-admin">
+          <!-- LINE 競演團專屬客服：群組巡視（Admin） -->
+          <div class="mx-card p-4 mb-4" id="lineCard">
+            <div class="eyebrow">LINE Group Patrol</div>
+            <h4 class="fw-bold m-0 mb-1">💬 LINE 客服群組巡視</h4>
+            <div class="small mb-3" style="color:var(--mx-muted)">客服帳號在群組裡默默收訊息，每天 9、13、17、21 點用 AI 整理一次：請假、繳費講得很清楚的直接登記，其他列在下面等行政確認，並推播給行政人員。</div>
+            <div id="lineStatus" class="small mb-3">讀取中…</div>
+            <div class="row g-2 mb-2">
+              <div class="col-md-6"><label class="form-label small fw-bold mb-1">LINE Channel access token</label><input type="password" class="form-control" id="lineTokenIn" autocomplete="off" placeholder="貼上後按儲存（不會再顯示）"></div>
+              <div class="col-md-6"><label class="form-label small fw-bold mb-1">AI 金鑰（sk-ant- 開頭）</label><input type="password" class="form-control" id="lineAiIn" autocomplete="off" placeholder="貼上後按儲存（不會再顯示）"></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-mixcin" onclick="saveLineSecrets()"><i class="bi bi-key me-1"></i>儲存金鑰</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="runLineNow()"><i class="bi bi-arrow-repeat me-1"></i>立即巡視一次</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="copyLineHook()"><i class="bi bi-clipboard me-1"></i>複製 Webhook 網址</button>
+            </div>
+            <div id="lineTasks"></div>
+          </div>
           <!-- 員工管理（Admin） -->
           <div class="mx-card p-4 mt-4 d-none" id="staffAdminCard">
             <div class="mb-3">
@@ -3092,7 +3109,11 @@
       getMyEnrollment: ['asNo', 'idToken'],
       saveMyEnrollment: ['asNo', 'data', 'idToken'],
       listEnrollments: ['idToken'],
-      saveEnrollmentAdmin: ['entry', 'idToken']
+      saveEnrollmentAdmin: ['entry', 'idToken'],
+      getLineStatus: ['idToken'],
+      setLineSecrets: ['lineToken', 'aiKey', 'idToken'],
+      runLineDigestNow: ['idToken'],
+      setGroupTaskDone: ['taskId', 'idToken']
     };
 
     // 比較慢、但不常變的讀取：先用這台裝置上次的結果秒開，背景再拿最新的；有變就通知畫面重畫（mx-fresh）
@@ -3555,8 +3576,33 @@
       if (id === 'tasks') loadStaffTasks();
       if (id === 'enroll' && session.isAdmin) loadEnrollAdmin();
       if (id === 'push') loadPushAdmin();
-      if (id === 'admin' && session.isAdmin) loadStaffList();
+      if (id === 'admin' && session.isAdmin) { loadStaffList(); loadLineStatus(); }
     }
+
+    // ---------- LINE 客服群組巡視（Admin） ----------
+    let lineHook = '';
+    function drawLine(res) {
+      if (!res || !res.success) return;
+      lineHook = res.webhook || '';
+      const ok = (b, t) => b ? `<span class="tag tag-soft">✅ ${t}</span>` : `<span class="tag tag-gold">⚠️ ${t}未設定</span>`;
+      document.getElementById('lineStatus').innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center">${ok(res.hasLine, 'LINE token' + (res.botName ? '（' + esc(res.botName) + '）' : ''))}${ok(res.hasAi, 'AI 金鑰')}<span class="tag tag-line">已收到 ${res.groups} 個群組</span><span class="tag tag-line">未整理訊息 ${res.unread} 則</span></div>`;
+      const TY = { leave: '請假', payment: '繳費', withdraw: '退團', class_change: '換組', schedule: '時間異動', event: '活動', question: '提問', other: '其他' };
+      const list = res.tasks || [];
+      const pend = list.filter(t => t.status === '待確認'), rest = list.filter(t => t.status !== '待確認');
+      const row = t => `<tr><td class="small text-nowrap">${esc(t.at)}</td><td class="small">${esc(t.group)}</td><td><span class="tag ${t.status === '待確認' ? 'tag-gold' : 'tag-soft'}">${esc(TY[t.type] || t.type)}</span></td><td class="fw-bold text-nowrap">${esc(t.student)}</td><td class="small">${esc(t.detail)}${t.quote ? `<div style="color:var(--mx-muted)">「${esc(t.quote)}」</div>` : ''}${t.result ? `<div style="color:#1E9E55">${esc(t.result)}</div>` : ''}</td><td class="text-nowrap">${t.status === '待確認' ? `<button class="btn btn-sm btn-outline-secondary" onclick="lineDone('${esc(t.id)}')">已處理</button>` : `<span class="small">${esc(t.status)}</span>`}</td></tr>`;
+      const tbl = rows => `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>時間</th><th>群組</th><th>類型</th><th>團員</th><th>內容</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
+      document.getElementById('lineTasks').innerHTML = (pend.length ? `<div class="fw-bold mb-2">❓ 待確認（${pend.length}）</div>` + tbl(pend) : '<div class="small mb-2" style="color:var(--mx-muted)">目前沒有待確認的群組事項。</div>')
+        + (rest.length ? `<details class="mt-2"><summary class="small fw-bold">已自動登記／已處理（${rest.length}）</summary>${tbl(rest)}</details>` : '');
+    }
+    function loadLineStatus() { gasApi('getLineStatus', idToken).then(drawLine).catch(e => { document.getElementById('lineStatus').textContent = e.message || '讀取失敗'; }); }
+    function saveLineSecrets() {
+      const a = document.getElementById('lineTokenIn'), b = document.getElementById('lineAiIn');
+      if (!a.value.trim() && !b.value.trim()) return toast('請先貼上金鑰', true);
+      gasApi('setLineSecrets', a.value.trim(), b.value.trim(), idToken).then(res => { a.value = ''; b.value = ''; drawLine(res); toast('已儲存'); }).catch(e => toast(e.message || '儲存失敗', true));
+    }
+    function runLineNow() { toast('巡視中，約需 30 秒…'); gasApi('runLineDigestNow', idToken).then(res => { drawLine(res); toast('巡視完成'); }).catch(e => toast(e.message || '巡視失敗', true)); }
+    function lineDone(id) { gasApi('setGroupTaskDone', id, idToken).then(drawLine).catch(e => toast(e.message || '失敗', true)); }
+    function copyLineHook() { if (!lineHook) return; navigator.clipboard.writeText(lineHook).then(() => toast('已複製 Webhook 網址，到 LINE 後台貼上')).catch(() => prompt('Webhook 網址', lineHook)); }
 
     // 回覆框：打長字時自動長高（多行可以往回看、點回去修改）
     function growInput(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; }
