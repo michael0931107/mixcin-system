@@ -400,9 +400,8 @@
     .viewas-bar { position: sticky; top: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; background: #1E9E55; color: #fff; font-weight: 800; padding: 8px 12px; font-size: 14px; text-align: center; }
     .viewas-bar button { background: #fff; color: #1E9E55; border: 0; border-radius: 999px; padding: 3px 14px; font-weight: 900; font-size: 13px; }
     /* 雲端影片播放框：手機上給高一點，雲端播放器才不會被切掉、比例變怪 */
-    .dv-box { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+    .dv-box { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #000; }
     .dv-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    @media (max-width: 700px) { .dv-box { aspect-ratio: auto; height: 62vh; max-height: 560px; } }
     .bell-btn { position: relative; }
     .bell-btn .bell-dot { position: absolute; top: 4px; left: 22px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: #9a9a9a; }
     .bell-btn.on .bell-dot { background: #1e9e55; }
