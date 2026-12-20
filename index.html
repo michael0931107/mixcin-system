@@ -1152,6 +1152,10 @@
               <div id="homeLeaderboard"></div>
               <label class="lb-privacy d-none" id="coinPrivBox"><input type="checkbox" class="form-check-input m-0" id="coinPublic" onchange="setCoinPublic(this.checked)"> 在排行榜公開我的米幣數量</label>
             </div>
+            <div class="mx-card-dark p-4 mb-3">
+              <div class="board-head light"><span><i class="bi bi-star-fill" style="color:var(--mx-gold)"></i>經驗值排行榜</span><span class="small" style="color:var(--mx-silver);font-weight:600">依累積出席堂數</span></div>
+              <div id="homeExpBoard"></div>
+            </div>
             <div class="row g-3">
               <div class="col-6"><div class="soon-tile" onclick="goTab('tab-shop')"><i class="bi bi-bag-heart-fill"></i><b>道具商店</b><span>即將開放兌換</span></div></div>
               <div class="col-6"><div class="soon-tile locked"><i class="bi bi-shield-shaded"></i><b>公會</b><span>敬請期待</span></div></div>
@@ -1226,7 +1230,7 @@
         <div class="mx-card p-4 mb-3 d-none" id="bigCard"></div>
         <div class="mx-card p-4 mb-3">
           <div class="eyebrow">Class Videos</div>
-          <h3 class="fw-bold mt-1 mb-1">🎬 成人常態課影片</h3>
+          <h3 class="fw-bold mt-1 mb-1">🎬 課程影片</h3>
           <div class="small mb-3" style="color:var(--mx-muted)">老師上傳的課堂影片，點進去就能直接在這裡播放複習。</div>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-ink" onclick="openCourseVideos('1ec9RSD4U41TumivNUqzv0n7YybtdAdiB','街舞課程影片')"><i class="bi bi-play-btn-fill me-1"></i>街舞課程影片</button>
@@ -2670,6 +2674,7 @@
         levels: board.levels || [],
         openTasks: (tasks.list || []).filter(t => t.status === '開放').slice(0, 5).map(t => Object.assign({}, t, { myStatus: status[t.id] || '' })),
         leaderboard: clone(board.leaderboard || []),
+        expBoard: clone(board.expBoard || []),
         pendingConsent: acct.pendingConsent || 0,
         agenda: fsAgenda(ev.list || [], u, today)
       };
@@ -4882,6 +4887,11 @@
               <span>${esc(r.name)}</span><span class="lb-pts">${r.points == null ? (myLinkedList.some(m => m.studentNo === r.studentNo) ? `<i class="bi bi-lock-fill" title="只有你看得到"></i> ${(myLinkedList.find(m => m.studentNo === r.studentNo) || {}).points ?? ''}` : '<i class="bi bi-lock-fill"></i> 不公開') : r.points}</span></div>`).join('')
             : '<div class="small" style="color:var(--mx-silver)">還沒有人獲得米幣</div>';
           renderCoinPrivacy();
+          const xb = h.expBoard || [];
+          document.getElementById('homeExpBoard').innerHTML = xb.length ? xb.map((r, i) => `
+            <div class="lb-row"><span class="lb-rank">${i + 1}</span>${avatarHtml(r.avatar, r.name, 'avatar-sm', r.character)}
+              <span>${esc(r.name)} <span class="small" style="color:var(--mx-gold);font-weight:800">Lv.${r.lv}</span></span><span class="lb-pts">${r.classes} 堂</span></div>`).join('')
+            : '<div class="small" style="color:var(--mx-silver)">還沒有人累積出席</div>';
       }
     }
 
