@@ -399,6 +399,10 @@
     .stat-tile[onclick] { cursor: pointer; }
     .viewas-bar { position: sticky; top: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; background: #1E9E55; color: #fff; font-weight: 800; padding: 8px 12px; font-size: 14px; text-align: center; }
     .viewas-bar button { background: #fff; color: #1E9E55; border: 0; border-radius: 999px; padding: 3px 14px; font-weight: 900; font-size: 13px; }
+    /* 雲端影片播放框：手機上給高一點，雲端播放器才不會被切掉、比例變怪 */
+    .dv-box { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+    .dv-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    @media (max-width: 700px) { .dv-box { aspect-ratio: auto; height: 62vh; max-height: 560px; } }
     .bell-btn { position: relative; }
     .bell-btn .bell-dot { position: absolute; top: 4px; left: 22px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: #9a9a9a; }
     .bell-btn.on .bell-dot { background: #1e9e55; }
@@ -6183,7 +6187,7 @@
     }
     function playBigVideo(id, btn) {
       document.querySelectorAll('.bv-pick').forEach(b => { b.classList.toggle('btn-ink', b === btn); b.classList.toggle('btn-line', b !== btn); });
-      document.getElementById('bvPlayer').innerHTML = `<div class="ratio ratio-16x9" style="border-radius:12px;overflow:hidden;background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+      document.getElementById('bvPlayer').innerHTML = `<div class="dv-box"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
     }
     document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'bigVidModal') document.getElementById('bvPlayer').innerHTML = ''; });
     // 成人常態課影片：一層層點資料夾，影片在系統內播放
@@ -6207,12 +6211,12 @@
         if (!fo.length && !fs.length) { document.getElementById('cvList').innerHTML = '<div class="board-empty">這裡還沒有影片</div>'; return; }
         document.getElementById('cvList').innerHTML =
           (fo.length ? `<div class="d-flex flex-wrap gap-2 mb-3">${(window._cvFo = fo).map((f, i) => `<button type="button" class="btn btn-line" onclick="cvOpen(_cvFo[${i}].id, _cvFo[${i}].name)"><i class="bi bi-folder-fill me-1" style="color:#E8B730"></i>${esc(f.name)}</button>`).join('')}</div>` : '') +
-          (fs.length ? `<div class="d-flex flex-column gap-2">${fs.map(f => `<button type="button" class="btn btn-sm btn-line text-start cv-pick" onclick="playCourseVideo('${esc(f.id)}', this)"><i class="bi bi-play-circle-fill me-1" style="color:var(--mx-red)"></i>${esc(f.name)}</button>`).join('')}</div>` : '');
+          (fs.length ? `<div class="d-flex flex-column gap-2">${fs.map((f, i) => `<button type="button" class="btn btn-sm btn-line text-start cv-pick" onclick="playCourseVideo('${esc(f.id)}', this)"><i class="bi bi-play-circle-fill me-1" style="color:var(--mx-red)"></i><b>第 ${i + 1} 支</b>${/^檔案 - \d{4}-/.test(f.name) ? '' : `<span class="ms-2" style="font-weight:500">${esc(f.name)}</span>`}</button>`).join('')}</div>` : '');
       }).catch(err => { document.getElementById('cvList').innerHTML = `<div class="small" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
     }
     function playCourseVideo(id, btn) {
       document.querySelectorAll('.cv-pick').forEach(b => { b.classList.toggle('btn-ink', b === btn); b.classList.toggle('btn-line', b !== btn); });
-      document.getElementById('cvPlayer').innerHTML = `<div class="ratio ratio-16x9" style="border-radius:12px;overflow:hidden;background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+      document.getElementById('cvPlayer').innerHTML = `<div class="dv-box"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
       document.getElementById('cvPlayer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     document.addEventListener('hidden.bs.modal', e => { if (e.target && e.target.id === 'cvModal') document.getElementById('cvPlayer').innerHTML = ''; });
