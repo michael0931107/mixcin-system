@@ -3088,7 +3088,36 @@
       saveEnrollmentAdmin: ['entry', 'idToken']
     };
 
+    // 比較慢、但不常變的讀取：先用這台裝置上次的結果秒開，背景再拿最新的；有變就通知畫面重畫（mx-fresh）
+    const SWR_FNS = { getMyBigClass: 1, getCourseVideos: 1, bigVideoFiles: 1 };
+    const swrRecent = {};
+    function swrKey(fn, args) {
+      const names = API_ARGS[fn] || [];
+      const keep = args.filter((a, i) => names[i] !== 'idToken');
+      return 'swr|' + ((fbUser && fbUser.email) || '') + '|' + fn + '|' + JSON.stringify(keep);
+    }
+    function swrClear(fn) {
+      try { Object.keys(localStorage).forEach(k => { if (k.indexOf('swr|') === 0 && (!fn || k.indexOf('|' + fn + '|') > 0)) localStorage.removeItem(k); }); } catch (e) { /* 略過 */ }
+      Object.keys(swrRecent).forEach(k => { if (!fn || k.indexOf('|' + fn + '|') > 0) delete swrRecent[k]; });
+    }
+    function swrApi(fn, args) {
+      const key = swrKey(fn, args);
+      let cached = null;
+      try { cached = localStorage.getItem(key); } catch (e) { cached = null; }
+      if (cached && swrRecent[key] && Date.now() - swrRecent[key] < 60000) return Promise.resolve(JSON.parse(cached));
+      const fresh = gasApi(fn, ...args).then(d => {
+        const s = JSON.stringify(d);
+        swrRecent[key] = Date.now();
+        try { localStorage.setItem(key, s); } catch (e) { swrClear(); }
+        if (cached && s !== cached) document.dispatchEvent(new CustomEvent('mx-fresh', { detail: { fn: fn, args: args } }));
+        return d;
+      });
+      if (cached) { fresh.catch(() => {}); return Promise.resolve(JSON.parse(cached)); }
+      return fresh;
+    }
+
     function api(fn, ...args) {
+      if (SWR_FNS[fn] && !window.VIEW_AS) return swrApi(fn, args);
       // 讀資料：先走 Firebase（快），出錯再改走 Apps Script
       if (FS_READ[fn] && fbReady() && !window.VIEW_AS) {
         // 剛寫入的資料還在發布到 Firebase：等它好（最多 8 秒）再讀，確保看到最新的
@@ -3111,7 +3140,7 @@
       }
       const slowRead = !busy && (fn in BUSY_READ);
       const quiet = fn === 'sendMessage' || fn === 'markThreadRead';   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
-      if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); }
+      if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = !window.VIEW_AS && window.FB_ON && fbUser && (busy || fn === 'getThread');
       if (deferPub) req.deferPublish = true;
@@ -6223,6 +6252,12 @@
       bootstrap.Modal.getOrCreateInstance(document.getElementById('cvModal')).show();
       loadCourseVideos();
     }
+    // 背景拿到比較新的資料 → 重畫目前開著的畫面
+    document.addEventListener('mx-fresh', e => {
+      const d = e.detail || {};
+      if (d.fn === 'getMyBigClass' && d.args && d.args[0] === currentNo) loadMyBig();
+      if (d.fn === 'getCourseVideos' && cvPath.length && d.args[0] === cvPath[cvPath.length - 1].id && document.getElementById('cvModal').classList.contains('show') && !document.querySelector('#cvPlayer iframe')) loadCourseVideos();
+    });
     function cvGo(i) { cvPath = cvPath.slice(0, i + 1); loadCourseVideos(); }
     function cvOpen(id, name) { cvPath.push({ id, name }); loadCourseVideos(); }
     function loadCourseVideos() {
@@ -6233,6 +6268,11 @@
       api('getCourseVideos', cur.id, idToken).then(r => {
         if (cvPath[cvPath.length - 1] !== cur) return;
         const fo = (r && r.folders) || [], fs = (r && r.files) || [];
+        // 預先載入下一層（最多 8 個資料夾，日期資料夾挑最近的），點進去就能秒開
+        const today = new Date().toISOString().slice(0, 10);
+        const dated = fo.filter(f => /^\d{4}-\d{2}-\d{2}/.test(f.name));
+        const pre = dated.length > 8 ? dated.filter(f => f.name.slice(0, 10) <= today).slice(-8) : fo.slice(0, 8);
+        setTimeout(() => pre.forEach((f, i) => setTimeout(() => api('getCourseVideos', f.id, idToken).catch(() => {}), i * 400)), 300);
         if (!fo.length && !fs.length) { document.getElementById('cvList').innerHTML = '<div class="board-empty">這裡還沒有影片</div>'; return; }
         document.getElementById('cvList').innerHTML =
           (fo.length ? `<div class="d-flex flex-wrap gap-2 mb-3">${(window._cvFo = fo).map((f, i) => `<button type="button" class="btn btn-line" onclick="cvOpen(_cvFo[${i}].id, _cvFo[${i}].name)"><i class="bi bi-folder-fill me-1" style="color:#E8B730"></i>${esc(f.name)}</button>`).join('')}</div>` : '') +
