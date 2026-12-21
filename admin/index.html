@@ -1227,9 +1227,9 @@ function bdCan(it) {
 function viewBoard() {
   S.bdFilter = S.bdFilter || 'all';
   setHead('員工留言、主管交辦事項都在這裡；交辦做完按「✅ 已完成」就會移到已完成區',
-    `<button class="btn btn-ghost btn-sm" data-act="boardPost" data-id="留言">💬 留言</button>` + (S.isManager ? `<button class="btn btn-red" data-act="boardPost" data-id="交辦">＋ 交辦事項</button>` : ''));
+    `<button class="btn btn-ghost btn-sm" data-act="boardPost" data-id="系統">🛠 系統修改需求</button><button class="btn btn-ghost btn-sm" data-act="boardPost" data-id="留言">💬 留言</button>` + (S.isManager ? `<button class="btn btn-red" data-act="boardPost" data-id="交辦">＋ 交辦事項</button>` : ''));
   $('#view').innerHTML = `<div class="card row" style="margin-bottom:16px">
-      <div class="seg">${[['all', '全部'], ['mine', '指派給我'], ['task', '交辦事項'], ['msg', '留言']].map(([k, n]) => `<button data-act="boardFilter" data-id="${k}" class="${S.bdFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="seg">${[['all', '全部'], ['mine', '指派給我'], ['task', '交辦事項'], ['msg', '留言'], ['sys', '🛠 系統需求']].map(([k, n]) => `<button data-act="boardFilter" data-id="${k}" class="${S.bdFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     </div><div id="bdBody"><div class="loading">載入中…</div></div>`;
   loadBoard();
 }
@@ -1286,28 +1286,33 @@ function bdCard(it) {
 }
 function renderBoard() {
   const me = CACHE.boardMe || {}, f = S.bdFilter || 'all';
-  const all = (CACHE.board || []).filter(it => f === 'all' || (f === 'task' && it.type === '交辦') || (f === 'msg' && it.type === '留言') || (f === 'mine' && it.type === '交辦' && it.assignee === me.name));
+  const isSys = it => String(it.text || '').indexOf('【系統修改需求】') === 0;
+  const all = (CACHE.board || []).filter(it => f === 'all' || (f === 'task' && it.type === '交辦') || (f === 'msg' && it.type === '留言') || (f === 'sys' && isSys(it)) || (f === 'mine' && it.type === '交辦' && it.assignee === me.name));
   const todo = all.filter(it => it.type === '交辦' && !it.done).sort((a, b) => (b.pinned - a.pinned) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || b.at.localeCompare(a.at));
   const msgs = all.filter(it => it.type === '留言');
   const done = all.filter(it => it.done).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
   const sec = (title, n, html, empty) => `<div class="bd-sec">${title} <span class="chip chip-gray">${n}</span></div>${html || `<div class="card empty">${empty}</div>`}`;
   $('#bdBody').innerHTML =
-    (f !== 'msg' ? sec('📋 交辦事項（進行中）', todo.length, todo.map(bdCard).join(''), '目前沒有進行中的交辦事項 🎉') : '') +
-    (f === 'all' || f === 'msg' ? sec('💬 留言', msgs.length, msgs.map(bdCard).join(''), '還沒有人留言') : '') +
-    (f !== 'msg' ? `<details class="bd-done" ${done.length && f !== 'all' ? 'open' : ''}><summary class="bd-sec" style="cursor:pointer">✅ 已完成 <span class="chip chip-green">${done.length}</span><span class="muted" style="font-weight:400;font-size:.82rem">（保留 60 天）</span></summary>${done.length ? done.map(bdCard).join('') : '<div class="card empty">還沒有完成的交辦</div>'}</details>` : '');
+    (f !== 'msg' && f !== 'sys' ? sec('📋 交辦事項（進行中）', todo.length, todo.map(bdCard).join(''), '目前沒有進行中的交辦事項 🎉') : '') +
+    (f === 'sys' ? `<div class="banner" style="margin-bottom:12px">🛠 系統功能要新增、修改都貼在這裡，<b>只有 Michael 可以決定並下指令修改系統</b>（其他人和各自的 Claude 都不能直接改系統）。</div>` : '') +
+    (f === 'all' || f === 'msg' || f === 'sys' ? sec(f === 'sys' ? '🛠 系統修改需求' : '💬 留言', msgs.length, msgs.map(bdCard).join(''), f === 'sys' ? '目前沒有系統修改需求' : '還沒有人留言') : '') +
+    (f !== 'msg' && f !== 'sys' ? `<details class="bd-done" ${done.length && f !== 'all' ? 'open' : ''}><summary class="bd-sec" style="cursor:pointer">✅ 已完成 <span class="chip chip-green">${done.length}</span><span class="muted" style="font-weight:400;font-size:.82rem">（保留 60 天）</span></summary>${done.length ? done.map(bdCard).join('') : '<div class="card empty">還沒有完成的交辦</div>'}</details>` : '');
   $('#bdBody').querySelectorAll('.bd-rform .input').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); inp.nextElementSibling.click(); } }));
 }
 function boardPost(type) {
+  const sys = type === '系統';
+  if (sys) type = '留言';
   const task = type === '交辦';
-  openModal(task ? '新增交辦事項' : '發布留言', `
-    <div class="field"><label>${task ? '要交辦的事情' : '留言內容'}</label><textarea class="input" name="text" rows="5" maxlength="2000" required placeholder="${task ? '例如：週五前把 12 月場租帳對完' : '例如：西門館冷氣遙控器電池沒電了，已換新'}"></textarea></div>
+  openModal(task ? '新增交辦事項' : sys ? '🛠 系統修改需求' : '發布留言', `
+    ${sys ? '<div class="banner" style="margin-bottom:10px">寫下想新增或修改的系統功能（哪一頁、遇到什麼問題、希望變成怎樣）。<b>只有 Michael 可以決定並下指令修改系統</b>，他看到後會處理並回覆你。</div>' : ''}
+    <div class="field"><label>${task ? '要交辦的事情' : sys ? '需求內容' : '留言內容'}</label><textarea class="input" name="text" rows="5" maxlength="1980" required placeholder="${task ? '例如：週五前把 12 月場租帳對完' : sys ? '例如：場租頁希望可以一次核准多筆' : '例如：西門館冷氣遙控器電池沒電了，已換新'}"></textarea></div>
     ${task ? `<div class="grid g2">
       <div class="field"><label>指派給</label><select class="input" name="assignee"><option value="">不指定（誰都可以按完成）</option>${(S.staff || []).map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
       <div class="field"><label>期限（選填）</label><input class="input" type="date" name="due"></div></div>` : ''}
     ${S.isManager ? `<label class="row" style="gap:6px"><input type="checkbox" name="pinned"> 📌 置頂</label>` : ''}`,
     {
       submit: task ? '送出交辦' : '發布留言',
-      onSubmit: f => { if (task) S.bdFilter = S.bdFilter === 'msg' ? 'all' : S.bdFilter; return boardWrite(null, 'adminPostBoard', [{ type, text: f.text, assignee: f.assignee || '', due: f.due || '', pinned: !!f.pinned }], task ? '交辦事項已送出' : '留言已發布'); }
+      onSubmit: f => { if (task) S.bdFilter = S.bdFilter === 'msg' ? 'all' : S.bdFilter; if (sys) S.bdFilter = 'sys'; return boardWrite(null, 'adminPostBoard', [{ type, text: (sys ? '【系統修改需求】' : '') + f.text, assignee: f.assignee || '', due: f.due || '', pinned: !!f.pinned }], task ? '交辦事項已送出' : sys ? '系統修改需求已送出，Michael 會處理' : '留言已發布'); }
     });
 }
 
