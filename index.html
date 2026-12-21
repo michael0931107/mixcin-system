@@ -5585,7 +5585,28 @@
       }
     }
 
+    // 討論區重畫時，保留「已經打開的回覆框、裡面打的字、游標位置」，回覆完可以馬上回下一則，不會被自動更新關掉
     function renderRoLog() {
+      const keep = [...document.querySelectorAll('#postList [id^="replybox-"]')].filter(b => !b.classList.contains('d-none'))
+        .map(b => { const t = b.querySelector('textarea,input'); return { id: b.id, v: t ? t.value : '', h: t ? t.style.height : '' }; });
+      const act = document.activeElement;
+      const focusId = act && act.closest && act.closest('#postList') && act.id ? act.id : '';
+      const sel = focusId && typeof act.selectionStart === 'number' ? [act.selectionStart, act.selectionEnd] : null;
+      if (focusId && window._composing) { window._roPending = true; return; }   // 正在用注音／拼音選字：等選完字再重畫，不打斷輸入
+      window._roPending = false;
+      const scrollY = window.scrollY;
+      renderRoLogRaw();
+      keep.forEach(k => {
+        const b = document.getElementById(k.id); if (!b) return;
+        b.classList.remove('d-none'); b.classList.add('d-flex');
+        const t = b.querySelector('textarea,input'); if (t && k.v) { t.value = k.v; t.style.height = k.h; }
+      });
+      if (focusId) { const el = document.getElementById(focusId); if (el) { try { el.focus({ preventScroll: true }); if (sel) el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* 略過 */ } } }
+      if (Math.abs(window.scrollY - scrollY) > 2) window.scrollTo(0, scrollY);
+    }
+    document.addEventListener('compositionstart', () => { window._composing = true; });
+    document.addEventListener('compositionend', () => { window._composing = false; if (window._roPending) setTimeout(renderRoLog, 50); });
+    function renderRoLogRaw() {
       let list = forumPosts;
       const f = document.getElementById('roFilter');
       if (roSel) {
@@ -5740,9 +5761,8 @@
           lpLive = {};
           snap.forEach(doc => { lpLive[doc.id] = Object.assign({ id: doc.id }, doc.data({ serverTimestamps: 'estimate' })); });
           forumPosts = mergeLivePosts();
-          const typing = [...document.querySelectorAll('#postList input, #postList textarea')].some(i => i.value.trim());
           renderRoScene();
-          if (!typing) renderRoLog();
+          renderRoLog();
           if (threadId && document.getElementById('threadModal').classList.contains('show')) renderThread();
         }, e => { console.warn('[lp watch]', e.message); lpWatch = null; });
       } catch (e) { lpWatch = null; }
@@ -5759,11 +5779,10 @@
           renderNoteMine();
           if (roMySay === null && roLive() && window.roPresenceActive) window.roPresence.update({ say: (roNoteMap().get(roMeKey()) || {}).content || '' });
           // 背景自動更新時，如果有人正在打回覆就先不重畫紀錄
-          const typing = silent && [...document.querySelectorAll('#postList input, #postList textarea')].some(i => i.value.trim());
           forumServer = posts || [];
           forumPosts = mergeLivePosts();
           renderRoScene();
-          if (!typing) renderRoLog();
+          renderRoLog();   // 會保留打開的回覆框和打到一半的字
           if (threadId && document.getElementById('threadModal').classList.contains('show')) renderThread();
         })
         .catch(err => { if (!silent) toast(errMsg(err), true); });
