@@ -1709,11 +1709,12 @@
           </div>
           <div class="mx-card p-3 mb-3" style="border:2px dashed #1E9E55">
             <div class="fw-bold mb-1"><i class="bi bi-phone me-1" style="color:#1E9E55"></i>前台預覽：看學員／家長看到的畫面</div>
-            <div class="small mb-2" style="color:var(--mx-muted)">選一位團員，就能用他（或他家長）的帳號畫面看課程預約、聯絡簿、任務…，方便跟家長說明。預覽中只能看，不能送出或修改任何資料，也看不到悄悄話。</div>
+            <div class="small mb-2" style="color:var(--mx-muted)">選「老師視角」可以看老師帳號的畫面；選一位團員，就能用他（或他家長）的帳號畫面看課程預約、聯絡簿、任務…，方便跟家長說明。預覽中只能看，不能送出或修改任何資料，也看不到悄悄話。</div>
             <div class="d-flex flex-wrap gap-2">
               <input class="form-control" style="max-width:260px" id="viewAsPick" list="viewAsList" placeholder="輸入團員姓名…" onfocus="fillViewAsList()">
               <datalist id="viewAsList"></datalist>
-              <select class="form-select" style="max-width:140px" id="viewAsRel"><option value="P">家長視角</option><option value="S">學員本人視角</option></select>
+              <select class="form-select" style="max-width:170px" id="viewAsRel" onchange="viewAsRelChange()"><option value="P">家長視角</option><option value="S">學員本人視角</option><option value="T">老師視角（不用選團員）</option></select>
+              <select class="form-select d-none" style="max-width:220px" id="viewAsClass"><option value="">老師負責：全部班級</option></select>
               <button type="button" class="btn btn-mixcin" onclick="startViewAs()"><i class="bi bi-eye me-1"></i>開始預覽</button>
             </div>
           </div>
@@ -2242,7 +2243,7 @@
               <div class="col-md-5"><label class="form-label">Google Email</label><input type="email" class="form-control" id="staffEmailInput" placeholder="name@gmail.com"></div>
               <div class="col-md-3"><label class="form-label">姓名</label><input type="text" class="form-control" id="staffNameInput" maxlength="50"></div>
               <div class="col-md-2"><label class="form-label">權限</label>
-                <select class="form-select" id="staffRoleInput"><option value="Staff">Staff</option><option value="Admin">Admin</option><option value="Teacher">老師（只能點名）</option></select>
+                <select class="form-select" id="staffRoleInput"><option value="Staff">Staff</option><option value="Admin">Admin</option><option value="Teacher">老師（聯絡簿、點名，可限定班級）</option></select>
               </div>
               <div class="col-md-2"><button type="button" class="btn btn-mixcin w-100" onclick="saveStaffMember()">新增 / 更新</button></div>
             </div>
@@ -3105,6 +3106,8 @@
       setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
       removeStaff: ['email', 'idToken'],
+      listTeacherClassOptions: ['idToken'],
+      setTeacherClasses: ['email', 'classIds', 'idToken'],
       getRosterStatus: ['idToken'],
       getMyEnrollment: ['asNo', 'idToken'],
       saveMyEnrollment: ['asNo', 'data', 'idToken'],
@@ -3613,11 +3616,28 @@
     // 回覆框：打長字時自動長高（多行可以往回看、點回去修改）
     function growInput(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; }
     // ---------- 前台預覽（員工用學員／家長的視角看畫面） ----------
+    let teacherClassOpts = null;
+    function loadTeacherClassOpts() {
+      if (teacherClassOpts) return Promise.resolve(teacherClassOpts);
+      return gasApi('listTeacherClassOptions', idToken).then(l => (teacherClassOpts = l || []));
+    }
+    function viewAsRelChange() {
+      const t = document.getElementById('viewAsRel').value === 'T', cs = document.getElementById('viewAsClass');
+      cs.classList.toggle('d-none', !t);
+      document.getElementById('viewAsPick').classList.toggle('d-none', t);
+      if (t && cs.options.length < 2) loadTeacherClassOpts().then(l => { cs.innerHTML = '<option value="">老師負責：全部班級</option>' + l.map(c => `<option value="${esc(c.id)}">老師負責：週${WD[c.weekday]} ${esc(c.title)}</option>`).join(''); }).catch(() => {});
+    }
     function fillViewAsList() {
       const fill = () => { document.getElementById('viewAsList').innerHTML = directory.map(m => `<option value="${esc(m.name)}（${esc(m.studentNo)}）">`).join(''); };
       if (directory.length) fill(); else loadDirectory().then(fill).catch(() => {});
     }
     function startViewAs() {
+      if (document.getElementById('viewAsRel').value === 'T') {
+        const cs = document.getElementById('viewAsClass'), cid = cs.value, ct = cid ? cs.selectedOptions[0].textContent.replace('老師負責：', '') : '';
+        try { sessionStorage.setItem('mx_viewas', JSON.stringify({ no: 'TEACHER' + (cid ? ':' + cid : ''), name: '老師帳號' + (ct ? '（' + ct + '）' : ''), rel: 'T' })); } catch (e) { return toast('這個瀏覽器不能開預覽', true); }
+        location.href = location.pathname + '#tab-book';
+        return location.reload();
+      }
       const v = document.getElementById('viewAsPick').value.trim();
       const m = v.match(/MX\d+/i);
       const hit = m ? directory.find(x => x.studentNo.toUpperCase() === m[0].toUpperCase()) : directory.find(x => x.name === v);
@@ -3634,7 +3654,7 @@
     }
     if (window.VIEW_AS) {
       document.getElementById('viewAsBar').classList.remove('d-none');
-      document.getElementById('viewAsText').textContent = '預覽中：' + VIEW_AS.name + (VIEW_AS.rel === 'P' ? ' 的家長' : '') + ' 看到的畫面（只能看，不能修改）';
+      document.getElementById('viewAsText').textContent = '預覽中：' + VIEW_AS.name + (VIEW_AS.rel === 'P' ? ' 的家長' : '') + ' 看到的畫面（只能看，不能修改）' + (VIEW_AS.rel === 'T' ? '：聯絡簿可以布達作業、評分、寫評量；點名頁可以點名' : '');
     }
 
     // ---------- 公布欄 ----------
@@ -6131,14 +6151,40 @@
         : '<tr><td colspan="6" class="text-center py-3" style="color:var(--mx-muted)">找不到符合的團員</td></tr>';
     }
 
+    const staffClassMap = {};
+    function teacherClassText(ids) {
+      if (!ids || !ids.length) return '<span class="tag tag-line">全部班級</span>';
+      return ids.map(id => { const c = (teacherClassOpts || []).find(x => x.id === id); return `<span class="tag tag-gold me-1">${esc(c ? '週' + WD[c.weekday] + ' ' + c.title : id)}</span>`; }).join('');
+    }
+    function editTeacherClasses(email, btn) {
+      const box = btn.parentElement.querySelector('.tc-edit');
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      loadTeacherClassOpts().then(l => {
+        const cur = staffClassMap[email] || [];
+        box.innerHTML = `<div class="p-2" style="border:1px dashed #ccc;border-radius:10px">${l.map(c => `<label class="me-3 d-inline-flex align-items-center gap-1"><input type="checkbox" value="${esc(c.id)}"${cur.indexOf(c.id) >= 0 ? ' checked' : ''}>週${WD[c.weekday]} ${esc(c.title)}</label>`).join('')}
+          <div class="small my-1" style="color:var(--mx-muted)">都不勾 = 全部班級都看得到。勾了之後，老師的聯絡簿只會看到這些班的團員，也只能布達給這些班。</div>
+          <button type="button" class="btn btn-mixcin btn-sm" onclick="saveTeacherClasses('${esc(email)}', this)">儲存</button></div>`;
+      }).catch(err => toast(errMsg(err), true));
+    }
+    function saveTeacherClasses(email, btn) {
+      const box = btn.closest('.tc-edit');
+      const ids = [...box.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
+      api('setTeacherClasses', email, ids, idToken).then(r => {
+        staffClassMap[email] = r.classes; document.getElementById('tcl-' + email).innerHTML = teacherClassText(r.classes); box.innerHTML = ''; toast('已更新老師負責班級');
+      }).catch(err => toast(errMsg(err), true));
+    }
     function loadStaffList() {
-      api('listStaff', idToken)
+      loadTeacherClassOpts().catch(() => []).then(() => api('listStaff', idToken))
         .then(list => {
+          list.forEach(s => { staffClassMap[s.email] = s.classes || []; });
           document.getElementById('staffList').innerHTML = list.map(s => `
             <div class="acc-row">
               <div><span class="tag ${s.role === 'Admin' ? 'tag-red' : (s.role === 'Teacher' ? 'tag-gold' : 'tag-ink')} me-2">${s.role === 'Teacher' ? '老師' : esc(s.role)}</span>
                 <b>${esc(s.name || '（未填姓名）')}</b><span class="ms-2" style="color:var(--mx-muted)">${esc(s.email)}</span>
-                ${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}</div>
+                ${s.isSelf ? '<span class="small ms-1" style="color:var(--mx-muted)">（您）</span>' : ''}
+                ${s.role === 'Teacher' ? `<div class="small mt-1">負責班級：<span id="tcl-${esc(s.email)}">${teacherClassText(s.classes)}</span>
+                  <button type="button" class="btn-mini ms-1" onclick="editTeacherClasses('${esc(s.email)}', this)"><i class="bi bi-pencil me-1"></i>設定</button>
+                  <div class="tc-edit mt-1"></div></div>` : ''}</div>
               ${s.isSelf ? '' : `<div class="d-flex gap-2">
                 <button type="button" class="btn btn-sm btn-line" onclick="toggleStaffRole('${esc(s.email)}','${esc(s.name)}','${s.role === 'Admin' ? 'Staff' : 'Admin'}')">${s.role === 'Admin' ? '改為 Staff' : '設為 Admin'}</button>
                 <button type="button" class="btn btn-sm btn-line" onclick="removeStaffMember('${esc(s.email)}')">移除</button></div>`}
