@@ -3469,6 +3469,13 @@
       (session.isStaff ? document.getElementById('spRcSlot') : document.getElementById('tab-rollcall')).appendChild(document.getElementById('rcContent'));
       document.getElementById('rcBigWrap').classList.toggle('d-none', !session.isStaff);
       document.getElementById('bookTabItem').classList.toggle('d-none', !(session.isStaff || session.isTeacher || session.isMember));
+      // 只有老師身分（不是團員、不是員工）：只留聯絡簿、點名、活動日曆、年曆，其他團員用的分頁收起來
+      const pureTeacher = session.isTeacher && !session.isMember && !session.isStaff;
+      ['home', 'booking', 'dm', 'family', 'forum', 'member', 'shop', 'tasks'].forEach(t => {
+        const b = document.querySelector(`#mainTab [data-bs-target="#tab-${t}"]`);
+        const li = b && (b.closest('li') || b);
+        if (li) li.classList.toggle('d-none', pureTeacher);
+      });
       document.getElementById('staffWorkArea').classList.toggle('d-none', !session.isStaff);
       document.getElementById('staffLockBox').classList.add('d-none');
       document.getElementById('roleBadge').innerText = session.role || 'Staff';
@@ -3498,7 +3505,7 @@
         appStarted = true;
       }
       // 每次登入（含換帳號）都回到布告欄，避免停在上一個帳號開著的員工後台；只有老師身分的直接到點名頁
-      const firstTab = session.isTeacher && !session.isMember && !session.isStaff ? '#tab-rollcall' : '#tab-home';
+      const firstTab = session.isTeacher && !session.isMember && !session.isStaff ? '#tab-book' : '#tab-home';
       bootstrap.Tab.getOrCreateInstance(document.querySelector(`#mainTab [data-bs-target="${firstTab}"]`)).show();
       if (firstTab === '#tab-rollcall') loadRollcallSessions();
       window.scrollTo(0, 0);
