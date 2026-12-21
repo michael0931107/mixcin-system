@@ -3098,7 +3098,7 @@
       setCoinPrivacy: ['studentNo', 'on', 'idToken'],
       setExpPrivacy: ['studentNo', 'on', 'idToken'],
       refreshBigPaid: ['idToken'],
-      getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
+      getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], postBookClass: ['classId', 'content', 'target', 'idToken'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken'],
       listCharUnlock: ['idToken'],
@@ -7615,7 +7615,17 @@
       const groups = d.classes.map(c => ({ id: c.id, title: `週${WD[c.weekday]} ${c.title}` })).concat([{ id: '', title: '未分大團課' }]);
       const rows = d.list.filter(m => !q || m.name.includes(q));
       const unreadAll = d.list.reduce((n, m) => n + m.unread, 0);
+      const annText = (document.getElementById('bkAnnText') || {}).value || '', annCls = (document.getElementById('bkAnnClass') || {}).value || '', annTg = (document.getElementById('bkAnnTarget') || {}).value || 'both';
+      const annOpen = !!(document.getElementById('bkAnnBox') || {}).open;
       area.innerHTML = `
+        <details class="bk-card" id="bkAnnBox"${annOpen ? ' open' : ''}><summary><i class="bi bi-chevron-right"></i>📣 布達作業給整班</summary>
+          <div class="mt-2 small mb-2" style="color:var(--mx-muted)">選一個班級，寫好作業內容，會一次放進這班每位團員的聯絡簿，並推播通知。之後團員上傳的作業，可以在下面點進每個人的聯絡簿評分、寫評量。</div>
+          <select class="form-select form-select-sm mb-2" style="max-width:320px" id="bkAnnClass">${d.classes.map(c => `<option value="${esc(c.id)}"${c.id === annCls ? ' selected' : ''}>週${WD[c.weekday]} ${esc(c.title)}</option>`).join('')}</select>
+          <textarea class="form-control mb-2" id="bkAnnText" rows="4" placeholder="例如：本週作業：錄一支 30 秒 Isolation 練習影片，12/27 上課前上傳到聯絡簿">${esc(annText)}</textarea>
+          <div class="d-flex flex-wrap gap-2 align-items-center"><select class="form-select form-select-sm" style="max-width:180px" id="bkAnnTarget">
+            <option value="both"${annTg === 'both' ? ' selected' : ''}>推播給團員和家長</option><option value="self"${annTg === 'self' ? ' selected' : ''}>只推播給團員本人</option><option value="parent"${annTg === 'parent' ? ' selected' : ''}>只推播給家長</option></select>
+            <button type="button" class="btn btn-mixcin btn-sm" onclick="bkAnnounce(this)"><i class="bi bi-megaphone me-1"></i>布達</button></div>
+        </details>
         ${session.isStaff ? `<details class="bk-card"${d.parentSet ? '' : ' open'}><summary><i class="bi bi-chevron-right"></i><i class="bi bi-folder-fill" style="color:var(--mx-gold)"></i>作業資料夾設定 ${d.parentSet ? '<span class="tag tag-soft ms-1">已設定</span>' : '<span class="tag tag-gold ms-1">尚未設定</span>'}</summary>
           <div class="mt-2 small mb-2" style="color:var(--mx-muted)">貼上 sun10190@mixcin.group 雲端硬碟裡的總資料夾連結，系統會在裡面幫每位已註冊團員建立「學號 姓名」資料夾，並開放本人與家長上傳。之後可以自己把資料夾拖進分組資料夾，系統照樣找得到。新註冊的團員第一次打開聯絡簿時會自動建立。</div>
           <div class="d-flex flex-wrap gap-2"><input type="url" class="form-control form-control-sm" style="max-width:420px" id="bkParent" placeholder="${d.parentSet ? '已設定（要換資料夾才需要重貼）' : 'https://drive.google.com/drive/folders/…'}">
@@ -7641,6 +7651,17 @@
                 ${!m.hasFolder ? '<span class="tag tag-gray">無資料夾</span>' : m.submitted ? `<span class="tag tag-soft">已交 ${m.submitted}</span>` : '<span class="tag tag-line">未交</span>'}
                 <i class="bi bi-chevron-right" style="color:var(--mx-silver)"></i></div>`).join('')}</div></details>`;
         }).join('')}`;
+    }
+    function bkAnnounce(btn) {
+      const cid = document.getElementById('bkAnnClass').value, box = document.getElementById('bkAnnText'), text = box.value.trim();
+      if (!text) return toast('請先寫作業內容', true);
+      const opt = document.getElementById('bkAnnClass').selectedOptions[0];
+      if (!confirm(`確定要把這份作業布達給「${opt ? opt.textContent : ''}」全班嗎？`)) return;
+      setBusy(btn, true, '布達中…');
+      api('postBookClass', cid, text, document.getElementById('bkAnnTarget').value, idToken).then(r => {
+        box.value = '';
+        toast(`已布達給 ${r.students} 位團員，推播 ${r.notified} 個帳號` + (r.missing > 0 ? `（${r.missing} 位還沒註冊，收不到）` : ''));
+      }).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
     }
     function openBookModal(no, name) {
       document.getElementById('bookModalTitle').textContent = name;
