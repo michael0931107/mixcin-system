@@ -382,6 +382,12 @@
     #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 99; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
     .toast { background: var(--ink); color: #fff; padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: pop .25s ease; max-width: 90vw; }
     .toast.ok { background: var(--green); } .toast.err { background: var(--red); }
+    #busyPill { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 98; background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 999px; font-weight: 700; font-size: .88rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); display: none; align-items: center; gap: 9px; }
+    #busyPill.on { display: flex; animation: pop .2s ease; }
+    .spin-dot { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+    .item.bk-busy { opacity: .75; pointer-events: none; }
+    .bk-busy-note { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
+    .bk-busy-note .spin-dot { border-color: rgba(0,0,0,.15); border-top-color: var(--red); }
     @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
 
     /* ---------- 手機 ---------- */
@@ -576,9 +582,33 @@ function rawApi(fn, args) {
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
 
+/* 寫入動作進行中：畫面上方顯示「處理中…（已等 N 秒）」，避免以為沒反應 */
+const BUSY = { n: 0, t0: 0, timer: null, label: '' };
+function busyStart(label) {
+  BUSY.n++; if (BUSY.n > 1) return;
+  BUSY.t0 = Date.now(); BUSY.label = label || '處理中';
+  let el = document.getElementById('busyPill');
+  if (!el) { el = document.createElement('div'); el.id = 'busyPill'; document.body.appendChild(el); }
+  const draw = () => { const sec = Math.floor((Date.now() - BUSY.t0) / 1000); el.innerHTML = `<span class="spin-dot"></span>${esc(BUSY.label)}…${sec >= 2 ? `（${sec} 秒）` : ''}`; };
+  draw(); clearInterval(BUSY.timer);
+  BUSY.timer = setInterval(() => { draw(); if (Date.now() - BUSY.t0 > 350) el.classList.add('on'); }, 250);
+}
+function busyEnd() {
+  BUSY.n = Math.max(0, BUSY.n - 1); if (BUSY.n) return;
+  clearInterval(BUSY.timer); const el = document.getElementById('busyPill'); if (el) el.classList.remove('on');
+}
+const API_READ = /^admin(List|Get|Course(Fin|Music|Image)$|ClosePhotos|FinanceReport|Bootstrap|LoginGoogle|Logout)/;
 function api(fn, ...args) {
+  const write = !API_READ.test(fn);
+  if (write) busyStart(API_BUSY_LABEL[fn]);
+  const done = v => { if (write) busyEnd(); return v; };
+  const fail = e => { if (write) busyEnd(); throw e; };
+  return apiRaw_(fn, args).then(done, fail);
+}
+const API_BUSY_LABEL = { adminApproveBooking: '核准中，正在更新日曆並寄確認信', adminCancelBooking: '取消中，正在釋出日曆時段', adminCreateBooking: '登記中', adminUpdateBooking: '更新中', adminSaveCourse: '儲存課程中，正在同步日曆', adminSaveShift: '儲存班表中', adminSwapShift: '送出換班中', adminSaveCourseMusic: '上傳中', adminSaveClosePhoto: '上傳照片中' };
+function apiRaw_(fn, args) {
   return rawApi(fn, [S.token, ...args]).then(res => {
-    if (res && res.expired) return reloginSilently().then(() => api(fn, ...args));
+    if (res && res.expired) return reloginSilently().then(() => apiRaw_(fn, args));
     if (res && res.success === false) { toast(res.message || '操作失敗', 'err'); throw res; }
     return res || {};
   }, err => { toast('連線錯誤：' + (err && err.message || err), 'err'); throw err; });
@@ -1523,6 +1553,14 @@ function viewBookings() {
   DATA.bookings().then(res => { CACHE.bookings = res.items; renderBookings(); });
 }
 
+/* 場租卡片進入「處理中」：按鈕換成轉圈圈，失敗時還原 */
+function bkBusy(el, text) {
+  const card = el && el.closest('.item'); if (!card) return () => {};
+  const acts = el.parentElement, prev = acts.innerHTML;
+  card.classList.add('bk-busy');
+  acts.innerHTML = `<span class="bk-busy-note"><span class="spin-dot"></span>${esc(text)}</span>`;
+  return () => { card.classList.remove('bk-busy'); acts.innerHTML = prev; };
+}
 function renderBookings() {
   const q = S.bookingQuery.trim().toLowerCase();
   const f = S.bookingFilter;
@@ -3418,10 +3456,22 @@ document.addEventListener('click', e => {
     approve: () => {
       const mode = el.getAttribute('data-mode');
       confirmBox(mode === '後結清' ? '以「商業夥伴・後結清」核准？' : '確認已入帳並核准？', `<p>單號 <b>${esc(id)}</b><br>系統會把日曆改成正式行程，並寄確認信給客人。</p>`, '核准')
-        .then(ok => ok && api('adminApproveBooking', id, mode).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); }));
+        .then(ok => {
+          if (!ok) return;
+          const undo = bkBusy(el, '核准中，正在更新日曆並寄確認信…');
+          return api('adminApproveBooking', id, mode).then(r => {
+            const b = (CACHE.bookings || []).find(x => x.id === id);
+            if (b) Object.assign(b, { orderStatus: '已確認', settlement: mode === '後結清' ? '後結清' : '即時付款', payStatus: mode === '後結清' ? '後結清' : '已付款' });
+            afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); renderBookings();
+          }, undo);
+        });
     },
     cancelBk: () => (CACHE.cancelReason = '', confirmBox('取消這筆預約？', `<p>單號 <b>${esc(id)}</b><br>日曆時段會釋出，訂單保留為「已取消」。</p><div class="field" style="margin-top:12px"><label>取消原因（選填）</label><input class="input" id="cancelReason"></div>`, '取消預約')
-      .then(ok => ok && api('adminCancelBooking', id, CACHE.cancelReason || '').then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); }))),
+      .then(ok => { if (!ok) return; const undo = bkBusy(el, '取消中，正在釋出日曆時段…');
+        return api('adminCancelBooking', id, CACHE.cancelReason || '').then(r => {
+          const b = (CACHE.bookings || []).find(x => x.id === id); if (b) b.orderStatus = '已取消';
+          afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); renderBookings();
+        }, undo); })),
     delBk: () => confirmBox('⚠️ 永久刪除？', `<p>單號 <b>${esc(id)}</b> 會從試算表移除，日曆事件也會刪除，無法復原。<br>一般情況建議用「取消」。</p>`, '永久刪除')
       .then(ok => ok && api('adminDeleteBooking', id).then(r => { afterWrite('bookings', 'rooms'); toast(r.message, 'ok'); viewBookings(); })),
     editCourse: () => editCourse(id),
