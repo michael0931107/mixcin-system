@@ -842,6 +842,14 @@
       .gate-star { width: 96px; left: 2%; }
     }
     @media (prefers-reduced-motion: reduce) { .mixy-groove, .hero-star, .gate-star, .busy-run, .busy-runner i, .busy-shadow { animation: none; } }
+    #bgPill { position: fixed; right: 14px; bottom: 14px; z-index: 2500; background: #1b1416; color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: none; align-items: center; gap: 8px; cursor: pointer; }
+    #bgPill.on { display: flex; }
+    #bgPill.ok { background: #1E9E55; } #bgPill.err { background: #C8102E; }
+    #bgPill .spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: bgspin .8s linear infinite; }
+    @keyframes bgspin { to { transform: rotate(360deg); } }
+    #bgList { position: fixed; right: 14px; bottom: 58px; z-index: 2500; width: min(340px, calc(100vw - 28px)); max-height: 50vh; overflow: auto; background: #fff; border: 2px solid #1b1416; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.2); padding: 10px; display: none; font-size: 13px; }
+    #bgList.on { display: block; }
+    #bgList .bj { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; border-bottom: 1px dashed #eee; }
     #busyOverlay { position: fixed; inset: 0; z-index: 3000; background: rgba(27, 20, 22, .35); display: none; align-items: center; justify-content: center; }
     #busyOverlay.on { display: flex; }
     #busyOverlay .busy-card { background: #fff; border: 3px solid var(--mx-line); border-radius: 20px; box-shadow: 5px 5px 0 var(--mx-line); padding: 22px 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 220px; }
@@ -1728,6 +1736,7 @@
             <button type="button" data-sp="enroll" class="d-none" id="snEnrollBtn" onclick="showStaffPane('enroll')"><i class="bi bi-file-earmark-check"></i>合約與繳費</button>
             <button type="button" data-sp="push" onclick="showStaffPane('push')"><i class="bi bi-megaphone"></i>公告與推播</button>
             <button type="button" data-sp="admin" class="d-none" id="snAdminBtn" onclick="showStaffPane('admin')"><i class="bi bi-shield-lock"></i>員工帳號</button>
+            <button type="button" data-sp="syslog" class="d-none" id="snSysLogBtn" onclick="showStaffPane('syslog')"><i class="bi bi-journal-text"></i>系統日誌</button>
           </div>
 
           <div class="staff-pane on" id="sp-events">
@@ -2150,6 +2159,18 @@
 
           </div>
 
+          <div class="staff-pane" id="sp-syslog">
+          <div class="mx-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+              <div><div class="eyebrow">System Log</div><h4 class="fw-bold m-0">🧾 系統日誌</h4>
+                <div class="small" style="color:var(--mx-muted)">員工送出操作後不用等，系統在背景處理。每一筆操作、系統自動排程（LINE 巡視、任務評估、週末提醒），以及 Claude 助理代辦的事，都會記在這裡。</div></div>
+              <div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm" id="sysLogFilter" onchange="drawSysLog()" style="width:auto"><option value="">全部</option><option value="staff">員工操作</option><option value="auto">系統排程</option><option value="claude">Claude 助理</option><option value="err">只看失敗</option></select>
+                <button type="button" class="btn btn-sm btn-line" onclick="loadSysLog()"><i class="bi bi-arrow-repeat me-1"></i>重新整理</button></div>
+            </div>
+            <div id="sysLogList"><div class="board-empty">載入中…</div></div>
+          </div>
+          </div>
+
           <div class="staff-pane" id="sp-enroll">
           <div class="mx-card p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -2284,6 +2305,8 @@
   <div id="toastBox"></div>
 
   <!-- 處理中 -->
+  <div id="bgPill" role="status" aria-live="polite" onclick="toggleBgList()"><span class="spin"></span><span id="bgPillText">系統處理中</span></div>
+  <div id="bgList"></div>
   <div id="busyOverlay" role="status" aria-live="polite">
     <div class="busy-card"><div class="busy-runner" aria-hidden="true"><i class="whoosh w1"></i><i class="whoosh w2"></i><i class="whoosh w3"></i><div class="busy-shadow"></div><div class="busy-run"></div><i class="dust d1"></i><i class="dust d2"></i></div><b id="busyText">處理中…</b><span class="small">請稍候，不要關閉頁面</span></div>
   </div>
@@ -2989,6 +3012,38 @@
       savePractice: '小團練儲存中…', requestBigLeave: '送出中…', cancelBigLeave: '取消請假中…', saveBigSession: '結算中…', cancelBigSession: '更新中…', saveBigMembers: '儲存名單中…', bigFromFitbook: '核對簽到中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…'
     };
     let busyCount = 0, busyTimer = null;
+    // ---------- 背景處理（員工端）：送出後就能繼續做別的事 ----------
+    const bgJobs = [];
+    let bgSeq = 0, bgHideT = null;
+    function bgStart(fn, label) {
+      const j = { id: ++bgSeq, fn: fn, label: String(label || '處理中…').replace(/…$/, ''), st: 'run', t: new Date(), err: '' };
+      bgJobs.unshift(j); if (bgJobs.length > 30) bgJobs.pop();
+      bgRender(); return j;
+    }
+    function bgEnd(j, ok, err) { j.st = ok ? 'ok' : 'err'; j.err = err || ''; j.done = new Date(); bgRender(); if (!ok) toast((j.label || '處理') + '失敗：' + (err || ''), true); }
+    function bgRender() {
+      const pill = document.getElementById('bgPill'); if (!pill) return;
+      const run = bgJobs.filter(j => j.st === 'run').length, last = bgJobs[0];
+      clearTimeout(bgHideT);
+      pill.classList.remove('ok', 'err');
+      if (run) { pill.classList.add('on'); pill.querySelector('.spin').style.display = ''; document.getElementById('bgPillText').textContent = `系統處理中 ${run} 件（可以繼續操作）`; }
+      else if (last) {
+        pill.classList.add('on', last.st === 'err' ? 'err' : 'ok'); pill.querySelector('.spin').style.display = 'none';
+        document.getElementById('bgPillText').textContent = last.st === 'err' ? '✕ ' + last.label + '失敗' : '✓ ' + last.label + '完成';
+        bgHideT = setTimeout(() => { pill.classList.remove('on'); }, 4000);
+      }
+      const list = document.getElementById('bgList');
+      if (list.classList.contains('on')) bgListHtml();
+    }
+    function bgListHtml() {
+      const f = d => d ? d.toTimeString().slice(0, 8) : '';
+      document.getElementById('bgList').innerHTML = `<div class="fw-bold mb-1">這次開啟後的操作</div>` + (bgJobs.length ? bgJobs.map(j => `<div class="bj"><span>${j.st === 'run' ? '⏳' : j.st === 'ok' ? '✅' : '❌'}</span><div><b>${esc(j.label)}</b><div class="small" style="color:var(--mx-muted)">${f(j.t)}${j.done ? ' → ' + f(j.done) : ' 處理中'}${j.err ? '｜' + esc(j.err) : ''}</div></div></div>`).join('') : '<div class="small">還沒有操作</div>')
+        + (session.isAdmin ? `<button type="button" class="btn btn-sm btn-line w-100 mt-2" onclick="toggleBgList();goSysLog()">看完整系統日誌</button>` : '');
+    }
+    function toggleBgList() { const l = document.getElementById('bgList'); l.classList.toggle('on'); if (l.classList.contains('on')) { clearTimeout(bgHideT); bgListHtml(); } else bgRender(); }
+    function goSysLog() { const b = document.querySelector('[data-bs-target="#tab-staff"]'); if (b) bootstrap.Tab.getOrCreateInstance(b).show(); setTimeout(() => showStaffPane('syslog'), 200); }
+    window.addEventListener('beforeunload', e => { if (bgJobs.some(j => j.st === 'run')) { e.preventDefault(); e.returnValue = ''; } });
+
     function busyOn(text) {
       busyCount++;
       document.getElementById('busyText').textContent = text || '處理中…';
@@ -3119,6 +3174,8 @@
       setLineSecrets: ['lineToken', 'aiKey', 'idToken'],
       runLineDigestNow: ['idToken'],
       runTaskReviewNow: ['idToken'],
+      listSystemLog: ['limit', 'idToken'],
+      addSystemLog: ['summary', 'detail', 'idToken'],
       setGroupTaskDone: ['taskId', 'idToken']
     };
 
@@ -3174,7 +3231,10 @@
       }
       const slowRead = !busy && (fn in BUSY_READ);
       const quiet = fn === 'sendMessage' || fn === 'markThreadRead' || (window._quietNext === fn && !(window._quietNext = null));   // 討論區發言要顯示「發佈中」，讓人知道有在處理   // 討論區發言：畫面先顯示，背景送出，不擋畫面
-      if (busy) { if (!quiet) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); }
+      // 員工、老師端：操作送出後不擋畫面，系統在背景處理（右下角顯示處理進度，結果記在系統日誌）
+      const bg = busy && !quiet && typeof session !== 'undefined' && session && (session.isStaff || session.isTeacher) && typeof bgStart === 'function';
+      const job = bg ? bgStart(fn, BUSY_TEXT[fn]) : null;
+      if (busy) { if (!quiet && !bg) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = !window.VIEW_AS && window.FB_ON && fbUser && (busy || fn === 'getThread');
       if (deferPub) { req.deferPublish = true; req.pubKey = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -3194,9 +3254,10 @@
               .catch(() => {}).then(() => { fsInvalidate(); if (pendingPublish === p) pendingPublish = null; });
             pendingPublish = p;
           }
+          if (job) bgEnd(job, true);
           return res;
-        })
-        .finally(() => { if (slowRead) busyOff(); if (busy) { if (!quiet) busyOff(); if (window.FB_ON) fsInvalidate(); } });
+        }, err => { if (job) bgEnd(job, false, err && err.message); throw err; })
+        .finally(() => { if (slowRead) busyOff(); if (busy) { if (!quiet && !bg) busyOff(); if (window.FB_ON) fsInvalidate(); } });
     }
 
     function toast(msg, isError) {
@@ -3484,7 +3545,8 @@
       document.getElementById('roleBadge').innerText = session.role || 'Staff';
       document.getElementById('staffAdminCard').classList.toggle('d-none', !session.isAdmin);
       document.getElementById('snAdminBtn').classList.toggle('d-none', !session.isAdmin);
-      document.getElementById('snEnrollBtn').classList.toggle('d-none', !session.isAdmin);   // 合約與繳費：只有 Admin（主理人、營運長、執行總監）
+      document.getElementById('snEnrollBtn').classList.toggle('d-none', !session.isAdmin);
+      document.getElementById('snSysLogBtn').classList.toggle('d-none', !session.isAdmin);   // 合約與繳費：只有 Admin（主理人、營運長、執行總監）
 
       // 我的檔案：員工才能改的欄位
       document.getElementById('adminMemberSwitchBox').classList.toggle('d-none', !session.isStaff);
@@ -3588,8 +3650,25 @@
       if (id === 'shop') loadStaffShop();
       if (id === 'tasks') loadStaffTasks();
       if (id === 'enroll' && session.isAdmin) loadEnrollAdmin();
+      if (id === 'syslog' && session.isAdmin) loadSysLog();
       if (id === 'push') loadPushAdmin();
       if (id === 'admin' && session.isAdmin) { loadStaffList(); loadLineStatus(); }
+    }
+
+    // ---------- 系統日誌（Admin） ----------
+    let sysLogRows = [];
+    function loadSysLog() {
+      gasApi('listSystemLog', 300, idToken).then(r => { sysLogRows = (r && r.list) || []; drawSysLog(); }).catch(err => { document.getElementById('sysLogList').innerHTML = `<div class="board-empty">${esc(errMsg(err))}</div>`; });
+    }
+    function drawSysLog() {
+      const f = document.getElementById('sysLogFilter').value;
+      const rows = sysLogRows.filter(r => !f || (f === 'err' ? r.status !== '完成' : f === 'auto' ? /系統排程/.test(r.who) : f === 'claude' ? /Claude/.test(r.who) : !/系統排程|Claude/.test(r.who)));
+      document.getElementById('sysLogList').innerHTML = rows.length ? rows.map(r => `
+        <div class="p-2 mb-2" style="border:1px solid #e5e0d8;border-radius:10px;background:#fff">
+          <div class="d-flex flex-wrap align-items-center gap-2"><span class="tag ${r.status === '完成' ? 'tag-soft' : 'tag-red'}">${esc(r.status)}</span><b>${esc(r.summary)}</b>
+            <span class="small ms-auto" style="color:var(--mx-muted)">${esc(r.at)}・${esc(r.who)}${r.ms ? '・' + (r.ms / 1000).toFixed(1) + ' 秒' : ''}</span></div>
+          ${r.detail ? `<div class="small mt-1" style="color:var(--mx-muted);word-break:break-word">${esc(r.detail)}</div>` : ''}
+        </div>`).join('') : '<div class="board-empty">沒有紀錄</div>';
     }
 
     // ---------- LINE 客服群組巡視（Admin） ----------
@@ -4188,7 +4267,7 @@
     }
 
     function showStaffPane(id) {
-      if (!document.getElementById('sp-' + id) || ((id === 'enroll' || id === 'admin') && !session.isAdmin)) id = 'events';
+      if (!document.getElementById('sp-' + id) || ((id === 'enroll' || id === 'admin' || id === 'syslog') && !session.isAdmin)) id = 'events';
       loadStaffPane(id);
       document.querySelectorAll('.staff-pane').forEach(p => p.classList.toggle('on', p.id === 'sp-' + id));
       document.querySelectorAll('#staffNav button').forEach(b => b.classList.toggle('on', b.dataset.sp === id));
