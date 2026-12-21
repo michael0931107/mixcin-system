@@ -415,6 +415,7 @@
     <div id="modalDesc" style="color:#9ca3af; font-size:0.92rem; line-height:1.7; margin-bottom:18px; text-align:left; background:rgba(255,255,255,0.03); padding:14px; border-radius:10px;"></div>
 
     <div style="background:rgba(255,255,255,0.04); border:1px dashed rgba(255,255,255,0.18); border-radius:10px; padding:14px; margin-bottom:16px; text-align:left;">
+      <div id="modalBank"></div>
       <div style="font-size:0.85rem; color:#fff; font-weight:700; margin-bottom:8px;">💳 完成轉帳後回報末五碼：</div>
       <input type="text" id="reportLastFive" placeholder="請輸入匯款末 5 碼" maxlength="5">
       <button onclick="reportProof()" id="reportBtn" style="width:100%; padding:10px; background:var(--blue-accent); color:#fff; border:none; border-radius:8px; font-weight:700; margin-top:8px; cursor:pointer;">送出末五碼對帳</button>
@@ -427,6 +428,22 @@
 
 <script>
   // 請確認此處已填入您最新部署的 Apps Script 網頁應用程式網址（結尾為 /exec）
+  // 場租匯款帳戶（改帳戶時只要改這裡）
+  const RENT_BANK = { bank: '中國信託（822）中和分行', code: '822', account: '153530080337', holder: '羅文婷' };
+  function bankBoxHtml(compact) {
+    return `<div style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.35); border-radius:10px; padding:${compact ? '10px 12px' : '12px 14px'}; margin-bottom:${compact ? '8px' : '14px'}; text-align:left; font-size:${compact ? '0.8rem' : '0.88rem'}; line-height:1.75; color:#e5e7eb;">
+      <div style="font-weight:700; color:#fff; margin-bottom:4px;">🏦 匯款帳戶</div>
+      銀行：${RENT_BANK.bank}<br>
+      帳號：<strong style="font-size:1.05em; letter-spacing:0.5px; color:#fff;">${RENT_BANK.account}</strong>
+      <button type="button" onclick="copyBankAccount(this)" style="margin-left:6px; padding:2px 10px; font-size:0.75rem; background:transparent; color:#93c5fd; border:1px solid rgba(147,197,253,0.5); border-radius:6px; cursor:pointer;">複製</button><br>
+      戶名：${RENT_BANK.holder}
+    </div>`;
+  }
+  function copyBankAccount(btn) {
+    const done = () => { btn.innerText = '已複製'; setTimeout(() => { btn.innerText = '複製'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(RENT_BANK.account).then(done, () => prompt('請手動複製帳號', RENT_BANK.account));
+    else prompt('請手動複製帳號', RENT_BANK.account);
+  }
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyhE7TVmSx8KqDv-3QUCGj-HOWDTL6SkJ5tojjIbHKqSTncfSIyD9TF_MfiH0qFZONL/exec"; 
 
   let currentBookingId = "";
@@ -649,7 +666,8 @@
         if (b.orderStatus === "已取消") badgeColor = "#ef4444";
 
         const proofSection = (b.payStatus !== "已付款" && b.orderStatus !== "已取消") ? `
-          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(255,255,255,0.1); display:flex; gap:8px;">
+          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(255,255,255,0.1);">${bankBoxHtml(true)}</div>
+          <div style="display:flex; gap:8px;">
             <input type="text" id="orderProof_${b.id}" placeholder="補填末五碼" maxlength="5" style="padding:6px 10px; font-size:0.8rem; width:120px;">
             <button onclick="submitOrderProof('${b.id}')" style="background:var(--blue-accent); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700; cursor:pointer;">回報對帳</button>
           </div>
@@ -1023,6 +1041,7 @@
           (res.discountLabel ? `<br><span class="disc-badge" style="margin-left:0">${res.discountLabel}</span> 原價 NT$ ${Number(res.originalTotal || 0).toLocaleString()}` : '') + `<br><br>` +
           `系統已同步發送待確認信件至 <strong>${payload.email}</strong>。<br>` +
           `您亦可至「我的場租訂單」隨時查看審核狀態與回報末五碼！`;
+        document.getElementById("modalBank").innerHTML = res.grandTotal > 0 ? bankBoxHtml(false) : '';
         document.getElementById("successModal").style.display = "flex";
         slotQueue = [];
         renderSlotQueue();
