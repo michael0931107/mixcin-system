@@ -3589,8 +3589,14 @@
       const TY = { leave: '請假', payment: '繳費', withdraw: '退團', class_change: '換組', schedule: '時間異動', event: '活動', question: '提問', other: '其他' };
       const list = res.tasks || [];
       const pend = list.filter(t => t.status === '待確認'), rest = list.filter(t => t.status !== '待確認');
-      const row = t => `<tr><td class="small text-nowrap">${esc(t.at)}</td><td class="small">${esc(t.group)}</td><td><span class="tag ${t.status === '待確認' ? 'tag-gold' : 'tag-soft'}">${esc(TY[t.type] || t.type)}</span></td><td class="fw-bold text-nowrap">${esc(t.student)}</td><td class="small">${esc(t.detail)}${t.quote ? `<div style="color:var(--mx-muted)">「${esc(t.quote)}」</div>` : ''}${t.result ? `<div style="color:#1E9E55">${esc(t.result)}</div>` : ''}</td><td class="text-nowrap">${t.status === '待確認' ? `<button class="btn btn-sm btn-outline-secondary" onclick="lineDone('${esc(t.id)}')">已處理</button>` : `<span class="small">${esc(t.status)}</span>`}</td></tr>`;
-      const tbl = rows => `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>時間</th><th>群組</th><th>類型</th><th>團員</th><th>內容</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
+      const row = t => `<div class="p-3 mb-2" style="border:1px solid #e5e0d8;border-radius:12px;background:#fff">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><span class="tag ${t.status === '待確認' ? 'tag-gold' : 'tag-soft'}">${esc(TY[t.type] || t.type)}</span>${t.student ? `<b>${esc(t.student)}</b>` : ''}<span class="small ms-auto" style="color:var(--mx-muted)">${esc(t.at)}・${esc(t.group)}</span></div>
+          <div style="line-height:1.6;word-break:break-word">${esc(t.detail)}</div>
+          ${t.quote ? `<div class="small mt-1" style="color:var(--mx-muted);word-break:break-word">「${esc(t.quote)}」</div>` : ''}
+          ${t.result ? `<div class="small mt-1" style="color:#1E9E55;word-break:break-word">${esc(t.result)}</div>` : ''}
+          ${t.status === '待確認' ? `<div class="text-end mt-2"><button class="btn btn-sm btn-outline-secondary" onclick="lineDone('${esc(t.id)}')"><i class="bi bi-check2 me-1"></i>已處理</button></div>` : ''}
+        </div>`;
+      const tbl = rows => rows.map(row).join('');
       document.getElementById('lineTasks').innerHTML = (pend.length ? `<div class="fw-bold mb-2">❓ 待確認（${pend.length}）</div>` + tbl(pend) : '<div class="small mb-2" style="color:var(--mx-muted)">目前沒有待確認的群組事項。</div>')
         + (rest.length ? `<details class="mt-2"><summary class="small fw-bold">已自動登記／已處理（${rest.length}）</summary>${tbl(rest)}</details>` : '');
     }
