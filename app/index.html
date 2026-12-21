@@ -3207,7 +3207,24 @@
       return fresh;
     }
 
+    // 預先載入：登入後背景把各分頁的資料先拿好，切換分頁時直接用（90 秒內有效；自己有送出修改就全部重拿）
+    const PF_FNS = { listTasks: 1, listShopItems: 1, getYearPlan: 1, getThreads: 1, getDmAccessRequests: 1, getDirectory: 1, getMemberProfile: 1, getPointHistory: 1, myRedemptions: 1, getMyEnrollment: 1, getMyBigClass: 1, getEvents: 1, listBookOverview: 1 };
+    const PF = {};
+    function pfClear() { Object.keys(PF).forEach(k => delete PF[k]); }
     function api(fn, ...args) {
+      if (PF_FNS[fn] && !window.VIEW_AS) {
+        const names = API_ARGS[fn] || [];
+        const k = ((fbUser && fbUser.email) || '') + '|' + fn + '|' + JSON.stringify(args.filter((a, i) => names[i] !== 'idToken'));
+        const c = PF[k];
+        if (c && Date.now() - c.t < (fn === 'getThreads' || fn === 'getDmAccessRequests' ? 30000 : 90000)) return c.p;
+        const p = apiRaw(fn, ...args);
+        PF[k] = { t: Date.now(), p: p };
+        p.catch(() => { if (PF[k] && PF[k].p === p) delete PF[k]; });
+        return p;
+      }
+      return apiRaw(fn, ...args);
+    }
+    function apiRaw(fn, ...args) {
       if (SWR_FNS[fn] && !window.VIEW_AS) return swrApi(fn, args);
       // 讀資料：先走 Firebase（快），出錯再改走 Apps Script
       if (FS_READ[fn] && fbReady() && !window.VIEW_AS) {
@@ -3234,7 +3251,7 @@
       // 員工、老師端：操作送出後不擋畫面，系統在背景處理（右下角顯示處理進度，結果記在系統日誌）
       const bg = busy && !quiet && typeof session !== 'undefined' && session && (session.isStaff || session.isTeacher) && typeof bgStart === 'function';
       const job = bg ? bgStart(fn, BUSY_TEXT[fn]) : null;
-      if (busy) { if (!quiet && !bg) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); }
+      if (busy) { if (!quiet && !bg) busyOn(BUSY_TEXT[fn]); if (window.FB_ON) fsInvalidate(); swrClear('getMyBigClass'); pfClear(); }
       if (slowRead) busyOn(BUSY_READ[fn]);
       const deferPub = !window.VIEW_AS && window.FB_ON && fbUser && (busy || fn === 'getThread');
       if (deferPub) { req.deferPublish = true; req.pubKey = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -3254,6 +3271,7 @@
               .catch(() => {}).then(() => { fsInvalidate(); if (pendingPublish === p) pendingPublish = null; });
             pendingPublish = p;
           }
+          if (busy) pfClear();   // 寫入完成後，預載的資料作廢，下次切換重新拿
           if (job) bgEnd(job, true);
           return res;
         }, err => { if (job) bgEnd(job, false, err && err.message); throw err; })
@@ -3593,6 +3611,27 @@
       if (session.isStaff) api('getTeamsAndMembers', idToken).then(m => { globalTeamMap = m || {}; }).catch(() => {});
       const active = document.querySelector('#mainTab .nav-link.active');
       if (active && active.getAttribute('data-bs-target') === '#tab-staff') loadStaffArea();
+      setTimeout(prefetchAll, 1500);
+    }
+
+    /** 登入後在背景把各分頁要用的資料先載好（一個接一個，不搶網路），切換分頁時就能秒開 */
+    let prefetchRun = 0;
+    async function prefetchAll() {
+      if (window.VIEW_AS || typeof PF_FNS === 'undefined') return;
+      const run = ++prefetchRun, no = currentNo, staff = !!session.isStaff;
+      const jobs = [];
+      if (session.isMember && no) {
+        jobs.push(['listTasks', no, idToken], ['getMyBigClass', no, idToken], ['getThreads', no, idToken], ['getMemberProfile', no, idToken],
+          ['getPointHistory', no, idToken], ['listShopItems', idToken], ['myRedemptions', no, idToken], ['getMyEnrollment', no, idToken]);
+      }
+      if (staff) jobs.push(['getThreads', 'OFFICE', idToken], ['getDmAccessRequests', idToken], ['listTasks', '', idToken], ['listShopItems', idToken]);
+      if (session.isStaff || session.isTeacher) jobs.push(['listBookOverview', idToken]);
+      jobs.push(['getYearPlan', yearShown, idToken], ['getDirectory', idToken]);
+      for (const j of jobs) {
+        if (run !== prefetchRun || currentNo !== no) return;   // 換帳號／換團員就停
+        try { await api(...j); } catch (e) { /* 預載失敗沒關係，切過去時會再拿 */ }
+        await new Promise(r => setTimeout(r, 150));
+      }
     }
 
     // 員工後台的資料比較多，第一次打開後台時才載入
