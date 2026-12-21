@@ -670,10 +670,48 @@ function jobListHtml(list) {
 }
 window.addEventListener('beforeunload', e => { if (JOBS.list.some(j => j.status === 'run')) { e.preventDefault(); e.returnValue = ''; } });
 
+/* ---------- 讀取快取＋背景預先載入：切換頁面時資料直接出來 ---------- */
+const RC = { map: {}, ttl: 120000 };   // 讀取結果保留 2 分鐘；任何寫入成功就全部清掉，確保看到的是最新的
+const RC_FNS = /^admin(List|Get(Dashboard|Tasks)|ClosePhotos|FinanceReport|Course(Fin|Music)$)/;
+function rcClear() { RC.map = {}; }
+function rcGet(fn, args) {
+  const k = fn + '|' + JSON.stringify(args), hit = RC.map[k];
+  if (hit && Date.now() - hit.t < RC.ttl) return hit.p;
+  const p = apiRaw_(fn, args).catch(e => { if (RC.map[k] && RC.map[k].p === p) delete RC.map[k]; throw e; });
+  RC.map[k] = { t: Date.now(), p };
+  return p;
+}
+/** 背景安靜地抓（不跳錯誤訊息），抓到就放進快取 */
+function rcWarm(fn, args) {
+  const k = fn + '|' + JSON.stringify(args), hit = RC.map[k];
+  if (hit && Date.now() - hit.t < RC.ttl - 15000) return Promise.resolve();
+  return rawApi(fn, [S.token, ...args]).then(res => {
+    if (res && res.success !== false && !res.expired) RC.map[k] = { t: Date.now(), p: Promise.resolve(res) };
+  }).catch(() => {});
+}
+function prefetchAll() {
+  if (!S.token || document.hidden) return;
+  const list = [['adminListShiftSwaps', []], ['adminClosePhotos', [S.taskDate || S.today, S.taskVenue || S.venues[0]]], ['adminListOpLog', [{ limit: 800 }]]];
+  if (!(S.me && S.me.role === '僅觀看')) list.push(['adminListEnrolls', []], ['adminListStudents', []], ['adminListParts', []]);
+  if ((S.me && S.me.role === '最高管理員') || S.finAccess) list.push(['adminFinanceReport', [FIN_UI.ym || String(S.today).slice(0, 7)]]);
+  // Firebase 還沒連上的部分也先用 API 抓起來
+  if (!LIVE.bookings) list.push(['adminListBookings', []]);
+  if (!LIVE.courses) list.push(['adminListCourses', []]);
+  list.filter(([fn]) => fn !== { students: 'adminListStudents', enrolls: 'adminListEnrolls', parts: 'adminListParts', oplog: 'adminListOpLog', finance: 'adminFinanceReport' }[S.view])
+    .reduce((p, [fn, args]) => p.then(() => rcWarm(fn, args)), Promise.resolve());
+}
+function startPrefetch() {
+  clearTimeout(RC.t1); clearInterval(RC.t2);
+  RC.t1 = setTimeout(prefetchAll, 1500);          // 先讓目前這頁載完，再在背景抓其他頁
+  RC.t2 = setInterval(prefetchAll, 100000);       // 之後每 100 秒在背景更新一次
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) prefetchAll(); });
+
 function api(fn, ...args) {
-  if (API_READ.test(fn)) return apiRaw_(fn, args);
+  if (API_READ.test(fn)) return RC_FNS.test(fn) ? rcGet(fn, args) : apiRaw_(fn, args);
   const job = jobStart(fn, args);
   return apiRaw_(fn, args, job.label).then(r => {
+    rcClear();
     const warn = r && r.conflicts && r.conflicts.length && !r.count;
     jobEnd(job, warn ? 'warn' : 'ok', warn ? '時段有衝突，等你確認' : (r && r.message) || '');
     return r;
@@ -825,10 +863,11 @@ function enterApp() {
   $('#login').hidden = true; $('#app').hidden = false;
   startLive();
   go(store.get('mx_view') || 'dashboard');
+  startPrefetch();
 }
 
 function localLogout() {
-  S.token = ''; store.del('mx_admin_session'); stopLive();
+  S.token = ''; store.del('mx_admin_session'); stopLive(); rcClear(); clearInterval(RC.t2);
   $('#app').hidden = true; $('#login').hidden = false;
 }
 
@@ -951,6 +990,7 @@ function refreshView() {
  *  路由
  * ================================================================ */
 function go(view) {
+  if (view === S.view && typeof rcClear === 'function') rcClear();   // 在同一頁再按一次＝重新整理，抓最新的
   S.view = view; store.set('mx_view', view);
   $('#side').classList.remove('open');
   renderNav();
@@ -982,6 +1022,13 @@ function viewOpLog() {
   api('adminListOpLog', { limit: 800 }).then(r => { CACHE.oplog = r; renderOpLog(); }).catch(() => { const b = $('#opBody'); if (b) b.innerHTML = '<div class="card empty">讀取失敗</div>'; });
 }
 function renderOpLogJobs() { const el = $('#opJobs'); if (el) el.innerHTML = jobListHtml(JOBS.list.slice(0, 15)); }
+/** 操作日誌：顯示「修改前資料」，操作錯了可以照這份還原 */
+function opBeforeHtml(raw) {
+  if (!raw) return '';
+  let o = null; try { o = JSON.parse(raw); } catch (e) {}
+  const rows = o ? Object.keys(o).filter(k => o[k] !== '' && o[k] !== null && o[k] !== undefined).map(k => `<div><b>${esc(k)}</b>：${esc(typeof o[k] === 'object' ? JSON.stringify(o[k]) : o[k])}</div>`).join('') : esc(raw);
+  return `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(37,99,235,.06);font-size:.75rem;word-break:break-all"><div style="font-weight:700;margin-bottom:2px">📸 修改前資料（可交給 Michael 還原）</div>${rows}</div>`;
+}
 function renderOpLog() {
   const box = $('#opBody'); if (!box || !CACHE.oplog) return;
   const q = OPLOG_UI.q.trim().toLowerCase();
@@ -990,7 +1037,7 @@ function renderOpLog() {
   const chip = r => r === '成功' ? '<span class="chip chip-green">成功</span>' : r === '待確認' ? '<span class="chip chip-yellow">待確認</span>' : '<span class="chip chip-red">失敗</span>';
   box.innerHTML = `<div class="muted" style="margin-bottom:8px">${CACHE.oplog.all ? '全部人員' : '只顯示你自己的操作'}・共 ${list.length} 筆</div>` + (list.length ? `<div class="card" style="padding:0"><table class="tbl m-cards"><thead><tr><th>時間</th><th>操作人</th><th>動作</th><th>結果</th><th>訊息</th></tr></thead><tbody>
     ${list.slice(0, 500).map(x => `<tr><td class="num nw">${esc(x.at.slice(5, 16))}</td><td class="nw">${esc(x.by)}</td>
-      <td class="m-full"><b>${esc(x.label || API_LABEL[x.fn] || x.fn)}</b><details style="margin-top:2px"><summary class="muted" style="font-size:.75rem;cursor:pointer">詳細內容</summary><div class="muted" style="font-size:.75rem;word-break:break-all">${esc(x.fn)}　${esc(x.detail)}</div></details></td>
+      <td class="m-full"><b>${esc(x.label || API_LABEL[x.fn] || x.fn)}</b><details style="margin-top:2px"><summary class="muted" style="font-size:.75rem;cursor:pointer">詳細內容</summary><div class="muted" style="font-size:.75rem;word-break:break-all">${esc(x.fn)}　${esc(x.detail)}</div>${opBeforeHtml(x.before)}</details>${x.before ? '<div style="font-size:.72rem;color:var(--blue,#2563eb)">📸 已保存修改前資料，可還原</div>' : ''}</td>
       <td class="nw">${chip(x.result)}<div class="muted" style="font-size:.75rem">${(x.ms / 1000).toFixed(1)} 秒</div></td><td>${esc(x.msg)}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="card empty">沒有符合的紀錄</div>');
 }
