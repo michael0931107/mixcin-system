@@ -2143,6 +2143,8 @@
               <div class="col-md-3 d-flex gap-2"><button type="submit" class="btn btn-mixcin flex-grow-1">儲存任務</button><button type="button" class="btn btn-line" onclick="resetTaskForm()">清空</button></div>
             </form>
             </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 my-2 small" style="color:var(--mx-muted)"><span>每天晚上 8 點 AI 會評估「進行中」的完成度並推播給行政；最後要不要過審由您決定。</span>
+              <button type="button" class="btn btn-sm btn-line ms-auto" onclick="runTaskReview(this)"><i class="bi bi-robot me-1"></i>現在評估一次</button></div>
             <div id="staffTaskList"></div>
           </div>
 
@@ -3116,6 +3118,7 @@
       getLineStatus: ['idToken'],
       setLineSecrets: ['lineToken', 'aiKey', 'idToken'],
       runLineDigestNow: ['idToken'],
+      runTaskReviewNow: ['idToken'],
       setGroupTaskDone: ['taskId', 'idToken']
     };
 
@@ -6266,6 +6269,7 @@
                         <span class="cp-unit">米幣</span>
                       </span>` : `<span class="tag ${x.status === '成功' ? 'tag-soft' : 'tag-line'}">${esc(x.status)}</span>`}</span>
                     ${x.status === '進行中' ? `<button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button>` : ''}
+                    ${x.review ? `<div class="small w-100 mt-1" style="line-height:1.5"><span class="tag ${({ '通過': 'tag-soft', '邊緣': 'tag-gold', '未完成': 'tag-red' })[x.review.verdict] || 'tag-line'} me-1">AI：${esc(x.review.verdict)}</span><span style="color:var(--mx-muted)">${esc(x.review.reason)}</span></div>` : ''}
                   </div>`).join('')}</div></div>`;
               })() : ''}
             </div>`).join('') : '<div class="board-empty">還沒有任務</div>';
@@ -6273,6 +6277,12 @@
         .catch(err => toast(errMsg(err), true));
     }
 
+    function runTaskReview(btn) {
+      setBusy(btn, true, '評估中…');
+      gasApi('runTaskReviewNow', idToken).then(r => { toast(`評估完成：通過 ${r.pass || 0}、邊緣 ${r.edge || 0}、未完成 ${r.fail || 0}、需人工 ${r.manual || 0}`); return gasApi('listTasks', '', idToken); })
+        .then(() => loadStaffTasksDirect()).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
+    }
+    function loadStaffTasksDirect() { const a = window.api; window.api = (fn, ...x) => fn === 'listTasks' ? gasApi(fn, ...x) : a(fn, ...x); try { loadStaffTasks(); } finally { window.api = a; } }
     function editTask(id) {
       const t = staffTasks.find(x => x.id === id);
       if (!t) return;
