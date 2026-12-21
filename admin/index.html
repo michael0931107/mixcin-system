@@ -382,8 +382,8 @@
     #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 99; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
     .toast { background: var(--ink); color: #fff; padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: pop .25s ease; max-width: 90vw; }
     .toast.ok { background: var(--green); } .toast.err { background: var(--red); }
-    #busyPill { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 98; background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 999px; font-weight: 700; font-size: .88rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); display: none; align-items: center; gap: 9px; }
-    #busyPill.on { display: flex; animation: pop .2s ease; }
+    #jobPill { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 98; background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 999px; font-weight: 700; font-size: .88rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); display: none; align-items: center; gap: 9px; border: 0; cursor: pointer; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: inherit; }
+    #jobPill.on { display: flex; animation: pop .2s ease; }
     .spin-dot { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
     .item.bk-busy { opacity: .75; pointer-events: none; }
     .bk-busy-note { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
@@ -577,38 +577,111 @@ function toast(msg, type) {
 }
 
 /** 呼叫後端：自動帶 token，逾時自動登出 */
-function rawApi(fn, args) {
-  return fetch(CONFIG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+function rawApi(fn, args, label) {
+  return fetch(CONFIG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(label ? { fn, args, label } : { fn, args }) })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
 
-/* 寫入動作進行中：畫面上方顯示「處理中…（已等 N 秒）」，避免以為沒反應 */
-const BUSY = { n: 0, t0: 0, timer: null, label: '' };
-function busyStart(label) {
-  BUSY.n++; if (BUSY.n > 1) return;
-  BUSY.t0 = Date.now(); BUSY.label = label || '處理中';
-  let el = document.getElementById('busyPill');
-  if (!el) { el = document.createElement('div'); el.id = 'busyPill'; document.body.appendChild(el); }
-  const draw = () => { const sec = Math.floor((Date.now() - BUSY.t0) / 1000); el.innerHTML = `<span class="spin-dot"></span>${esc(BUSY.label)}…${sec >= 2 ? `（${sec} 秒）` : ''}`; };
-  draw(); clearInterval(BUSY.timer);
-  BUSY.timer = setInterval(() => { draw(); if (Date.now() - BUSY.t0 > 350) el.classList.add('on'); }, 250);
+/* ================================================================
+ *  背景處理：操作端先放行，系統在背景處理；處理好用通知告訴你
+ *  ‧ 每個寫入動作都是一個「工作」，畫面上方顯示「背景處理中 N 項」
+ *  ‧ 完成／失敗跳通知（有開推播就跳手機／電腦通知）
+ *  ‧ 每一筆都記在伺服器的「系統操作日誌」
+ * ================================================================ */
+const API_READ = /^admin(List|Get|Course(Fin|Music|Image)$|ClosePhotos|FinanceReport|Bootstrap|LoginGoogle|Logout|PublishNow)/;
+const API_LABEL = {
+  adminApproveBooking: '核准場租', adminCancelBooking: '取消場租', adminDeleteBooking: '刪除場租', adminCreateBooking: '登記場租', adminUpdateBooking: '修改場租',
+  adminSaveCourse: '儲存課程', adminDeleteCourse: '刪除課程', adminEndCourse: '課程結束', adminExtendCourse: '延長課程', adminSaveCourseFin: '儲存學費與師資',
+  adminSetVideoStage: '更新結業影片', adminSaveShoot: '儲存結業拍／服裝', adminSaveCourseMusic: '課程音樂', adminSaveSubs: '儲存代課',
+  adminSaveShift: '儲存班表', adminDeleteShift: '刪除班表', adminCopyShiftWeek: '複製班表', adminSwapShift: '換班', adminReviewShiftSwap: '審核換班', adminUndoShiftSwap: '撤銷換班', adminSyncShifts: '同步班表',
+  adminToggleTask: '每日工作打勾', adminSaveClosePhoto: '閉館照片', adminSaveTaskTemplate: '工作範本', adminSaveWorklog: '工作日誌',
+  adminSaveEvent: '儲存活動', adminDeleteEvent: '刪除活動', adminSaveAdmin: '儲存帳號', adminDeleteAdmin: '刪除帳號',
+  adminPostBoard: '布告欄', adminReplyBoard: '布告欄回覆', adminDeleteBoard: '刪除留言', adminDeleteBoardReply: '刪除回覆',
+  adminConfirmEnroll: '確認報名', adminSaveSettings: '系統設定'
+};
+const JOBS = { list: [], seq: 0 };
+function jobLabelFor(fn, args) {
+  const base = API_LABEL[fn] || ('系統處理（' + fn.replace(/^admin/, '') + '）');
+  const a0 = args && args[0];
+  let tag = '';
+  if (typeof a0 === 'string' && /^[A-Z]{2,3}-\d/.test(a0)) {
+    const b = (CACHE.bookings || []).find(x => x.id === a0), c = (CACHE.courses || []).find(x => x.id === a0);
+    tag = b ? `${b.name} ${b.date.slice(5)}` : c ? c.name : a0;
+  } else if (a0 && typeof a0 === 'object') tag = a0.name || a0.title || '';
+  return base + (tag ? '｜' + String(tag).slice(0, 30) : '');
 }
-function busyEnd() {
-  BUSY.n = Math.max(0, BUSY.n - 1); if (BUSY.n) return;
-  clearInterval(BUSY.timer); const el = document.getElementById('busyPill'); if (el) el.classList.remove('on');
+function jobStart(fn, args) {
+  const job = { id: 'J' + (++JOBS.seq), fn, label: jobLabelFor(fn, args), t0: Date.now(), status: 'run', msg: '' };
+  JOBS.list.unshift(job); JOBS.list.length = Math.min(JOBS.list.length, 60);
+  renderJobPill();
+  return job;
 }
-const API_READ = /^admin(List|Get|Course(Fin|Music|Image)$|ClosePhotos|FinanceReport|Bootstrap|LoginGoogle|Logout)/;
+function jobEnd(job, status, msg) {
+  job.status = status; job.msg = msg || ''; job.t1 = Date.now();
+  renderJobPill();
+  const secs = (job.t1 - job.t0) / 1000;
+  // 很快就做完的（例如打勾）不打擾；超過 2 秒、或你已經切到別的地方，才跳通知
+  if (status !== 'ok' || secs >= 2 || document.hidden) pushNotify(job);
+  if (S.view === 'oplog') renderOpLogJobs();
+}
+function pushNotify(job) {
+  const title = job.status === 'ok' ? `✅ ${job.label}：完成` : job.status === 'warn' ? `⚠️ ${job.label}：需要你確認` : `❌ ${job.label}：失敗`;
+  const body = job.msg || (job.status === 'ok' ? '處理完成' : '');
+  if (job.status === 'ok' && !document.hidden) toast(title.replace('✅ ', '') + (job.msg ? '　' + job.msg : ''), 'ok');
+  try {
+    if (window.Notification && Notification.permission === 'granted') {
+      const n = new Notification(title, { body, tag: job.id, icon: 'https://michael0931107.github.io/mixcin-system/forum_lobby.svg' });
+      n.onclick = () => { window.focus(); if (job.status !== 'ok') go('oplog'); n.close(); };
+    }
+  } catch (e) {}
+}
+function askNotify() {
+  if (!window.Notification) { toast('這個瀏覽器不支援推播通知', 'err'); return; }
+  Notification.requestPermission().then(p => { toast(p === 'granted' ? '已開啟推播通知' : '沒有開啟推播通知（可以到瀏覽器設定允許）', p === 'granted' ? 'ok' : 'err'); renderJobPill(); if (S.view === 'oplog') viewOpLog(); });
+}
+function renderJobPill() {
+  let el = document.getElementById('jobPill');
+  if (!el) { el = document.createElement('button'); el.id = 'jobPill'; el.type = 'button'; el.setAttribute('data-act', 'jobPanel'); document.body.appendChild(el); }
+  const run = JOBS.list.filter(j => j.status === 'run');
+  if (!run.length) { el.classList.remove('on'); clearInterval(JOBS.timer); JOBS.timer = null; return; }
+  const draw = () => {
+    const r = JOBS.list.filter(j => j.status === 'run'); if (!r.length) return;
+    const sec = Math.floor((Date.now() - r[r.length - 1].t0) / 1000);
+    el.innerHTML = `<span class="spin-dot"></span>背景處理中 ${r.length} 項${r.length === 1 ? '：' + esc(r[0].label) : ''}${sec >= 2 ? `（${sec} 秒）` : ''}`;
+  };
+  draw(); el.classList.add('on');
+  if (!JOBS.timer) JOBS.timer = setInterval(draw, 500);
+}
+function jobPanel() {
+  const perm = window.Notification ? Notification.permission : 'unsupported';
+  openModal('背景處理', `
+    ${perm === 'default' ? `<div class="banner" style="margin-bottom:12px">🔔 開啟推播通知後，處理完成時手機／電腦會跳通知。<button type="button" class="btn btn-red btn-sm" data-act="askNotify" style="margin-left:8px">開啟推播通知</button></div>` : ''}
+    ${perm === 'denied' ? '<div class="banner" style="margin-bottom:12px">推播通知被瀏覽器封鎖了，要到瀏覽器的網站設定改成「允許」。</div>' : ''}
+    ${jobListHtml(JOBS.list)}`, { wide: true, buttons: '<button type="button" class="btn btn-ghost" data-act="go" data-id="oplog">📋 系統操作日誌</button><button type="button" class="btn btn-ghost" data-act="closeModal">關閉</button>' });
+}
+function jobListHtml(list) {
+  if (!list.length) return '<div class="empty">這次登入還沒有背景處理的工作</div>';
+  const chip = j => j.status === 'run' ? '<span class="chip chip-yellow">處理中</span>' : j.status === 'ok' ? '<span class="chip chip-green">完成</span>' : j.status === 'warn' ? '<span class="chip chip-yellow">需要確認</span>' : '<span class="chip chip-red">失敗</span>';
+  const t = ms => new Date(ms).toTimeString().slice(0, 8);
+  return `<table class="tbl m-cards"><thead><tr><th>時間</th><th>動作</th><th>狀態</th><th>結果</th></tr></thead><tbody>${list.map(j => `<tr>
+    <td class="num nw">${t(j.t0)}</td><td class="m-full"><b>${esc(j.label)}</b></td>
+    <td class="nw">${chip(j)}<div class="muted" style="font-size:.75rem">${j.t1 ? ((j.t1 - j.t0) / 1000).toFixed(1) + ' 秒' : Math.floor((Date.now() - j.t0) / 1000) + ' 秒…'}</div></td>
+    <td>${esc(j.msg || '')}</td></tr>`).join('')}</tbody></table>`;
+}
+window.addEventListener('beforeunload', e => { if (JOBS.list.some(j => j.status === 'run')) { e.preventDefault(); e.returnValue = ''; } });
+
 function api(fn, ...args) {
-  const write = !API_READ.test(fn);
-  if (write) busyStart(API_BUSY_LABEL[fn]);
-  const done = v => { if (write) busyEnd(); return v; };
-  const fail = e => { if (write) busyEnd(); throw e; };
-  return apiRaw_(fn, args).then(done, fail);
+  if (API_READ.test(fn)) return apiRaw_(fn, args);
+  const job = jobStart(fn, args);
+  return apiRaw_(fn, args, job.label).then(r => {
+    const warn = r && r.conflicts && r.conflicts.length && !r.count;
+    jobEnd(job, warn ? 'warn' : 'ok', warn ? '時段有衝突，等你確認' : (r && r.message) || '');
+    return r;
+  }, e => { jobEnd(job, 'err', (e && e.message) || '連線錯誤'); throw e; });
 }
-const API_BUSY_LABEL = { adminApproveBooking: '核准中，正在更新日曆並寄確認信', adminCancelBooking: '取消中，正在釋出日曆時段', adminCreateBooking: '登記中', adminUpdateBooking: '更新中', adminSaveCourse: '儲存課程中，正在同步日曆', adminSaveShift: '儲存班表中', adminSwapShift: '送出換班中', adminSaveCourseMusic: '上傳中', adminSaveClosePhoto: '上傳照片中' };
-function apiRaw_(fn, args) {
-  return rawApi(fn, [S.token, ...args]).then(res => {
-    if (res && res.expired) return reloginSilently().then(() => apiRaw_(fn, args));
+function apiRaw_(fn, args, label) {
+  return rawApi(fn, [S.token, ...args], label).then(res => {
+    if (res && res.expired) return reloginSilently().then(() => apiRaw_(fn, args, label));
     if (res && res.success === false) { toast(res.message || '操作失敗', 'err'); throw res; }
     return res || {};
   }, err => { toast('連線錯誤：' + (err && err.message || err), 'err'); throw err; });
@@ -658,6 +731,7 @@ const VIEWS = [
   { id: 'enrolls', name: '期課報名', icon: 'bookings' },
   { id: 'students', name: '學員資料', icon: 'students' },
   { id: 'events', name: '活動紀錄', icon: 'events' },
+  { id: 'oplog', name: '系統操作日誌', icon: 'worklog' },
   { id: 'settings', name: '系統設定', icon: 'settings' }
 ];
 
@@ -883,8 +957,42 @@ function go(view) {
   const v = VIEWS.find(x => x.id === view) || VIEWS[0];
   $('#pageTitle').textContent = v.name; $('#pageSub').textContent = ''; $('#pageActions').innerHTML = '';
   $('#view').innerHTML = '<div class="loading">載入中…</div>';
-  ({ dashboard: viewDashboard, board: viewBoard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, enrolls: viewEnrolls, videos: viewVideos, reports: viewReports, finance: viewFinance, parts: viewParts, events: viewEvents, settings: viewSettings })[view]();
+  ({ dashboard: viewDashboard, board: viewBoard, tasks: viewTasks, worklog: viewWorklog, shifts: viewShifts, bookings: viewBookings, courses: viewCourses, students: viewStudents, enrolls: viewEnrolls, videos: viewVideos, reports: viewReports, finance: viewFinance, parts: viewParts, events: viewEvents, oplog: viewOpLog, settings: viewSettings })[view]();
   window.scrollTo(0, 0);
+}
+/* 背景處理完成時，原本的程式可能會「重畫某一頁」；如果你已經切到別頁，就不要把畫面搶回去 */
+[['dashboard', 'viewDashboard'], ['board', 'viewBoard'], ['tasks', 'viewTasks'], ['worklog', 'viewWorklog'], ['shifts', 'viewShifts'], ['bookings', 'viewBookings'], ['courses', 'viewCourses'],
+ ['students', 'viewStudents'], ['enrolls', 'viewEnrolls'], ['videos', 'viewVideos'], ['reports', 'viewReports'], ['finance', 'viewFinance'], ['parts', 'viewParts'], ['events', 'viewEvents'], ['settings', 'viewSettings']]
+  .forEach(([k, n]) => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function () { if (S.view !== k) return; return f.apply(this, arguments); }; });
+
+/* ================================================================
+ *  系統操作日誌：每一個寫入動作（誰、什麼時候、做了什麼、成功或失敗）
+ * ================================================================ */
+const OPLOG_UI = { f: 'all', q: '' };
+function viewOpLog() {
+  const perm = window.Notification ? Notification.permission : 'unsupported';
+  setHead('每一個新增、修改、刪除都會記在這裡；背景處理失敗時來這裡看原因', `${perm === 'default' ? '<button class="btn btn-red btn-sm" data-act="askNotify">🔔 開啟推播通知</button>' : ''}<button class="btn btn-ghost btn-sm" data-act="go" data-id="oplog">重新整理</button>`);
+  $('#view').innerHTML = `<div class="card" style="margin-bottom:16px"><div class="card-title">這次登入的背景處理</div><div id="opJobs"></div></div>
+    <div class="card row" style="margin-bottom:16px">
+      <div class="seg">${[['all', '全部'], ['err', '失敗'], ['warn', '待確認']].map(([k, n]) => `<button data-act="opFilter" data-id="${k}" class="${OPLOG_UI.f === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <span class="spacer"></span><input class="input" style="width:230px;height:36px" id="opQ" placeholder="搜尋人名 / 動作 / 單號" value="${esc(OPLOG_UI.q)}">
+    </div><div id="opBody"><div class="loading">載入中…</div></div>`;
+  renderOpLogJobs();
+  $('#opQ').addEventListener('input', e => { OPLOG_UI.q = e.target.value; renderOpLog(); });
+  api('adminListOpLog', { limit: 800 }).then(r => { CACHE.oplog = r; renderOpLog(); }).catch(() => { const b = $('#opBody'); if (b) b.innerHTML = '<div class="card empty">讀取失敗</div>'; });
+}
+function renderOpLogJobs() { const el = $('#opJobs'); if (el) el.innerHTML = jobListHtml(JOBS.list.slice(0, 15)); }
+function renderOpLog() {
+  const box = $('#opBody'); if (!box || !CACHE.oplog) return;
+  const q = OPLOG_UI.q.trim().toLowerCase();
+  const list = (CACHE.oplog.items || []).filter(x => (OPLOG_UI.f === 'all' || (OPLOG_UI.f === 'err' ? x.result === '失敗' : x.result === '待確認'))
+    && (!q || [x.by, x.label, x.fn, x.detail, x.msg].some(v => String(v || '').toLowerCase().includes(q))));
+  const chip = r => r === '成功' ? '<span class="chip chip-green">成功</span>' : r === '待確認' ? '<span class="chip chip-yellow">待確認</span>' : '<span class="chip chip-red">失敗</span>';
+  box.innerHTML = `<div class="muted" style="margin-bottom:8px">${CACHE.oplog.all ? '全部人員' : '只顯示你自己的操作'}・共 ${list.length} 筆</div>` + (list.length ? `<div class="card" style="padding:0"><table class="tbl m-cards"><thead><tr><th>時間</th><th>操作人</th><th>動作</th><th>結果</th><th>訊息</th></tr></thead><tbody>
+    ${list.slice(0, 500).map(x => `<tr><td class="num nw">${esc(x.at.slice(5, 16))}</td><td class="nw">${esc(x.by)}</td>
+      <td class="m-full"><b>${esc(x.label || API_LABEL[x.fn] || x.fn)}</b><details style="margin-top:2px"><summary class="muted" style="font-size:.75rem;cursor:pointer">詳細內容</summary><div class="muted" style="font-size:.75rem;word-break:break-all">${esc(x.fn)}　${esc(x.detail)}</div></details></td>
+      <td class="nw">${chip(x.result)}<div class="muted" style="font-size:.75rem">${(x.ms / 1000).toFixed(1)} 秒</div></td><td>${esc(x.msg)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="card empty">沒有符合的紀錄</div>');
 }
 function setHead(sub, actions) { $('#pageSub').textContent = sub || ''; $('#pageActions').innerHTML = actions || ''; }
 
@@ -3359,8 +3467,11 @@ function openModal(title, body, opt) {
     if (!opt.onSubmit) return closeModal();
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '處理中…';
     const fd = {}; new FormData(form).forEach((v, k) => { fd[k] = v; });
-    Promise.resolve(opt.onSubmit(fd, form)).then(() => { if (root.contains(form)) closeModal(); })
-      .catch(() => { if (root.contains(form)) { btn.disabled = false; btn.textContent = opt.submit || '確定'; } });
+    let settled = false;
+    Promise.resolve(opt.onSubmit(fd, form)).then(() => { settled = true; if (root.contains(form)) closeModal(); })
+      .catch(() => { settled = true; if (root.contains(form)) { btn.disabled = false; btn.textContent = opt.submit || '確定'; } });
+    // 0.7 秒還沒好＝已送到伺服器在處理：先關掉視窗讓你做別的事，好了會通知
+    if (!opt.wait) setTimeout(() => { if (!settled && root.contains(form)) { closeModal(); toast('已送出，系統在背景處理，好了會通知你'); } }, 700);
   });
   const first = form.querySelector('.modal-b input, .modal-b textarea'); if (first) first.focus();
 }
@@ -3426,6 +3537,9 @@ document.addEventListener('click', e => {
     swapLog: () => swapLog(),
     swapUndo: () => swapUndo(id),
     swapApprove: () => swapReview(id, 'approve'),
+    jobPanel: () => jobPanel(),
+    askNotify: () => askNotify(),
+    opFilter: () => { OPLOG_UI.f = id; document.querySelectorAll('[data-act=opFilter]').forEach(b => b.classList.toggle('on', b === el)); renderOpLog(); },
     swapReject: () => swapReview(id, 'reject'),
     swapWithdraw: () => swapReview(id, 'withdraw'),
     exportShifts: () => exportShifts(),
