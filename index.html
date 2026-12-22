@@ -2165,6 +2165,8 @@
               <div class="col-4 col-md-3"><label class="form-label">成功 +分</label><input type="number" class="form-control" id="taskRewardInput" min="0" value="1"></div>
               <div class="col-4 col-md-3"><label class="form-label">失敗 −分</label><input type="number" class="form-control" id="taskPenaltyInput" min="0" value="0"></div>
               <div class="col-4 col-md-3"><label class="form-label">名額（0=不限）</label><input type="number" class="form-control" id="taskMaxInput" min="0" value="0"></div>
+              <div class="col-md-6"><label class="form-label">綁定外部報名</label><select class="form-select" id="taskSignupInput"><option value="">無（一般任務）</option><option value="zombie1227">喪屍老爸 × MIXCIN 見面會｜KPOP 隨播即跳（12/27 P1／P2）</option></select>
+                <div class="small" style="color:var(--mx-muted)">綁定後團員按「報名」在系統內填表，資料會直接送進報名網站，並自動承接任務。</div></div>
               <div class="col-12"><label class="small d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" id="taskRepeatInput">可重複承接（每次結算完，同一位團員可以再接一次）</label>
                 <div class="small" style="color:var(--mx-muted)">截止日留空＝沒有期限。</div></div>
               <div class="col-md-3 d-flex gap-2"><button type="submit" class="btn btn-mixcin flex-grow-1">儲存任務</button><button type="button" class="btn btn-line" onclick="resetTaskForm()">清空</button></div>
@@ -2493,6 +2495,15 @@
         <div id="cvList"></div>
       </div>
     </div></div>
+  </div>
+  <div class="modal fade" id="taskSignupModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-head-dark d-flex justify-content-between align-items-start"><div><div class="small mb-1" style="opacity:.85">任務報名</div><h5 class="fw-bold m-0" id="tsTitle">活動報名</h5></div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button></div>
+        <div class="modal-body px-4" id="tsBody"></div>
+      </div>
+    </div>
   </div>
   <div class="modal fade" id="bigLeaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -3180,6 +3191,8 @@
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken', 'fileAt'],
       decideBigLeave: ['leaveId', 'approve', 'idToken'],
       deleteTask: ['taskId', 'idToken'],
+      getTaskSignup: ['taskId', 'asNo', 'idToken'],
+      taskSignup: ['taskId', 'asNo', 'form', 'idToken'],
       deleteEvent: ['eventId', 'idToken'],
       runMonthlyReward: ['ym', 'dryRun', 'idToken'],
       setupMonthlyReward: ['idToken'],
@@ -5224,7 +5237,10 @@
             const full = t.maxTakers > 0 && t.takerCount >= t.maxTakers;
             let action = '';
             const again = t.repeat && t.myStatus && t.myStatus !== '進行中';
-            if (t.myStatus && !again) action = `<span class="tag ${t.myStatus === '成功' ? 'tag-gold' : t.myStatus === '失敗' ? 'tag-gray' : t.myStatus === '已回報' ? 'tag-line' : 'tag-soft'}">${t.myStatus === '已回報' ? '已回報・等待審核' : esc(t.myStatus)}</span>`;
+            const sgDone = t.signup && /序號/.test(t.myReport || '');
+            if (t.signup && open && me() && !sgDone && t.myStatus !== '成功' && t.myStatus !== '失敗' && (!full || t.myStatus)) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="openTaskSignup('${esc(t.id)}')"><i class="bi bi-pencil-square me-1"></i>${t.myStatus ? '填寫報名' : '報名＋承接'}</button>`;
+            else if (sgDone) action = '<span class="tag tag-gold">已報名</span>';
+            else if (t.myStatus && !again) action = `<span class="tag ${t.myStatus === '成功' ? 'tag-gold' : t.myStatus === '失敗' ? 'tag-gray' : t.myStatus === '已回報' ? 'tag-line' : 'tag-soft'}">${t.myStatus === '已回報' ? '已回報・等待審核' : esc(t.myStatus)}</span>`;
             else if (open && me() && !full) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="acceptTaskUi('${esc(t.id)}', ${t.penalty})">${again ? '再承接一次' : '承接任務'}</button>`;
             else if (full) action = '<span class="tag tag-gray">名額已滿</span>';
             return `<div class="task-card ${open ? '' : 'closed'}">
@@ -5236,7 +5252,10 @@
               <div class="task-pts"><span class="tag tag-gold">成功 +${t.reward}</span>${t.penalty ? `<span class="tag tag-soft">失敗 −${t.penalty}</span>` : ''}
                 <span class="tag tag-line">${t.takerCount}${t.maxTakers ? ' / ' + t.maxTakers : ''} 人承接</span></div>
               <div style="white-space:pre-wrap;color:var(--mx-slate)">${esc(t.description)}</div>
-              ${(t.myStatus === '進行中' || t.myStatus === '已回報') && me() ? `<div class="mt-2">
+              ${t.signup ? `<div class="notice mt-2"><i class="bi bi-calendar-event"></i><div><b>${esc(t.signup.title)}</b>・${esc(t.signup.date.slice(5).replace('-', '/'))}（日）${esc(t.signup.place)}
+                ${t.signup.sessions.map(s => `<div class="small"><b>${esc(s.label)}</b> ${esc(s.time)}（${esc(s.checkin)} 前報到）</div>`).join('')}
+                ${sgDone ? `<div class="small mt-1" style="color:var(--mx-red);font-weight:700">✅ ${esc(t.myReport)}</div>` : '<div class="small mt-1" style="color:var(--mx-muted)">在這裡報名就會直接送進活動報名網站，不用另外再填。</div>'}</div></div>` : ''}
+              ${(t.myStatus === '進行中' || t.myStatus === '已回報') && me() && !t.signup ? `<div class="mt-2">
                 <button type="button" class="btn btn-sm ${t.myStatus === '進行中' ? 'btn-mixcin' : 'btn-line'}" onclick="toggleTaskReport('${esc(t.id)}')"><i class="bi bi-send-check me-1"></i>${t.myStatus === '進行中' ? '回報完成' : '修改回報內容'}</button>
                 <div class="d-none mt-2" id="trep-${esc(t.id)}">
                   <textarea class="form-control mb-2" rows="3" maxlength="1000" placeholder="寫下你完成了什麼，例如：已經在我的檔案寫好自我介紹／在討論區開了「○○」的討論串／影片連結…">${esc(t.myReport || '')}</textarea>
@@ -5258,6 +5277,58 @@
         : '<div class="board-empty">近期沒有活動</div>';
     }
 
+    // 綁定外部報名的任務：在系統內填表 → 送進報名網站 → 自動承接
+    let tsTask = '';
+    function openTaskSignup(id) {
+      tsTask = id;
+      const m = document.getElementById('taskSignupModal');
+      document.getElementById('tsBody').innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>讀取場次與名額…</div>';
+      bootstrap.Modal.getOrCreateInstance(m).show();
+      gasApi('getTaskSignup', id, currentNo, idToken).then(d => {
+        if (d.done) { document.getElementById('tsBody').innerHTML = `<div class="notice"><i class="bi bi-check-circle-fill"></i><div>${esc(d.done)}</div></div>`; return; }
+        const p = d.prefill || {};
+        const bd = (p.birth || '').split('-').map((x, i) => i ? x.padStart(2, '0') : x).join('-');
+        document.getElementById('tsTitle').textContent = d.title;
+        document.getElementById('tsBody').innerHTML = `
+          <div class="small mb-2" style="color:var(--mx-muted)">${esc(d.date.replace(/-/g, '/'))}（日）${esc(d.place)}・每場 50 人，兩場只能報一場</div>
+          <label class="form-label fw-bold">選擇場次 *</label>
+          <div class="d-flex flex-column gap-2 mb-3">${d.sessions.map(s => `<label class="d-flex align-items-center gap-2 p-2" style="border:1.5px solid #e6ded2;border-radius:12px;${s.left ? '' : 'opacity:.5'}">
+            <input type="radio" name="tsSes" value="${esc(s.id)}" class="form-check-input m-0" ${s.left ? '' : 'disabled'}>
+            <div class="flex-grow-1"><b>${esc(s.label)}　${esc(s.time)}</b><div class="small" style="color:var(--mx-muted)">${esc(s.checkin)} 前報到</div></div>
+            <span class="tag ${s.left ? 'tag-gold' : 'tag-gray'}">${s.left ? '剩 ' + s.left + ' 位' : '額滿'}</span></label>`).join('')}</div>
+          <div class="row g-2">
+            <div class="col-6"><label class="form-label">姓名 *</label><input class="form-control" id="tsName" maxlength="30" value="${esc(p.name || '')}"></div>
+            <div class="col-6"><label class="form-label">出生年月日 *</label><input type="date" class="form-control" id="tsBirth" min="1920-01-01" value="${esc(bd)}"></div>
+            <div class="col-6"><label class="form-label">手機號碼 *</label><input type="tel" inputmode="numeric" class="form-control" id="tsPhone" maxlength="10" placeholder="0912345678" value="${esc(p.phone || '')}"><div class="small" style="color:var(--mx-muted)">當天報到核對用</div></div>
+            <div class="col-6"><label class="form-label">Email</label><input type="email" class="form-control" id="tsEmail" maxlength="80" value="${esc(p.email || '')}"></div>
+            <div class="col-12"><label class="form-label">IG 帳號</label><input class="form-control" id="tsIg" maxlength="40" value="${esc(p.ig || '')}" placeholder="選填"></div>
+          </div>
+          <label class="small d-flex gap-2 mt-3"><input type="checkbox" class="form-check-input m-0 mt-1" id="tsAgree">我已了解：報名以姓名、出生年月日、手機核對，每人限報一場，須於場次開始前 1 小時完成報到。</label>
+          <button type="button" class="btn btn-mixcin w-100 mt-3" id="tsBtn" onclick="submitTaskSignup()">送出報名</button>
+          <div class="small text-center mt-2" style="color:var(--mx-muted)">資料會直接送進<a href="${esc(d.site)}" target="_blank" rel="noopener">活動報名網站</a>，並自動承接這個任務</div>`;
+      }).catch(err => { document.getElementById('tsBody').innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function submitTaskSignup() {
+      const ses = document.querySelector('input[name=tsSes]:checked');
+      if (!ses) return toast('請選擇場次', true);
+      const v = id => document.getElementById(id).value.trim();
+      const form = { session: ses.value, name: v('tsName'), birth: v('tsBirth'), phone: v('tsPhone').replace(/\D/g, ''), email: v('tsEmail'), ig: v('tsIg') };
+      if (form.name.length < 2) return toast('請填寫姓名', true);
+      if (!form.birth) return toast('請填寫出生年月日', true);
+      if (!/^09\d{8}$/.test(form.phone)) return toast('手機號碼請填 09 開頭 10 碼', true);
+      if (!document.getElementById('tsAgree').checked) return toast('請勾選同意報名須知', true);
+      const btn = document.getElementById('tsBtn');
+      setBusy(btn, true, '報名中…');
+      gasApi('taskSignup', tsTask, currentNo, form, idToken).then(r => {
+        document.getElementById('tsBody').innerHTML = `<div class="text-center py-3"><div style="font-size:42px">🎉</div><div class="fw-bold fs-5">報名成功！</div>
+          <div class="mt-2">序號 <b style="color:var(--mx-red);font-size:22px">${esc(r.ticket)}</b></div>
+          <div class="small mt-1">12/27（日）${esc(r.time)}・<b>${esc(r.checkin)} 前報到</b></div>
+          <div class="small mt-2" style="color:var(--mx-muted)">已自動承接任務，序號也存在任務卡上。</div></div>`;
+        toast('報名成功，序號 ' + r.ticket);
+        try { pfClear && pfClear(); } catch (e) {}
+        loadTasks();
+      }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
     function toggleTaskReport(id) { const b = document.getElementById('trep-' + id); if (!b) return; b.classList.toggle('d-none'); if (!b.classList.contains('d-none')) b.querySelector('textarea').focus(); }
     function submitTaskReport(id, btn) {
       const ta = document.getElementById('trep-' + id).querySelector('textarea'), text = ta.value.trim();
@@ -6492,6 +6563,7 @@
       document.getElementById('taskPenaltyInput').value = t.penalty;
       document.getElementById('taskMaxInput').value = t.maxTakers;
       document.getElementById('taskRepeatInput').checked = !!t.repeat;
+      document.getElementById('taskSignupInput').value = t.signup ? t.signup.key : '';
       document.getElementById('taskForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
@@ -6519,7 +6591,8 @@
         reward: document.getElementById('taskRewardInput').value,
         penalty: document.getElementById('taskPenaltyInput').value,
         maxTakers: document.getElementById('taskMaxInput').value,
-        repeat: document.getElementById('taskRepeatInput').checked
+        repeat: document.getElementById('taskRepeatInput').checked,
+        signup: document.getElementById('taskSignupInput').value
       };
       if (!task.title) return toast('請填寫任務名稱', true);
       api('saveTask', task, idToken)
