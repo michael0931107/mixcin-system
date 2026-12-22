@@ -3179,6 +3179,8 @@
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken', 'fileAt'],
       decideBigLeave: ['leaveId', 'approve', 'idToken'],
+      deleteTask: ['taskId', 'idToken'],
+      deleteEvent: ['eventId', 'idToken'],
       runMonthlyReward: ['ym', 'dryRun', 'idToken'],
       setupMonthlyReward: ['idToken'],
       listCharUnlock: ['idToken'],
@@ -6435,6 +6437,7 @@
                 <div><b>${esc(t.title)}</b> <span class="tag tag-line ms-1">${esc(t.status)}</span>
                   <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'}${t.repeat ? ' · 可重複' : ''} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
                 <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
+                <button class="btn btn-sm btn-line" style="color:var(--mx-red)" onclick="deleteTask('${esc(t.id)}', this)"><i class="bi bi-trash3"></i> 刪除</button>
               </div>
               ${t.takers.length ? (() => {
                 const doing = t.takers.filter(x => x.status === '進行中').length;
@@ -6490,6 +6493,13 @@
       document.getElementById('taskForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
+    function deleteTask(id, btn) {
+      const t = staffTasks.find(x => x.id === id);
+      if (!confirm(`確定刪除任務「${t ? t.title : id}」？\n\n承接紀錄會一起刪除（已發出的米幣不會收回），刪除後無法復原。\n只想暫時不給團員看到，可以改用「編輯 → 狀態：下架」。`)) return;
+      setBusy(btn, true, '刪除中…');
+      api('deleteTask', id, idToken).then(r => { toast('已刪除任務「' + r.title + '」'); if (document.getElementById('taskIdInput').value === id) resetTaskForm(); loadStaffTasks(); })
+        .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
     function resetTaskForm() {
       document.getElementById('taskForm').reset();
       document.getElementById('taskIdInput').value = '';
@@ -7666,6 +7676,17 @@
         ? `<span class="small align-self-center ms-1" style="color:var(--mx-red)"><i class="bi bi-info-circle"></i> 有 ${overdue} 筆已過日期，可按「完結」收起來</span>` : '');
     }
 
+    function deleteEvent(id, btn) {
+      const ev = globalEvents.find(x => x.eventId === id);
+      if (!confirm(`確定刪除活動「${ev ? ev.title : id}」？\n\n會一起刪掉 Google 日曆上的活動和彩排；報名紀錄、相簿與已發的米幣保留。刪除後無法復原。\n只是活動結束了，建議改按「完結」。`)) return;
+      setBusy(btn, true, '刪除中…');
+      api('deleteEvent', id, idToken).then(r => {
+        try { _edHide(); } catch (e) {}
+        globalEvents = globalEvents.filter(x => x.eventId !== id);
+        toast('已刪除活動「' + r.title + '」');
+        renderStaffTable(globalEvents);
+      }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
     function archiveEvent(id, archived, btn) {
       setBusy(btn, true, archived ? '處理中…' : '移回中…');
       api('setEventArchived', id, archived, idToken)
@@ -7967,7 +7988,8 @@
         <button class="btn btn-sm btn-line" onclick="_edHide();editEvent('${esc(id)}')"><i class="bi bi-pencil-square me-1"></i>修正資料</button>
         ${cf.album && cf.album.url ? `<a class="btn btn-sm btn-line" href="${esc(cf.album.url)}" target="_blank" rel="noopener"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
         ${!past && !archived ? `<button class="btn btn-sm btn-line" onclick="sendConfirmMail('${esc(id)}', this)"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
-        <button class="btn btn-sm btn-line" onclick="archiveEvent('${esc(id)}', ${archived ? 'false' : 'true'}, this);_edHide()"><i class="bi ${archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-1"></i>${archived ? '移回進行中' : '完結'}</button>`;
+        <button class="btn btn-sm btn-line" onclick="archiveEvent('${esc(id)}', ${archived ? 'false' : 'true'}, this);_edHide()"><i class="bi ${archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-1"></i>${archived ? '移回進行中' : '完結'}</button>
+        <button class="btn btn-sm btn-line" style="color:var(--mx-red)" onclick="deleteEvent('${esc(id)}', this)"><i class="bi bi-trash3 me-1"></i>刪除</button>`;
       const cell = (k, v) => v ? `<div class="ed-cell"><div class="k">${k}</div><div class="v">${v}</div></div>` : '';
       const pay = cf.payType ? (cf.payType === '有酬' ? `有酬 ${esc(money(cf.payAmount))}` : esc(cf.payType)) : '';
       let money1 = '';
