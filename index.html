@@ -4736,7 +4736,10 @@
 
     function applyLinked(list) {
       {
+          const hadMe = !!me();
           myLinkedList = list || [];
+          // 任務頁如果在團員資料到之前就畫好了，補畫一次（才會出現「承接」「回報完成」按鈕）
+          if (!hadMe && me()) setTimeout(() => { const a = document.querySelector('#mainTab .nav-link.active'); if (a && a.getAttribute('data-bs-target') === '#tab-tasks') loadTasks(); }, 0);
           // 員工可以切回「員工身分」（不代表任何團員）；選擇記在這台裝置
           const staffAs = !!(session && session.isStaff) && myLinkedList.length > 0;
           let pref = null; try { pref = localStorage.getItem('mx_as'); } catch (e) {}
