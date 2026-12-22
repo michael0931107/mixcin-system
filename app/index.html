@@ -6436,8 +6436,10 @@
               <div class="d-flex justify-content-between gap-2">
                 <div><b>${esc(t.title)}</b> <span class="tag tag-line ms-1">${esc(t.status)}</span>
                   <div class="small" style="color:var(--mx-muted)">+${t.reward} / −${t.penalty} · ${t.deadline ? '截止 ' + esc(t.deadline) : '無截止日'}${t.repeat ? ' · 可重複' : ''} · ${t.takerCount}${t.maxTakers ? '/' + t.maxTakers : ''} 人</div></div>
-                <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
-                <button class="btn btn-sm btn-line" style="color:var(--mx-red)" onclick="deleteTask('${esc(t.id)}', this)"><i class="bi bi-trash3"></i> 刪除</button>
+                <div class="d-flex gap-2 align-items-start flex-shrink-0">
+                  <button class="btn btn-sm btn-line" onclick="editTask('${esc(t.id)}')">編輯</button>
+                  <button class="btn btn-sm btn-line" style="color:var(--mx-red)" onclick="deleteTask('${esc(t.id)}', this)"><i class="bi bi-trash3"></i> 刪除</button>
+                </div>
               </div>
               ${t.takers.length ? (() => {
                 const doing = t.takers.filter(x => x.status === '進行中').length;
@@ -6497,7 +6499,8 @@
       const t = staffTasks.find(x => x.id === id);
       if (!confirm(`確定刪除任務「${t ? t.title : id}」？\n\n承接紀錄會一起刪除（已發出的米幣不會收回），刪除後無法復原。\n只想暫時不給團員看到，可以改用「編輯 → 狀態：下架」。`)) return;
       setBusy(btn, true, '刪除中…');
-      api('deleteTask', id, idToken).then(r => { toast('已刪除任務「' + r.title + '」'); if (document.getElementById('taskIdInput').value === id) resetTaskForm(); loadStaffTasks(); })
+      const card = btn.closest('.task-card'); if (card) card.style.opacity = '.45';
+      api('deleteTask', id, idToken).then(r => { toast('已刪除任務「' + r.title + '」'); if (card) card.remove(); staffTasks = staffTasks.filter(x => x.id !== id); if (document.getElementById('taskIdInput').value === id) resetTaskForm(); loadStaffTasksDirect(); })
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     function resetTaskForm() {
