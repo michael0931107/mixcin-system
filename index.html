@@ -2004,14 +2004,14 @@
           <div class="staff-pane" id="sp-class">
           <!-- 點名（大團課＋小團練）：員工帳號會把點名區塊搬到這裡 -->
           <div class="mx-card p-4 mt-4" id="spRcSlot"><div class="mb-2"><div class="eyebrow">Roll Call</div><h4 class="fw-bold m-0">點名與請假</h4>
-            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；每位團員旁邊的「請假」按鈕可以直接幫他請假（不受課前 2 小時限制）。</div>
+            <div class="small mt-1" style="color:var(--mx-muted)">大團課與小團練都由員工在這裡點名、核對請假；每位團員旁邊的「請假」按鈕可以直接幫他請假（不受請假期限限制；理由寫「公假」就是經核准的公假，不影響全勤）。逾期的「請假申請」在下方請假紀錄裡核准。</div>
             <button type="button" class="btn btn-sm btn-line mt-2" onclick="openBigPreview('')"><i class="bi bi-phone me-1"></i>看家長畫面 / 代請假</button></div></div>
           <!-- 大團課出缺勤 -->
           <div class="mx-card p-4 mt-4">
             <div class="mb-3">
               <div class="eyebrow">Weekend Team Class</div>
               <h4 class="fw-bold m-0">大團課出缺勤</h4>
-              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前 2 小時截止）。大團課一律在「點名」頁由系統點名（不走 FitBook），出席每堂 +1 米幣；下課 30 分鐘後沒簽到也沒請假的記曠課並推播家長。</div>
+              <div class="small mt-1" style="color:var(--mx-muted)">每位團員固定一堂大團課。家長在「課程預約」請假（上課前一天 22:00 截止，之後只能送請假申請由教室審核）。大團課一律在「點名」頁由系統點名（不走 FitBook），出席每堂 +1 米幣、當月全勤再 +1（每月 1 號自動結算）；下課 30 分鐘後沒簽到也沒請假的記曠課並推播家長。</div>
             </div>
             <div class="tracker-box mb-3 d-none">
               <div class="row g-2 align-items-end">
@@ -3177,7 +3177,10 @@
       refreshBigPaid: ['idToken'],
       getBook: ['studentNo', 'idToken'], postBook: ['studentNo', 'content', 'idToken', 'target'], postBookClass: ['classId', 'content', 'target', 'idToken'], saveBookEval: ['studentNo', 'score', 'notes', 'idToken'],
       listBookOverview: ['idToken'], setupBookFolders: ['parentUrl', 'idToken'], refreshBookStatus: ['idToken'],
-      gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken'],
+      gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken', 'fileAt'],
+      decideBigLeave: ['leaveId', 'approve', 'idToken'],
+      runMonthlyReward: ['ym', 'dryRun', 'idToken'],
+      setupMonthlyReward: ['idToken'],
       listCharUnlock: ['idToken'],
       setCharUnlock: ['studentNo', 'on', 'idToken'],
       saveStaff: ['staff', 'idToken'],
@@ -6573,7 +6576,7 @@
       const dl = (a && a.deadlines) || [];
       let mine = ((a && a.mine) || []).filter(x => x.kind !== '大團課');
       const nb = myBig && myBig.enrolled && myBig.upcoming && myBig.upcoming.find(x => x.state !== '停課');
-      if (nb) mine.push({ kind: '大團課', date: nb.date, time: (nb.start || myBig.cls.start) + '–' + (nb.end || myBig.cls.end), title: nb.title || myBig.cls.title, where: '', leave: nb.state === '請假' });
+      if (nb) mine.push({ kind: '大團課', date: nb.date, time: (nb.start || myBig.cls.start) + '–' + (nb.end || myBig.cls.end), title: nb.title || myBig.cls.title, where: '', leave: nb.state === '請假' || nb.state === '公假' });
       mine = mine.sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 6);
       card.classList.toggle('d-none', !dl.length && !mine.length);
       const KTAG = { '活動': 'tag-soft', '排練': 'tag-gold', '大團課': 'tag-gray' };
@@ -6586,7 +6589,7 @@
     }
 
     // ---------- 大團課：團員 / 家長 ----------
-    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '曠課': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
+    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '公假': 'tag-gold', '請假申請中': 'tag-line', '曠課': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
     let myBig = null;
     function loadMyBig() {
       const el = document.getElementById('bigCard');
@@ -6607,13 +6610,17 @@
       const row = x => {
         let act = '';
         if (x.state === '請假' && x.canLeave) act = `<button class="btn-mini" onclick="cancelBigLeave('${esc(x.leaveId)}')">取消請假</button>`;
+        else if (x.canCancelApply) act = `<button class="btn-mini" onclick="cancelBigLeave('${esc(x.leaveId)}')">取消申請</button>`;
         else if (x.canLeave) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',false)">請假</button>`;
+        else if (x.canApply) act = `<button class="btn btn-sm btn-line" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}','apply')">送出請假申請</button>`;
         else if (x.canExplain) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',true)">填寫缺席原因</button>`;
         else if (x.status === 'scheduled' && x.state === '未上課') act = '<span class="small" style="color:var(--mx-muted)">已過請假期限</span>';
         return `<div class="board-item">${dateBox(x.date)}
           <div class="flex-grow-1">${multi ? `<div class="small fw-bold">${esc(x.title)} ${esc(x.start)}–${esc(x.end)}</div>` : ''}<span class="tag ${BIG_TAG[x.state] || 'tag-gray'}">${esc(x.state === '未上課' ? '照常上課' : x.state)}</span>
             ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
-            ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}</div>
+            ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}
+            ${x.canApply ? `<div class="small" style="color:var(--mx-muted)">已過請假期限（${esc(x.deadline)}），須送出申請由教室審核</div>` : ''}
+            ${x.state === '請假申請中' ? `<div class="small" style="color:var(--mx-muted)">教室審核中，核准前請當作照常上課</div>` : ''}</div>
           <div class="text-nowrap d-flex flex-column align-items-end gap-1">${act}${x.video ? `<button type="button" class="btn-mini" onclick="openBigVideo('${esc(x.id)}','${esc(x.date)}','${esc(x.title)}')"><i class="bi bi-play-btn-fill me-1"></i>上課影片</button>` : ''}</div></div>`;
       };
       const need = d.past.filter(x => x.canExplain);
@@ -6629,7 +6636,7 @@
           </div>
         </div>
         ${need.length ? `<div class="alert alert-danger py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>有 ${need.length} 堂曠課還沒填原因，請在下方補填。</div>` : ''}
-        <div class="small mb-2" style="color:var(--mx-muted)">不能來請在<b>上課前 ${2} 小時</b>前請假；沒簽到也沒請假會記曠課，並通知家長。</div>
+        <div class="small mb-2" style="color:var(--mx-muted)">不能來請在<b>上課前一天 22:00 前</b>請假；超過時間要送出「請假申請」由教室審核。沒簽到也沒請假會記曠課，並通知家長。當月每堂都出席（公假不影響）另外 +1 全勤米幣。</div>
         <div class="row g-3">
           <div class="col-md-6"><div class="small fw-bold mb-1">接下來的課</div><div class="board-list">${d.upcoming.length ? d.upcoming.map(row).join('') : '<div class="board-empty">沒有排定的課</div>'}</div></div>
           <div class="col-md-6"><div class="small fw-bold mb-1">最近紀錄</div><div class="board-list">${d.past.length ? d.past.map(row).join('') : '<div class="board-empty">還沒有上課紀錄</div>'}</div></div>
@@ -6699,8 +6706,9 @@
       if (bigPrevName) bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).hide();
       document.getElementById('blSid').value = sid;
       document.getElementById('blSub').textContent = (bigPrevName ? bigPrevName + ' · ' : '') + (src && src.cls ? src.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
-      document.getElementById('blHead').textContent = explain ? '填寫缺席原因' : '請假';
-      document.getElementById('blHint').textContent = explain ? '這堂已記為曠課。填寫原因讓老師知道發生什麼事（仍算曠課）。' : '送出後老師就會知道。上課前 2 小時前都可以取消。';
+      document.getElementById('blHead').textContent = explain === 'apply' ? '請假申請' : explain ? '填寫缺席原因' : '請假';
+      document.getElementById('blHint').textContent = explain === 'apply' ? '已過請假期限（上課前一天 22:00），送出後由教室審核，核准才算請假；當日突發或病假請家長同時聯繫教室。'
+        : explain ? '這堂已記為曠課。填寫原因讓老師知道發生什麼事（仍算曠課）。' : '送出後老師就會知道。上課前一天 22:00 前都可以取消。';
       document.getElementById('blReason').value = '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).show();
     }
@@ -6709,12 +6717,12 @@
       if (!reason) return toast('請填寫原因', true);
       api('requestBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, sid, reason, idToken).then(r => {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).hide();
-        toast(r.kind === '請假' ? '已請假' : '已送出缺席原因');
+        toast(r.kind === '請假' ? '已請假' : r.kind === '請假申請' ? '已送出請假申請，教室審核後會通知你' : '已送出缺席原因');
         bigPrevName ? (loadBigPreview(), loadBigAdmin()) : loadMyBig();
       }).catch(err => toast(errMsg(err), true));
     }
     function cancelBigLeave(id) {
-      if (!confirm('確定取消這次請假？')) return;
+      if (!confirm('確定取消這次請假／請假申請？')) return;
       api('cancelBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, id, idToken)
         .then(() => { toast('已取消請假'); bigPrevName ? (loadBigPreview(), loadBigAdmin()) : loadMyBig(); }).catch(err => toast(errMsg(err), true));
     }
@@ -6833,7 +6841,8 @@
             <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present && !m.unpaid ? 'checked' : ''} ${m.leave || m.unpaid || x.status === 'cancelled' ? 'disabled' : ''}>
             <span class="fw-bold text-nowrap">${esc(m.name)}</span>
             ${m.unpaid && !m.leave ? '<span class="tag tag-red">未繳團費・不能上課</span>' : ''}
-            ${m.leave ? `<span class="tag tag-gold">請假</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
+            ${m.leave ? `<span class="tag tag-gold">${m.state === '公假' ? '公假' : '請假'}</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
+              : m.state === '請假申請中' ? `<span class="tag tag-line">請假申請待審</span><span class="bd-reason">${esc(m.reason || '')}</span>`
               : m.state === '曠課' ? `<span class="tag tag-red">曠課</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
               : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
             ${x.status === 'cancelled' || (m.present && x.status === 'done' && !m.leave) ? '' : `<button type="button" class="btn-mini ms-auto" onclick="event.preventDefault();event.stopPropagation();bdLeave('${esc(x.id)}','${esc(m.key)}',${m.leave ? 'true' : 'false'},this)">${m.leave ? '取消請假' : '請假'}</button>`}
@@ -6843,7 +6852,7 @@
           <button type="button" class="btn btn-mixcin btn-sm ms-auto" ${x.canCheck ? '' : 'disabled'} onclick="saveBigDay('${x.id}', this)">${x.canCheck ? (x.status === 'done' ? '更新點名' : '儲存點名') : '上課當天才能點名'}</button></div>`}
         </div>`;
     }
-    // 員工直接幫團員請假／取消請假（不受課前 2 小時限制）
+    // 員工直接幫團員請假／取消請假（不受請假期限限制）
     function bdLeave(sid, key, cancel, btn) {
       let reason = '';
       if (!cancel) { reason = prompt('幫 ' + key + ' 請假，請輸入原因（可留空）', ''); if (reason === null) return; }
@@ -6878,13 +6887,24 @@
       let ls = (d.leaves || []).filter(l => !bigDayCls || l.classId === bigDayCls);
       if (bigLeaveRange === 'upcoming') ls = ls.filter(l => l.date >= d.today).reverse();
       else if (bigLeaveRange === 'recent') ls = ls.filter(l => l.date >= from30 && l.date <= d.today);
-      document.getElementById('bigLeaveCount').textContent = (d.leaves || []).filter(l => l.date >= d.today && (!bigDayCls || l.classId === bigDayCls)).length + ' 筆即將到來';
+      const pend = (d.leaves || []).filter(l => l.kind === '請假申請' && l.date >= d.today);
+      document.getElementById('bigLeaveCount').textContent = (d.leaves || []).filter(l => l.date >= d.today && (!bigDayCls || l.classId === bigDayCls)).length + ' 筆即將到來' + (pend.length ? `・${pend.length} 筆申請待審` : '');
+      if (pend.length) document.getElementById('bigLeaveWrap').open = true;
       document.getElementById('bigLeaveBody').innerHTML = ls.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>日期</th><th>組別</th><th>姓名</th><th>類型</th><th>理由</th><th>送出時間</th></tr></thead><tbody>${ls.map(l => `
           <tr style="cursor:pointer" onclick="document.getElementById('bigDayDate').value='${l.date}';renderBigDay();document.getElementById('bigDayBody').scrollIntoView({behavior:'smooth',block:'start'})">
             <td class="text-nowrap">${esc(l.date.slice(5).replace('-', '/'))}（${wdOf(l.date)}）</td><td class="small">${esc((cmap[l.classId] || {}).title || l.classId)}</td>
-            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' ? 'tag-gold' : 'tag-red'}">${esc(l.kind)}</span></td>
+            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' || l.kind === '公假' ? 'tag-gold' : l.kind === '請假申請' ? 'tag-line' : 'tag-red'}">${esc(l.kind === '請假申請' ? '請假申請（待審）' : l.kind)}</span>
+              ${l.kind === '請假申請' ? `<div class="d-flex gap-1 mt-1" onclick="event.stopPropagation()"><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',true,this)">核准</button><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',false,this)">不核准</button></div>` : ''}</td>
             <td class="small">${esc(l.reason || '—')}</td><td class="small text-nowrap" style="color:var(--mx-muted)">${esc(String(l.at).replace('T', ' ').slice(5, 16))}</td></tr>`).join('')}</tbody></table></div>`
         : '<div class="board-empty">這段期間沒有請假紀錄</div>';
+    }
+    function decideBigLeave(id, ok, btn) {
+      if (!ok && !confirm('確定不核准這筆請假申請？（會通知家長照常上課）')) return;
+      setBusy(btn, true, '處理中…');
+      api('decideBigLeave', id, !!ok, idToken).then(r => {
+        toast((ok ? '已核准 ' : '已退回 ') + r.name + ' 的請假申請，已通知');
+        return api('listBigClasses', idToken).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
+      }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     function saveBigNames() {
       const names = document.getElementById('bigNames').value.split(/[\n,，、]/).map(x => x.trim()).filter(Boolean);
@@ -7738,11 +7758,11 @@
     const BK_GRADE = { S: ['tag-gold', 'S 優秀'], A: ['tag-soft', 'A 良好'], B: ['tag-line', 'B 及格'], C: ['tag-red', 'C 不及格・請重交'] };
     function bkGradeTag(g) { const t = BK_GRADE[g]; return t ? `<span class="tag ${t[0]}">${t[1]}</span>` : ''; }
     let bkCtx = {};
-    function bkFiles(files, b, boxId) {
-      return files.length ? files.map(f => { bkCtx[f.id] = { f, no: b.studentNo, boxId, staff: b.canStaff }; return `<div class="bk-filewrap" id="bkf-${esc(f.id)}">
+    function bkFiles(files, b, boxId, per) {
+      return files.length ? files.map(f => { bkCtx[f.id] = { f, no: b.studentNo, boxId, staff: b.canStaff }; const late = per && per.due && per.due !== per.to && f.at > per.due; return `<div class="bk-filewrap" id="bkf-${esc(f.id)}">
           <div class="bk-file" style="cursor:pointer" onclick="bkTogglePreview('${esc(f.id)}')">
           ${f.thumb ? `<img src="${esc(f.thumb)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-file-earmark-play fs-3'}))">` : `<i class="bi ${/video/.test(f.mime) ? 'bi-file-earmark-play' : /image/.test(f.mime) ? 'bi-file-earmark-image' : 'bi-file-earmark'} fs-3"></i>`}
-          <div class="flex-grow-1" style="min-width:0"><div class="text-truncate fw-bold">${esc(f.name)}</div><div class="small" style="color:var(--mx-muted)">上傳於 ${esc(bkDate(f.at))}${f.gradedBy ? ' · ' + esc(f.gradedBy) + ' 評分' : ''}</div></div>
+          <div class="flex-grow-1" style="min-width:0"><div class="text-truncate fw-bold">${esc(f.name)}</div><div class="small" style="color:var(--mx-muted)">上傳於 ${esc(bkDate(f.at))}${late ? ' <span class="tag tag-red" style="font-size:11px">逾時</span>' : ''}${f.gradedBy ? ' · ' + esc(f.gradedBy) + ' 評分' : ''}</div></div>
           ${f.grade ? bkGradeTag(f.grade) : (b.canStaff ? '<span class="tag tag-gold">待評分</span>' : '<span class="tag tag-gray">老師評分中</span>')}
           <i class="bi bi-play-circle fs-5" style="color:var(--mx-red)"></i></div>
           ${f.comment ? `<div class="small mb-1" style="white-space:pre-wrap">💬 ${esc(f.comment)}</div>` : ''}
@@ -7759,7 +7779,7 @@
         <div class="small mb-2" style="color:var(--mx-muted)">看不到畫面？請確認手機登入的是本系統同一個 Google 帳號，或 <a href="${esc(f.url)}" target="_blank" rel="noopener">在雲端硬碟開啟</a>。影片剛上傳要等幾分鐘處理完才能播放。</div>
         ${c.staff ? `<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             ${['S', 'A', 'B', 'C'].map(g => `<button type="button" class="btn btn-sm ${f.grade === g ? 'btn-mixcin' : 'btn-line'} bk-g" data-g="${g}" onclick="this.parentNode.querySelectorAll('.bk-g').forEach(x=>x.className='btn btn-sm btn-line bk-g');this.className='btn btn-sm btn-mixcin bk-g'">${g}</button>`).join('')}
-            <span class="small" style="color:var(--mx-muted)">C = 不及格，請重交</span></div>
+            <span class="small" style="color:var(--mx-muted)">準時且 S/A/B 自動 +1、S 再 +1；C = 待加強，下週五 22:00 前重交（不補發）</span></div>
           <textarea class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="給團員的評語（可不填）">${esc(f.comment || '')}</textarea>
           <button type="button" class="btn btn-ink btn-sm mb-2" onclick="bkGrade('${esc(id)}', this)"><i class="bi bi-check2-circle me-1"></i>送出評分（會通知團員與家長）</button>` : ''}`;
       pv.classList.remove('d-none');
@@ -7768,8 +7788,8 @@
       const c = bkCtx[id], wrap = document.getElementById('bkf-' + id);
       const sel = wrap.querySelector('.bk-g.btn-mixcin'); if (!sel) return toast('請先選 S / A / B / C', true);
       setBusy(btn, true, '送出中…');
-      api('gradeBookFile', c.no, id, c.f.name, sel.dataset.g, wrap.querySelector('textarea').value, idToken)
-        .then(() => { toast(sel.dataset.g === 'C' ? '已評 C，已通知重交' : '已評分 ' + sel.dataset.g); renderBook(c.no, c.boxId); })
+      api('gradeBookFile', c.no, id, c.f.name, sel.dataset.g, wrap.querySelector('textarea').value, idToken, c.f.at)
+        .then(r => { toast(sel.dataset.g === 'C' ? '已評 C，已通知重交' : '已評分 ' + sel.dataset.g + (r && r.coins ? `，已發 +${r.coins} 米幣` : r && r.period && !r.onTime ? '（逾時，不發米幣）' : '')); renderBook(c.no, c.boxId); })
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     // 聯絡簿：先秒開 Firebase 上的上一份，同時在背景向系統拿最新的（作業檔案、已讀狀態）
@@ -7800,15 +7820,15 @@
           <details class="bk-card" open><summary><i class="bi bi-chevron-right"></i><i class="bi bi-camera-video-fill" style="color:var(--mx-red)"></i>本期作業
               ${cur ? (cur.files.length ? `<span class="tag tag-soft ms-1">已繳交 ${cur.files.length} 個檔案</span>` : '<span class="tag tag-gold ms-1">還沒繳交</span>') : ''}</summary>
             <div class="mt-2">
-            ${cur ? `<div class="small mb-2">繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
+            ${cur ? `<div class="small mb-2">${cur.due && cur.due !== cur.to ? `本期作業請在 <b>${esc(bkDate(cur.due))} 前</b>繳交（每週五 22:00）；準時且評 S/A/B +1 米幣、S 級再 +1。逾時仍會評分，但不發米幣。` : `繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）`}</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
             ${b.folderUrl ? `<a class="btn btn-mixcin w-100 mb-1" href="${esc(b.folderUrl)}" target="_blank" rel="noopener"><i class="bi bi-cloud-arrow-up-fill me-1"></i>上傳作業（打開我的作業資料夾）</a>
               <div class="small text-center mb-2" style="color:var(--mx-muted)">請用登入本系統的同一個 Google 帳號；影片、照片直接放進資料夾就算繳交。</div>`
               : `<div class="notice mb-2"><i class="bi bi-info-circle-fill"></i><div>作業資料夾還在準備中，${b.canStaff ? '請到總覽頁按「建立 / 同步團員資料夾」。' : '工作人員設定好就能上傳。'}</div></div>`}
             ${b.filesError ? `<div class="small" style="color:var(--mx-red)">${esc(b.filesError)}</div>` : ''}
-            ${cur ? bkFiles(cur.files, b, boxId) : ''}
+            ${cur ? bkFiles(cur.files, b, boxId, cur) : ''}
             <button type="button" class="btn-mini mt-2" onclick="renderBook('${esc(no)}','${boxId}')"><i class="bi bi-arrow-clockwise me-1"></i>重新整理</button>
             ${past.length ? `<details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">之前的作業（${past.length} 期）</summary>
-              ${past.map(p => `<div class="mt-2"><div class="small fw-bold">${esc(bkDate(p.from))} ～ ${esc(bkDate(p.to))} ${p.files.length ? `<span class="tag tag-soft">${p.files.length} 個檔案</span>` : '<span class="tag tag-gray">未繳交</span>'}</div>${p.files.length ? bkFiles(p.files, b, boxId) : ''}</div>`).join('')}</details>` : ''}
+              ${past.map(p => `<div class="mt-2"><div class="small fw-bold">${esc(bkDate(p.from))} ～ ${esc(bkDate(p.to))} ${p.files.length ? `<span class="tag tag-soft">${p.files.length} 個檔案</span>` : '<span class="tag tag-gray">未繳交</span>'}</div>${p.files.length ? bkFiles(p.files, b, boxId, p) : ''}</div>`).join('')}</details>` : ''}
             </div>
           </details>
           <details class="bk-card"><summary><i class="bi bi-chevron-right"></i><i class="bi bi-award-fill" style="color:var(--mx-gold)"></i>考核成績與評語
