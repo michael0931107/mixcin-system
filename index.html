@@ -7779,7 +7779,7 @@
         <div class="small mb-2" style="color:var(--mx-muted)">看不到畫面？請確認手機登入的是本系統同一個 Google 帳號，或 <a href="${esc(f.url)}" target="_blank" rel="noopener">在雲端硬碟開啟</a>。影片剛上傳要等幾分鐘處理完才能播放。</div>
         ${c.staff ? `<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             ${['S', 'A', 'B', 'C'].map(g => `<button type="button" class="btn btn-sm ${f.grade === g ? 'btn-mixcin' : 'btn-line'} bk-g" data-g="${g}" onclick="this.parentNode.querySelectorAll('.bk-g').forEach(x=>x.className='btn btn-sm btn-line bk-g');this.className='btn btn-sm btn-mixcin bk-g'">${g}</button>`).join('')}
-            <span class="small" style="color:var(--mx-muted)">準時且 S/A/B 自動 +1、S 再 +1；C = 待加強，下週五 22:00 前重交（不補發）</span></div>
+            <span class="small" style="color:var(--mx-muted)">準時且評 S 自動 +1 米幣；C = 待加強，下週五 22:00 前重交（不補發）</span></div>
           <textarea class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="給團員的評語（可不填）">${esc(f.comment || '')}</textarea>
           <button type="button" class="btn btn-ink btn-sm mb-2" onclick="bkGrade('${esc(id)}', this)"><i class="bi bi-check2-circle me-1"></i>送出評分（會通知團員與家長）</button>` : ''}`;
       pv.classList.remove('d-none');
@@ -7820,7 +7820,7 @@
           <details class="bk-card" open><summary><i class="bi bi-chevron-right"></i><i class="bi bi-camera-video-fill" style="color:var(--mx-red)"></i>本期作業
               ${cur ? (cur.files.length ? `<span class="tag tag-soft ms-1">已繳交 ${cur.files.length} 個檔案</span>` : '<span class="tag tag-gold ms-1">還沒繳交</span>') : ''}</summary>
             <div class="mt-2">
-            ${cur ? `<div class="small mb-2">${cur.due && cur.due !== cur.to ? `本期作業請在 <b>${esc(bkDate(cur.due))} 前</b>繳交（每週五 22:00）；準時且評 S/A/B +1 米幣、S 級再 +1。逾時仍會評分，但不發米幣。` : `繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）`}</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
+            ${cur ? `<div class="small mb-2">${cur.due && cur.due !== cur.to ? `本期作業請在 <b>${esc(bkDate(cur.due))} 前</b>繳交（每週五 22:00）；準時且評 S 級 +1 米幣。逾時仍會評分，但不發米幣。` : `繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）`}</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
             ${b.folderUrl ? `<a class="btn btn-mixcin w-100 mb-1" href="${esc(b.folderUrl)}" target="_blank" rel="noopener"><i class="bi bi-cloud-arrow-up-fill me-1"></i>上傳作業（打開我的作業資料夾）</a>
               <div class="small text-center mb-2" style="color:var(--mx-muted)">請用登入本系統的同一個 Google 帳號；影片、照片直接放進資料夾就算繳交。</div>`
               : `<div class="notice mb-2"><i class="bi bi-info-circle-fill"></i><div>作業資料夾還在準備中，${b.canStaff ? '請到總覽頁按「建立 / 同步團員資料夾」。' : '工作人員設定好就能上傳。'}</div></div>`}
