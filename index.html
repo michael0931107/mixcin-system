@@ -1114,6 +1114,7 @@
         <div id="pushCard" class="mb-3 d-none"></div>
 
         <!-- 競演團專屬客服 LINE：還沒加的人顯示，按「加入」或「我已經加好了」後就不再出現 -->
+        <div id="evCheckinCard" class="mb-3 d-none"></div>
         <div id="lineOaCard" class="mb-3 d-none">
           <div class="mx-card p-3 d-flex align-items-center gap-3" style="border-color:#06C755;background:#F2FFF7">
             <a href="https://line.me/R/ti/p/@725lghyg" target="_blank" rel="noopener" onclick="lineOaDone(true)" aria-label="加入競演團專屬客服 LINE"
@@ -2184,7 +2185,7 @@
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
               <div><div class="eyebrow">System Log</div><h4 class="fw-bold m-0">🧾 系統日誌</h4>
                 <div class="small" style="color:var(--mx-muted)">員工送出操作後不用等，系統在背景處理。每一筆操作、系統自動排程（LINE 巡視、任務評估、週末提醒），以及 Claude 助理代辦的事，都會記在這裡。</div></div>
-              <div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm" id="sysLogFilter" onchange="drawSysLog()" style="width:auto"><option value="">全部</option><option value="staff">員工操作</option><option value="auto">系統排程</option><option value="claude">Claude 助理</option><option value="err">只看失敗</option></select>
+              <div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm" id="sysLogFilter" onchange="drawSysLog()" style="width:auto"><option value="">全部</option><option value="staff">員工操作</option><option value="auto">系統排程</option><option value="claude">Claude 助理</option><option value="coin">🪙 米幣發放</option><option value="err">只看失敗</option></select>
                 <button type="button" class="btn btn-sm btn-line" onclick="loadSysLog()"><i class="bi bi-arrow-repeat me-1"></i>重新整理</button></div>
             </div>
             <div id="sysLogList"><div class="board-empty">載入中…</div></div>
@@ -2600,14 +2601,14 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-head-dark d-flex justify-content-between align-items-start">
-          <div><div class="small mb-1" style="opacity:.85">活動 / 排練米幣</div><h5 class="fw-bold m-0" id="ecTitle"></h5></div>
+          <div><div class="small mb-1" style="opacity:.85">活動簽到 / 排練米幣（當天 23:59 統一發放）</div><h5 class="fw-bold m-0" id="ecTitle"></h5></div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
         </div>
         <div class="modal-body px-4" id="ecBody"><div class="board-empty">載入名單中…</div></div>
         <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
           <span class="small" id="ecCount"></span>
           <div class="d-flex gap-2"><button type="button" class="btn btn-line" data-bs-dismiss="modal">取消</button>
-            <button type="button" class="btn btn-mixcin" id="ecSaveBtn" onclick="saveEventCoinsNow()">發放米幣</button></div>
+            <button type="button" class="btn btn-mixcin" id="ecSaveBtn" onclick="saveEventCoinsNow()">儲存簽到（23:59 發放）</button></div>
         </div>
       </div>
     </div>
@@ -3191,6 +3192,10 @@
       gradeBookFile: ['studentNo', 'fileId', 'fileName', 'grade', 'comment', 'idToken', 'fileAt'],
       decideBigLeave: ['leaveId', 'approve', 'idToken'],
       deleteTask: ['taskId', 'idToken'],
+      listCoinQueue: ['idToken'],
+      releaseCoinsNow: ['idToken'],
+      getMyEventCheckins: ['asNo', 'idToken'],
+      eventCheckin: ['eventId', 'asNo', 'idToken'],
       getTaskSignup: ['taskId', 'asNo', 'idToken'],
       taskSignup: ['taskId', 'asNo', 'form', 'idToken'],
       deleteEvent: ['eventId', 'idToken'],
@@ -3736,15 +3741,37 @@
     function loadSysLog() {
       gasApi('listSystemLog', 300, idToken).then(r => { sysLogRows = (r && r.list) || []; drawSysLog(); }).catch(err => { document.getElementById('sysLogList').innerHTML = `<div class="board-empty">${esc(errMsg(err))}</div>`; });
     }
+    const COIN_ACTIONS = /^(coinRelease|monthlyReward|eventRemind|releaseCoinsNow|eventCheckin|saveEventCoins|fitbookImport|saveRollCall|saveBigSession|staffAddPoints)$/;
     function drawSysLog() {
       const f = document.getElementById('sysLogFilter').value;
-      const rows = sysLogRows.filter(r => !f || (f === 'err' ? r.status !== '完成' : f === 'auto' ? /系統排程/.test(r.who) : f === 'claude' ? /Claude/.test(r.who) : !/系統排程|Claude/.test(r.who)));
-      document.getElementById('sysLogList').innerHTML = rows.length ? rows.map(r => `
+      const rows = sysLogRows.filter(r => !f || (f === 'coin' ? COIN_ACTIONS.test(r.action) : f === 'err' ? r.status !== '完成' : f === 'auto' ? /系統排程/.test(r.who) : f === 'claude' ? /Claude/.test(r.who) : !/系統排程|Claude/.test(r.who)));
+      const head = f === 'coin' ? '<div id="coinQueueBox" class="mb-3"><div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>讀取今晚待發放…</div></div>' : '';
+      if (f === 'coin') setTimeout(loadCoinQueue, 0);
+      document.getElementById('sysLogList').innerHTML = head + (rows.length ? rows.map(r => `
         <div class="p-2 mb-2" style="border:1px solid #e5e0d8;border-radius:10px;background:#fff">
           <div class="d-flex flex-wrap align-items-center gap-2"><span class="tag ${r.status === '完成' ? 'tag-soft' : 'tag-red'}">${esc(r.status)}</span><b>${esc(r.summary)}</b>
             <span class="small ms-auto" style="color:var(--mx-muted)">${esc(r.at)}・${esc(r.who)}${r.ms ? '・' + (r.ms / 1000).toFixed(1) + ' 秒' : ''}</span></div>
-          ${r.detail ? `<div class="small mt-1" style="color:var(--mx-muted);word-break:break-word">${esc(r.detail)}</div>` : ''}
-        </div>`).join('') : '<div class="board-empty">沒有紀錄</div>';
+          ${r.detail ? (r.action === 'coinRelease' ? `<details class="mt-1"><summary class="small" style="cursor:pointer;color:var(--mx-muted)">看每個人的明細</summary><div class="small mt-1" style="white-space:pre-wrap;word-break:break-word">${esc(r.detail)}</div></details>` : `<div class="small mt-1" style="color:var(--mx-muted);word-break:break-word">${esc(r.detail)}</div>`) : ''}
+        </div>`).join('') : '<div class="board-empty">沒有紀錄</div>');
+    }
+    function loadCoinQueue() {
+      gasApi('listCoinQueue', idToken).then(d => {
+        const box = document.getElementById('coinQueueBox'); if (!box) return;
+        const l = d.list || [], by = {};
+        l.forEach(x => { (by[x.name] = by[x.name] || { sum: 0, items: [] }); by[x.name].sum += x.delta; by[x.name].items.push(x.reason); });
+        const tot = l.reduce((s, x) => s + x.delta, 0);
+        box.innerHTML = `<div class="p-3" style="border:1.5px solid #e7c96b;border-radius:12px;background:#fffaf0">
+          <div class="d-flex flex-wrap align-items-center gap-2"><b>🪙 今晚 23:59 待發放</b><span class="tag tag-gold">${Object.keys(by).length} 人・${l.length} 筆・+${tot}</span>
+            <span class="small ms-auto" style="color:var(--mx-muted)">上次發放 ${esc(d.lastRelease || '—')}</span>
+            ${l.length ? '<button class="btn btn-sm btn-line" onclick="releaseCoinsNowUi(this)">立即發放</button>' : ''}</div>
+          ${l.length ? `<details class="mt-2"><summary class="small" style="cursor:pointer">看名單</summary><div class="small mt-1">${Object.keys(by).sort().map(n => `<div><b>${esc(n)}</b> +${by[n].sum}：${esc(by[n].items.join('、'))}</div>`).join('')}</div></details>` : '<div class="small mt-1" style="color:var(--mx-muted)">目前沒有待發放的米幣</div>'}
+        </div>`;
+      }).catch(err => { const box = document.getElementById('coinQueueBox'); if (box) box.innerHTML = `<div class="board-empty">${esc(errMsg(err))}</div>`; });
+    }
+    function releaseCoinsNowUi(btn) {
+      if (!confirm('現在就把待發放的米幣全部發出去？（團員會馬上收到推播）')) return;
+      setBusy(btn, true, '發放中…');
+      gasApi('releaseCoinsNow', idToken).then(r => { toast(`已發放 ${r.released || 0} 筆，${r.people || 0} 人`); loadSysLog(); }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
 
     // ---------- LINE 客服群組巡視（Admin） ----------
@@ -5126,8 +5153,32 @@
       setTimeout(renderLineOa, opened ? 800 : 0);
       if (!opened) toast('好的，謝謝！');
     }
+    // 活動簽到＋今晚待發放米幣（團員）
+    function renderEvCheckin() {
+      const el = document.getElementById('evCheckinCard'); if (!el) return;
+      if (!me() || !currentNo) { el.classList.add('d-none'); return; }
+      gasApi('getMyEventCheckins', currentNo, idToken).then(d => {
+        const list = (d && d.list) || [], pend = (d && d.pending) || 0;
+        if (!list.length && !pend) { el.classList.add('d-none'); return; }
+        el.innerHTML = `<div class="mx-card p-3">
+          ${list.map(e => `<div class="d-flex align-items-center gap-3 flex-wrap ${list.length > 1 ? 'mb-2' : ''}">
+            <div style="font-size:30px">🎤</div>
+            <div class="flex-grow-1"><b>${esc(e.title)}</b><div class="small" style="color:var(--mx-muted)">${esc(e.date.slice(5).replace('-', '/'))}${e.time && e.time !== '時間未定' ? ' ' + esc(e.time) : ''}${e.place ? '・' + esc(e.place) : ''}・簽到 +${e.amount} 米幣</div></div>
+            ${e.done ? '<span class="tag tag-soft">✅ 已簽到</span>' : `<button class="btn btn-mixcin btn-sm" onclick="doEventCheckin('${esc(e.id)}', this)">我已完成，簽到</button>`}
+          </div>`).join('')}
+          ${pend ? `<div class="small ${list.length ? 'mt-2 pt-2' : ''}" style="${list.length ? 'border-top:1px dashed #e5ddd0;' : ''}color:var(--mx-muted)">🪙 今晚 23:59 將發放 <b style="color:var(--mx-red)">+${pend}</b> 米幣（上課點名、活動簽到統一當天 23:59 入帳）</div>` : ''}
+        </div>`;
+        el.classList.remove('d-none');
+      }).catch(() => el.classList.add('d-none'));
+    }
+    function doEventCheckin(id, btn) {
+      setBusy(btn, true, '簽到中…');
+      gasApi('eventCheckin', id, currentNo, idToken).then(r => { toast(r.already ? '已經簽到過了' : `✅ 簽到完成！今晚 23:59 發 +${r.amount} 米幣`); renderEvCheckin(); })
+        .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
     function renderHome(h) {
       renderLineOa();
+      renderEvCheckin();
       if (!h) return;
       {
           const m = me();
@@ -6960,7 +7011,7 @@
       const notify = document.getElementById('bdn-' + sid).checked;
       setBusy(btn, true, '儲存中…');
       api('saveBigSession', sid, keys, notify, idToken).then(r => {
-        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.coins > 0 ? `，這次新發米幣 ${r.coins} 人（每人 +1）` : r.coins < 0 ? `，收回 ${-r.coins} 人的米幣（每人 −1）` : ''}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
+        toast(`已點名：出席 ${r.present}、曠課 ${r.absent}${r.coins > 0 ? `，${r.coins} 人今晚 23:59 發 +1` : r.coins < 0 ? `，收回 ${-r.coins} 人的米幣` : ''}${r.notified ? `，已通知 ${r.notified} 位家長` : ''}`);
         return api('getBigSession', sid, idToken).then(renderBigDaySess).then(() => api('listBigClasses', idToken)).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
@@ -7215,7 +7266,7 @@
       const btn = document.getElementById('rcSaveBtn');
       setBusy(btn, true, '送出中…');
       api('saveRollCall', rcCurrent.id, keys, idToken).then(res => {
-        toast(`點名完成：出席 ${res.present} 人${res.added ? `，+${res.added} 人加分` : ''}${res.removed ? `，${res.removed} 人收回米幣` : ''}`);
+        toast(`點名完成：出席 ${res.present} 人${res.added ? `，${res.added} 人今晚 23:59 發米幣` : ''}${res.removed ? `，${res.removed} 人收回米幣` : ''}`);
         loadRollcallSessions(); openRollCall(rcCurrent.id);
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
@@ -7344,7 +7395,7 @@
       setBusy(btn, true, '發放中…');
       api('fitbookImport', fbRows, fbOpts(), idToken)
         .then(res => {
-          toast(`已發放 ${res.added} 筆上課米幣（共 ${res.points > 0 ? '+' : ''}${res.points} 米幣）`);
+          toast(`已登記 ${res.added} 筆上課米幣（共 ${res.points > 0 ? '+' : ''}${res.points}），今晚 23:59 統一發放`);
           if (res.unmatched) toast(`⚠ 還有 ${res.unmatched} 筆對不上名單，沒有發分`, true);
           loadRosterStatus();
           return fbPreview();
@@ -8060,7 +8111,7 @@
       window._edHide = hide;
       document.getElementById('edActions').innerHTML = `
         <button class="btn btn-sm btn-mixcin" onclick="_edHide();openRegs('${esc(id)}')"><i class="bi bi-person-lines-fill me-1"></i>報名審核${e.regPending ? `（待審 ${e.regPending}）` : ''}</button>
-        <button class="btn btn-sm btn-ink" onclick="_edHide();openEventCoins('${esc(id)}')"><i class="bi bi-coin me-1"></i>發活動米幣</button>
+        <button class="btn btn-sm btn-ink" onclick="_edHide();openEventCoins('${esc(id)}')"><i class="bi bi-coin me-1"></i>活動簽到／米幣</button>
         <button class="btn btn-sm btn-line" onclick="_edHide();editEvent('${esc(id)}')"><i class="bi bi-pencil-square me-1"></i>修正資料</button>
         ${cf.album && cf.album.url ? `<a class="btn btn-sm btn-line" href="${esc(cf.album.url)}" target="_blank" rel="noopener"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
         ${!past && !archived ? `<button class="btn btn-sm btn-line" onclick="sendConfirmMail('${esc(id)}', this)"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
@@ -8209,7 +8260,7 @@
         if (r.added) parts.push(`${r.added} 人 +${amt}`);
         if (r.updated) parts.push(`${r.updated} 人改成 ${amt}`);
         if (r.removed) parts.push(`${r.removed} 人收回`);
-        toast(`完成！${ecCurrent.rhId ? '這場排練' : '活動'}共 ${r.total} 人有米幣${parts.length ? '（' + parts.join('、') + '）' : ''}`);
+        toast(`完成！${ecCurrent.rhId ? '這場排練' : '活動'}共 ${r.total} 人簽到${parts.length ? '（' + parts.join('、') + '）' : ''}，今晚 23:59 統一發放`);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('eventCoinModal')).hide();
       }).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
     }
