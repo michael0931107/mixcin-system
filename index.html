@@ -433,7 +433,7 @@
     .force-btn { padding-left: 10px !important; padding-right: 10px !important; }
     .mx-topbar .btn-ghost, .mx-topbar .role-chip { white-space: nowrap; }
     @media (max-width: 390px) { .mx-topbar .bell-txt { display: none; } .mx-topbar .btn-ghost { padding-left: 10px; padding-right: 10px; } }
-    #forceOv { position: fixed; inset: 0; z-index: 100000; background: rgba(250,244,232,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; }
+    #forceOv, .force-ov { position: fixed; inset: 0; z-index: 100000; background: rgba(250,244,232,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; }
     .board-item:last-child { border-bottom: none; }
     .board-item .date { flex: none; width: 52px; text-align: center; background: var(--mx-paper); border-radius: 6px; padding: 4px 0; font-size: calc(11px * var(--fs)); color: var(--mx-muted); font-weight: 700; line-height: 1.25; }
     .board-item .date b { display: block; font-size: calc(18px * var(--fs)); color: var(--mx-ink); }
@@ -1326,6 +1326,14 @@
             <h2 class="sec-title">活動與比賽日曆</h2>
             <div class="sec-sub">點活動可看詳細資訊；右邊可以直接報名開放中的活動。</div>
           </div>
+        </div>
+        <!-- 活動佈告欄：即將到來的活動，依日期排列，點一下看詳細 -->
+        <div class="mx-card p-3 p-md-4 mb-3" id="evBoardCard">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="panel-title m-0"><i class="bi bi-megaphone-fill me-1"></i>即將到來的活動</div>
+            <span class="small" style="color:var(--mx-muted)" id="evBoardCount"></span>
+          </div>
+          <div id="evBoard"><div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>載入中…</div></div>
         </div>
         <div class="row g-3">
           <div class="col-lg-8">
@@ -3590,9 +3598,11 @@
           saveBootCache({ linked: b.linked || [], home: b.home });
           if (session.isMember) checkEnrollment(true);
           if (session.email) { renderPushCard(); syncPush(); openDeepLink(); setTimeout(() => loadNotices(true), 1200); }
+          setTimeout(endSwitching, 300);
         })
         .catch(function (err) {
           if (seq !== bootSeq) return;
+          endSwitching();
           if (bootPainted) { toast('連線不穩，顯示的是上次的資料：' + errMsg(err), true); return; }
           showGate('gateLogin');
           toast('連線失敗：' + errMsg(err), true);
@@ -3876,6 +3886,7 @@
       if (document.getElementById('viewAsRel').value === 'T') {
         const cs = document.getElementById('viewAsClass'), cid = cs.value, ct = cid ? cs.selectedOptions[0].textContent.replace('老師負責：', '') : '';
         try { sessionStorage.setItem('mx_viewas', JSON.stringify({ no: 'TEACHER' + (cid ? ':' + cid : ''), name: '老師帳號' + (ct ? '（' + ct + '）' : ''), rel: 'T' })); } catch (e) { return toast('這個瀏覽器不能開預覽', true); }
+        showSwitching('正在切換成老師視角…', true);
         location.href = location.pathname + '#tab-book';
         return location.reload();
       }
@@ -3885,10 +3896,25 @@
       if (!hit) return toast('請從清單選一位團員', true);
       const rel = document.getElementById('viewAsRel').value;
       try { sessionStorage.setItem('mx_viewas', JSON.stringify({ no: hit.studentNo, name: hit.name, rel: rel })); } catch (e) { return toast('這個瀏覽器不能開預覽', true); }
+      showSwitching('正在切換成「' + hit.name + (rel === 'P' ? ' 的家長' : '') + '」的視角…', true);
       location.href = location.pathname + location.search.replace(/[?&]v=[^&]*/, '') + '#tab-home';
       location.reload();
     }
+    // 切換視角：重新載入期間顯示「處理中」，等新視角的資料載好才關掉
+    function showSwitching(msg, mark) {
+      if (mark) try { sessionStorage.setItem('mx_switching', msg); } catch (e) {}
+      let ov = document.getElementById('switchOv');
+      if (!ov) { ov = document.createElement('div'); ov.id = 'switchOv'; ov.className = 'force-ov'; document.body.appendChild(ov); }
+      ov.innerHTML = `<span class="spinner-border" style="color:var(--mx-red)"></span><div>${esc(msg)}</div><div class="small" style="color:var(--mx-muted);font-weight:500">資料載入完成會自動關掉，請稍等</div>`;
+      clearTimeout(window._swT); window._swT = setTimeout(endSwitching, 30000);
+    }
+    function endSwitching() {
+      try { sessionStorage.removeItem('mx_switching'); } catch (e) {}
+      const ov = document.getElementById('switchOv'); if (ov) ov.remove();
+    }
+    try { const sw = sessionStorage.getItem('mx_switching'); if (sw) showSwitching(sw); } catch (e) {}
     function stopViewAs() {
+      showSwitching('正在切回員工視角…', true);
       try { sessionStorage.removeItem('mx_viewas'); } catch (e) {}
       location.href = location.pathname + '#tab-staff';
       location.reload();
@@ -4657,6 +4683,7 @@
         .then(function (events) {
           globalEvents = events || [];
           if (session.isAdmin) { mergeEvMoney(); loadEvMoney(); }
+          try { renderEvBoard(); } catch (e) { console.warn(e); }
           calendar.removeAllEvents();
           const rehearsalEvents = [];
           globalEvents.forEach(e => (e.rehearsals || []).forEach(r => rehearsalEvents.push({
@@ -4749,6 +4776,32 @@
       document.getElementById('modalEventBody').innerHTML = html;
       bootstrap.Modal.getOrCreateInstance(document.getElementById('eventDetailModal')).show();
     }
+    // 活動佈告欄：今天以後的活動，依日期由近到遠
+    let evBoardAll = false;
+    function renderEvBoard() {
+      const box = document.getElementById('evBoard'); if (!box) return;
+      const today = todayStr();
+      const list = (globalEvents || []).filter(e => e.date >= today && !(e.customFields && e.customFields.archived))
+        .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+      document.getElementById('evBoardCount').textContent = list.length ? `共 ${list.length} 場` : '';
+      if (!list.length) { box.innerHTML = '<div class="board-empty">目前沒有即將到來的活動</div>'; return; }
+      const show = evBoardAll ? list : list.slice(0, 8);
+      const regTxt = { '待審核': '已報名・待確認', '已確認': '已確認參加', '未錄取': '未錄取' };
+      box.innerHTML = show.map(e => {
+        const d = e.date.split('-'), days = Math.round((new Date(e.date) - new Date(today)) / 864e5);
+        const when = days === 0 ? '<span class="tag tag-red">今天</span>' : days === 1 ? '<span class="tag tag-gold">明天</span>' : days <= 7 ? `<span class="tag tag-line">${days} 天後</span>` : '';
+        const my = (e.myRegs || [])[0];
+        return `<div class="board-item" style="cursor:pointer" onclick="openEvBoard('${esc(e.eventId)}')">
+          <div class="date-box text-center flex-shrink-0" style="min-width:54px;border:2px solid var(--mx-ink);border-radius:12px;padding:4px 6px;line-height:1.15"><div class="small">${+d[1]}月</div><div class="fw-bold" style="font-size:calc(20px * var(--fs));color:var(--mx-red)">${+d[2]}</div><div class="small" style="color:var(--mx-muted)">週${wdOf(e.date)}</div></div>
+          <div class="flex-grow-1" style="min-width:0">
+            <div class="fw-bold" style="overflow-wrap:anywhere">${esc(e.title)}</div>
+            <div class="small" style="color:var(--mx-muted)">${esc(e.time && e.time !== '時間未定' ? e.time : '時間未定')}${e.location ? '・' + esc(e.location) : ''}</div>
+            <div class="mt-1 d-flex flex-wrap gap-1"><span class="tag ${CAT_TAG[e.category] || 'tag-gray'}">${esc(e.category)}</span>${when}${my ? `<span class="tag ${REG_TAG[my.status] || 'tag-gray'}">${esc(regTxt[my.status] || my.status)}</span>` : ''}${e.musicId ? '<span class="tag tag-line">🎵 有音樂</span>' : ''}</div>
+          </div>
+          <i class="bi bi-chevron-right align-self-center" style="color:var(--mx-muted)"></i></div>`;
+      }).join('') + (list.length > 8 ? `<button type="button" class="btn btn-sm btn-line w-100 mt-2" onclick="evBoardAll=!evBoardAll;renderEvBoard()">${evBoardAll ? '收起' : '看全部 ' + list.length + ' 場'}</button>` : '');
+    }
+    function openEvBoard(id) { const ev = (globalEvents || []).find(x => x.eventId === id); if (ev) showEventModal(ev); }
     // 員工：建立／打開這場活動的音樂資料夾（在「活動音樂」總資料夾裡，名稱＝活動名稱），把音樂傳上去
     function openEventMusicFolder(id, btn) {
       const ev = (globalEvents || []).find(x => x.eventId === id) || {};
