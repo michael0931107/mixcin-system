@@ -3144,6 +3144,7 @@
       registerMember: ['name', 'birthday', 'relation', 'idToken'],
       getHome: ['asNo', 'idToken'],
       getEvents: ['idToken'],
+      getEventMoney: ['idToken'],
       saveEvent: ['eventData', 'idToken'],
       fitbookPreview: ['rows', 'opts', 'idToken'],
       fitbookImport: ['rows', 'opts', 'idToken'],
@@ -4653,6 +4654,7 @@
       api('getEvents', idToken)
         .then(function (events) {
           globalEvents = events || [];
+          if (session.isAdmin) { mergeEvMoney(); loadEvMoney(); }
           calendar.removeAllEvents();
           const rehearsalEvents = [];
           globalEvents.forEach(e => (e.rehearsals || []).forEach(r => rehearsalEvents.push({
@@ -4717,7 +4719,8 @@
         if (ev.participants) html += row('名單', esc(ev.participants));
         if (ev.notes) html += row('<i class="bi bi-lock-fill"></i> 後台備註', `<span style="color:var(--mx-red-deep)">${esc(ev.notes).replace(/\n/g, '<br>')}</span>`);
 
-        if (ev.category === '商業演出' && payType === '有酬') {   // 有設定給薪才顯示請款追蹤
+        if (!session.isAdmin) { /* 活動預算只有 Admin 看得到 */ }
+        else if (ev.category === '商業演出' && payType === '有酬') {   // 有設定給薪才顯示請款追蹤
           html += `<div class="tracker-box mt-3 mb-0"><h6 class="mb-2"><i class="bi bi-cash-stack me-1"></i>請款追蹤</h6>
             <div>狀態：${esc(cf.invoiceStatus || '未請款')}</div>
             <div>總額：${esc(money(cf.invoiceAmount))}</div>
@@ -7985,6 +7988,18 @@
             <input type="text" class="form-control" id="customDetails" placeholder="其他活動相關說明">
           </div>`;
       }
+      // 活動預算（請款、報名費、匯款帳戶）只有 Admin 看得到
+      if (!session.isAdmin) ['track_invoiceStatus', 'calc_totalFee'].forEach(id => { const el = document.getElementById(id); const b = el && el.closest('.tracker-box'); if (b) b.style.display = 'none'; });
+    }
+    // Admin：另外抓活動預算，合併進活動資料（其他員工的資料裡不會有金額）
+    let evMoney = null, evMoneyOK = false;
+    function mergeEvMoney() {
+      if (!evMoney) return;
+      (globalEvents || []).forEach(e => { e.customFields = Object.assign(e.customFields || {}, evMoney[e.eventId] || {}); });
+    }
+    function loadEvMoney() {
+      if (!session.isAdmin) return;
+      gasApi('getEventMoney', idToken).then(m => { evMoney = m || {}; evMoneyOK = true; mergeEvMoney(); if (session.isStaff && document.getElementById('evSearch')) renderStaffTable(globalEvents); }).catch(() => {});
     }
 
     function autoCalculateFee(keepTotal) {
@@ -8105,7 +8120,9 @@
       tbody.innerHTML = events.map(e => {
         const cf = e.customFields || {};
         let status = '';
-        if (e.category === '商業演出' && cf.payType === '有酬') {
+        if (!session.isAdmin && (e.category === '商業演出' || e.category === '街舞賽事')) {
+          status = cf.leadTeacher ? `<span class="tag tag-soft me-1"><i class="bi bi-person-badge-fill me-1"></i>${esc(cf.leadTeacher)}</span>` : '<span class="small" style="color:var(--mx-muted)">' + esc(e.category) + '</span>';
+        } else if (e.category === '商業演出' && cf.payType === '有酬') {
           const s = cf.invoiceStatus || '未請款';
           status = `<span class="tag ${s.includes('完成') ? 'tag-ink' : 'tag-soft'}">${esc(s)}</span>
                     <span class="ms-1 fw-bold" style="color:${Number(cf.invoiceAmount) > 0 ? 'var(--mx-ink)' : 'var(--mx-red)'}">${esc(money(cf.invoiceAmount))}</span>`;
@@ -8381,7 +8398,8 @@
       const cell = (k, v) => v ? `<div class="ed-cell"><div class="k">${k}</div><div class="v">${v}</div></div>` : '';
       const pay = cf.payType ? (cf.payType === '有酬' ? `有酬 ${esc(money(cf.payAmount))}` : esc(cf.payType)) : '';
       let money1 = '';
-      if (e.category === '商業演出' && cf.payType === '有酬') money1 = cell('請款', `${esc(cf.invoiceStatus || '未請款')} · ${esc(money(cf.invoiceAmount))}`);
+      if (!session.isAdmin) money1 = '';
+      else if (e.category === '商業演出' && cf.payType === '有酬') money1 = cell('請款', `${esc(cf.invoiceStatus || '未請款')} · ${esc(money(cf.invoiceAmount))}`);
       else if (e.category === '街舞賽事') money1 = cell('報名費', `${esc(cf.feeStatus || '未繳')} · ${esc(cf.feeStatus === '無需繳費' ? '免繳' : money(cf.totalFee))}`);
       const rhs = (Array.isArray(cf.rehearsals) ? cf.rehearsals : []).slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
       const rhWhere = r => r.room === 'OTHER' ? (r.place || '') : ((typeof ROOM_OPTIONS !== 'undefined' && (ROOM_OPTIONS.find(o => o[0] === r.room) || [])[1]) || r.room || '');
@@ -8684,6 +8702,7 @@
       if (customFields.regDeadline && customFields.regDeadline > form.date.value) return toast('報名截止日不能晚於活動日期', true);
       customFields.payType = document.getElementById('payTypeSelect').value;
       customFields.payAmount = customFields.payType === '有酬' ? document.getElementById('payAmountInput').value.trim() : '';
+      customFields.moneyLoaded = !!(session.isAdmin && evMoneyOK);
 
       // 保留原本的日曆同步 ID
       const old = globalEvents.find(x => x.eventId === form.eventId.value);
