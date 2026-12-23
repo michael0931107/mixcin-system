@@ -5223,6 +5223,8 @@
           #rulesLb .rl-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border:0;color:#fff;width:46px;height:46px;border-radius:50%;font-size:22px}
           #rulesLb .rl-prev{left:12px}#rulesLb .rl-next{right:12px}
           #rulesLb .rl-hint{color:#cfc6b9;text-align:center;font-size:12px;padding-bottom:10px}
+          @media (min-width:641px){#rulesLb .rl-slide:not(.zoom) img{max-height:calc(100vh - 90px);width:auto}}
+          #rulesLb .rl-slide.zoom img{max-height:none}
           @media (max-width:640px){#rulesLb .rl-nav{display:none}}
         </style>
         <div class="rl-top"><span id="rlTitle"></span><button class="rl-x" aria-label="關閉" onclick="closeRules()">×</button></div>
