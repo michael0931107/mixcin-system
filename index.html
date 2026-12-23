@@ -424,6 +424,12 @@
     .board-item > div { min-width: 0; overflow-wrap: anywhere; }
     /* 長文字不能把整頁撐寬（手機會整頁縮小變怪） */
     html, body { max-width: 100%; overflow-x: clip; }
+    /* 卡片標題列：字放大或螢幕窄時，按鈕自動換到下一行，標題不會被擠成一直條 */
+    .task-card > .d-flex:first-child { flex-wrap: wrap; }
+    .task-card > .d-flex:first-child > div:first-child { flex: 1 1 210px; min-width: 0; }
+    .nt-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--mx-sand); }
+    .nt-item .nt-main { flex: 1; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+    .nt-list { max-height: 55vh; overflow-y: auto; }
     .force-btn { padding-left: 10px !important; padding-right: 10px !important; }
     #forceOv { position: fixed; inset: 0; z-index: 100000; background: rgba(250,244,232,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; }
     .board-item:last-child { border-bottom: none; }
@@ -969,7 +975,7 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn-ghost bell-btn d-none" id="btnBell" onclick="openPushPanel()" aria-label="通知設定" title="通知設定">
+      <button type="button" class="btn-ghost bell-btn d-none" id="btnBell" onclick="openPushPanel()" aria-label="通知" title="通知紀錄與設定">
         <i class="bi bi-bell"></i><span class="bell-dot"></span><span class="bell-txt">通知</span>
       </button>
       <button type="button" class="btn-ghost force-btn" id="btnForce" onclick="forceRefresh()" aria-label="強制更新" title="強制更新：清掉暫存，重新抓最新內容"><i class="bi bi-arrow-clockwise"></i></button>
@@ -2567,7 +2573,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-head-dark d-flex justify-content-between align-items-start">
-          <div><div class="small mb-1" style="opacity:.85">這台裝置</div><h5 class="fw-bold m-0">通知設定</h5></div>
+          <div><div class="small mb-1" style="opacity:.85">MIXCIN</div><h5 class="fw-bold m-0">通知</h5></div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
         </div>
         <div class="modal-body px-4" id="pushModalBody"></div>
@@ -3182,6 +3188,8 @@
       acceptTask: ['taskId', 'asNo', 'idToken'],
       reportTask: ['taskId', 'asNo', 'text', 'idToken'],
       reportBattle: ['taskId', 'asNo', 'form', 'idToken'],
+      getMyNotifs: ['idToken'],
+      clearMyNotifs: ['ids', 'all', 'idToken'],
       saveTask: ['task', 'idToken'],
       resolveTaskEntry: ['entryId', 'success', 'idToken', 'amount'],
       resolveTaskEntries: ['entryIds', 'success', 'idToken', 'amounts'],
@@ -4212,10 +4220,55 @@
       if (i.act === 'goapp') btns = `<a class="btn btn-mixcin" href="${APP_URL}" target="_blank" rel="noopener">打開 App 版</a>`;
       if (i.cls === 'on') btns = '<button type="button" class="btn btn-mixcin" onclick="testPushSelf()"><i class="bi bi-phone-vibrate me-1"></i>傳一則測試給自己</button>';
       document.getElementById('pushModalBody').innerHTML = `
-        <div class="push-status"><i class="bi ${i.icon}" style="color:${i.color}"></i><div><div class="fw-bold">${i.title}</div><div class="small" style="color:var(--mx-muted)">${i.sub}</div></div></div>
-        <div class="d-flex flex-wrap gap-2 justify-content-end">${btns}</div>
-        <div class="small mt-3" style="color:var(--mx-muted)">每支手機要各自開啟一次；家長和孩子的手機都開，就都會收到。</div>`;
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+          <div class="fw-bold">收到的通知 <span class="small" style="color:var(--mx-muted);font-weight:500">（最近 30 天）</span></div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-line d-none" id="ntDelSel" onclick="ntDelete(false)"><i class="bi bi-trash3"></i> 刪除選取</button>
+            <button type="button" class="btn btn-sm btn-line" id="ntClearAll" onclick="ntDelete(true)">全部清除</button>
+          </div>
+        </div>
+        <div class="nt-list" id="ntList"><div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>讀取中…</div></div>
+        <details class="mt-3"><summary class="small fw-bold" style="cursor:pointer">這台裝置的通知設定</summary>
+          <div class="push-status mt-2"><i class="bi ${i.icon}" style="color:${i.color}"></i><div><div class="fw-bold">${i.title}</div><div class="small" style="color:var(--mx-muted)">${i.sub}</div></div></div>
+          <div class="d-flex flex-wrap gap-2 justify-content-end">${btns}</div>
+          <div class="small mt-2" style="color:var(--mx-muted)">每支手機要各自開啟一次；家長和孩子的手機都開，就都會收到。</div>
+        </details>`;
       bootstrap.Modal.getOrCreateInstance(document.getElementById('pushModal')).show();
+      loadNotifs();
+    }
+    // 通知中心：列出收過的推播，可以勾選刪除或全部清除
+    let ntList = [];
+    function loadNotifs() {
+      if (!idToken) { document.getElementById('ntList').innerHTML = '<div class="board-empty">登入後就能看到通知紀錄</div>'; return; }
+      gasApi('getMyNotifs', idToken).then(r => { ntList = (r && r.list) || []; renderNotifs(); })
+        .catch(err => { const el = document.getElementById('ntList'); if (el) el.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    function renderNotifs() {
+      const el = document.getElementById('ntList'); if (!el) return;
+      document.getElementById('ntClearAll').classList.toggle('d-none', !ntList.length);
+      el.innerHTML = ntList.length ? ntList.map(n => `<div class="nt-item">
+          <input type="checkbox" class="form-check-input mt-1 nt-chk" value="${esc(n.id)}" onchange="ntSel()">
+          <div class="nt-main" onclick="ntOpen('${esc(n.go)}')"><div class="fw-bold">${esc(n.title)}</div>${n.body ? `<div class="small" style="color:var(--mx-slate)">${esc(n.body)}</div>` : ''}<div class="small" style="color:var(--mx-silver)">${fmtWhen(n.at)}</div></div>
+          <button type="button" class="btn btn-sm p-1" style="color:var(--mx-muted)" aria-label="刪除" onclick="ntDelete(false, '${esc(n.id)}')"><i class="bi bi-x-lg"></i></button></div>`).join('')
+        : '<div class="board-empty">目前沒有通知</div>';
+      ntSel();
+    }
+    function ntSel() { const n = document.querySelectorAll('.nt-chk:checked').length; const b = document.getElementById('ntDelSel'); if (b) { b.classList.toggle('d-none', !n); b.innerHTML = `<i class="bi bi-trash3"></i> 刪除選取（${n}）`; } }
+    function ntOpen(go) {
+      bootstrap.Modal.getInstance(document.getElementById('pushModal')).hide();
+      if (go && document.getElementById(go)) goTab(go);
+    }
+    function ntDelete(all, one) {
+      const ids = all ? [] : one ? [one] : [...document.querySelectorAll('.nt-chk:checked')].map(x => x.value);
+      if (!all && !ids.length) return;
+      if (all && !confirmInline('確定要清除全部通知紀錄嗎？', () => ntDoDelete(true, []))) return;
+      ntDoDelete(all, ids);
+    }
+    function ntDoDelete(all, ids) {
+      const keep = ntList;
+      ntList = all ? [] : ntList.filter(n => ids.indexOf(n.id) < 0); renderNotifs();
+      gasApi('clearMyNotifs', ids, !!all, idToken).then(() => toast(all ? '已清除全部通知' : '已刪除 ' + ids.length + ' 則通知'))
+        .catch(err => { ntList = keep; renderNotifs(); toast(errMsg(err), true); });
     }
 
     // 員工後台：手動發公告
