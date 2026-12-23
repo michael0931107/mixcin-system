@@ -3145,6 +3145,8 @@
       getHome: ['asNo', 'idToken'],
       getEvents: ['idToken'],
       getEventMoney: ['idToken'],
+      ensureEventMusic: ['eventId', 'idToken'],
+      eventMusicFiles: ['eventId', 'idToken'],
       saveEvent: ['eventData', 'idToken'],
       fitbookPreview: ['rows', 'opts', 'idToken'],
       fitbookImport: ['rows', 'opts', 'idToken'],
@@ -4742,8 +4744,48 @@
       if (albumUrl) html += `
         <a class="btn btn-ink w-100 mt-3" href="${esc(albumUrl)}" target="_blank" rel="noopener"><i class="bi bi-images me-2"></i>活動相簿：上傳／下載照片影片</a>
         <div class="small text-center mt-2" style="color:var(--mx-muted)">請用登入本系統的同一個 Google 帳號開啟；大家上傳的檔案都看得到、可以下載。</div>`;
+      if (ev.musicId) html += `
+        <button type="button" class="btn btn-line w-100 mt-2" onclick="openEventMusic('${esc(ev.eventId)}', '${esc(ev.title)}')"><i class="bi bi-music-note-beamed me-2"></i>活動音樂：試聽／下載練習</button>`;
       document.getElementById('modalEventBody').innerHTML = html;
       bootstrap.Modal.getOrCreateInstance(document.getElementById('eventDetailModal')).show();
+    }
+    // 員工：建立／打開這場活動的音樂資料夾（在「活動音樂」總資料夾裡，名稱＝活動名稱），把音樂傳上去
+    function openEventMusicFolder(id, btn) {
+      const ev = (globalEvents || []).find(x => x.eventId === id) || {};
+      const cf = ev.customFields || {};
+      if (cf.music && cf.music.url) { window.open(cf.music.url, '_blank', 'noopener'); return; }
+      const w = window.open('about:blank', '_blank');
+      setBusy(btn, true, '建立中…');
+      gasApi('ensureEventMusic', id, idToken).then(r => {
+        ev.customFields = Object.assign(cf, { music: { id: r.id, url: r.url } }); ev.musicId = r.id;
+        if (w) w.location.href = r.url; else window.open(r.url, '_blank');
+        toast('🎵 音樂資料夾已建立，把音樂傳上去，參加的學員就能在活動裡試聽、下載');
+        btn.innerHTML = '<i class="bi bi-music-note-beamed me-1"></i>活動音樂資料夾';
+      }).catch(err => { if (w) w.close(); toast(errMsg(err), true); }).finally(() => setBusy(btn, false));
+    }
+    // 學員：活動音樂清單（試聽、下載）
+    function openEventMusic(id, title) {
+      let m = document.getElementById('evMusicModal');
+      if (!m) {
+        m = document.createElement('div'); m.className = 'modal fade'; m.id = 'evMusicModal'; m.tabIndex = -1;
+        m.innerHTML = `<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+          <div class="modal-header"><div><div class="eyebrow">Event Music</div><h5 class="modal-title fw-bold" id="emTitle"></h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body"><div class="small mb-2" style="color:var(--mx-muted)">先下載到手機，練習時就能隨時播放。用 LINE 打開下載不了的話，請點右上角「用瀏覽器開啟」。</div><div id="emList"></div></div></div></div>`;
+        document.body.appendChild(m);
+        m.addEventListener('hidden.bs.modal', () => { document.getElementById('emList').innerHTML = ''; });
+      }
+      document.getElementById('emTitle').textContent = '🎵 ' + title;
+      const list = document.getElementById('emList');
+      list.innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>讀取中…</div>';
+      bootstrap.Modal.getOrCreateInstance(m).show();
+      gasApi('eventMusicFiles', id, idToken).then(r => {
+        const fs = (r && r.files) || [];
+        list.innerHTML = fs.length ? fs.map(f => `<div class="d-flex align-items-center gap-2 py-2 flex-wrap" style="border-bottom:1px dashed var(--mx-sand)"><i class="bi bi-music-note-beamed"></i><span class="flex-grow-1" style="min-width:0;overflow-wrap:anywhere">${esc(f.name)}</span>
+            <button type="button" class="btn btn-sm btn-line" onclick="playBigAudio('${esc(f.id)}', this)"><i class="bi bi-play-fill"></i> 試聽</button>
+            <a class="btn btn-sm btn-ink" href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener"><i class="bi bi-download"></i> 下載</a></div>
+            <div class="bv-aud d-none" data-id="${esc(f.id)}"></div>`).join('')
+          : '<div class="board-empty">老師還沒上傳音樂，晚點再來看</div>';
+      }).catch(err => { list.innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
     }
 
     // ==========================================
@@ -8391,6 +8433,7 @@
         <button class="btn btn-sm btn-mixcin" onclick="_edHide();openRegs('${esc(id)}')"><i class="bi bi-person-lines-fill me-1"></i>報名審核${e.regPending ? `（待審 ${e.regPending}）` : ''}</button>
         <button class="btn btn-sm btn-ink" onclick="_edHide();openEventCoins('${esc(id)}')"><i class="bi bi-coin me-1"></i>活動簽到／米幣</button>
         <button class="btn btn-sm btn-line" onclick="_edHide();editEvent('${esc(id)}')"><i class="bi bi-pencil-square me-1"></i>修正資料</button>
+        <button class="btn btn-sm btn-line" onclick="openEventMusicFolder('${esc(id)}', this)"><i class="bi bi-music-note-beamed me-1"></i>${cf.music ? '活動音樂資料夾' : '建立活動音樂資料夾'}</button>
         ${cf.album && cf.album.url ? `<a class="btn btn-sm btn-line" href="${esc(cf.album.url)}" target="_blank" rel="noopener"><i class="bi bi-images me-1"></i>相簿</a>` : ''}
         ${!past && !archived ? `<button class="btn btn-sm btn-line" onclick="sendConfirmMail('${esc(id)}', this)"><i class="bi bi-envelope-check me-1"></i>寄確認信</button>` : ''}
         <button class="btn btn-sm btn-line" onclick="archiveEvent('${esc(id)}', ${archived ? 'false' : 'true'}, this);_edHide()"><i class="bi ${archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-1"></i>${archived ? '移回進行中' : '完結'}</button>
