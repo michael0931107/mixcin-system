@@ -1468,7 +1468,7 @@
           <div>
             <div class="eyebrow">Rules</div>
             <h2 class="sec-title">制度規範</h2>
-            <div class="sec-sub">米幣、作業審核與季度考核的最新規則。點圖片可以放大，左右滑動看下一張。</div>
+            <div class="sec-sub">米幣、作業審核、季度考核與請假流程的最新規則。點圖片可以放大，左右滑動看下一張。</div>
           </div>
         </div>
         <div class="row g-3" id="rulesGrid"></div>
@@ -3263,13 +3263,14 @@
     }
 
     // 預先載入：登入後背景把各分頁的資料先拿好，切換分頁時直接用（90 秒內有效；自己有送出修改就全部重拿）
-    const PF_FNS = { listTasks: 1, listShopItems: 1, getYearPlan: 1, getThreads: 1, getDmAccessRequests: 1, getDirectory: 1, getMemberProfile: 1, getPointHistory: 1, myRedemptions: 1, getMyEnrollment: 1, getMyBigClass: 1, getEvents: 1, listBookOverview: 1 };
+    const PF_FNS = { listTasks: 1, listShopItems: 1, getYearPlan: 1, getThreads: 1, getDmAccessRequests: 1, getDirectory: 1, getMemberProfile: 1, getPointHistory: 1, myRedemptions: 1, getMyEnrollment: 1, getMyBigClass: 1, getEvents: 1, listBookOverview: 1, getNotices: 1, getHome: 1 };
     const PF = {};
     function pfClear() { Object.keys(PF).forEach(k => delete PF[k]); try { Object.keys(localStorage).forEach(k => { if (k.indexOf('pf|') === 0) localStorage.removeItem(k); }); } catch (e) { /* 略過 */ } }
     // 這些分頁的資料存在這台裝置：重新開網頁也能先秒開上次的內容，背景再更新
-    const PF_KEEP = { getYearPlan: 1, listShopItems: 1, listTasks: 1 };
+    // 「先顯示上次看過的內容，背景再更新」：這些讀取會存一份在這台裝置；拿到新的有變動就通知畫面重畫（mx-fresh）
+    const PF_KEEP = { getYearPlan: 1, listShopItems: 1, listTasks: 1, getDirectory: 1, getMemberProfile: 1, getPointHistory: 1, myRedemptions: 1, getNotices: 1, getHome: 1, getMyEnrollment: 1 };
     function pfStoreGet(k) { try { const s = localStorage.getItem('pf|' + k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-    function pfStoreSet(k, v) { try { localStorage.setItem('pf|' + k, JSON.stringify(v)); } catch (e) { /* 空間不足就略過 */ } }
+    function pfStoreSet(k, v) { try { const s = JSON.stringify(v); if (s.length < 400000) localStorage.setItem('pf|' + k, s); } catch (e) { /* 空間不足就略過 */ } }
     function api(fn, ...args) {
       if (PF_FNS[fn] && !window.VIEW_AS) {
         const names = API_ARGS[fn] || [];
@@ -3446,6 +3447,7 @@
     }
 
     function signOut() {
+      try { Object.keys(localStorage).forEach(k => { if (k.indexOf('pf|') === 0 || k.indexOf('swr|') === 0) localStorage.removeItem(k); }); } catch (e) { /* 略過 */ }
       if (window.FB_ON) fbSignOut();
       idToken = '';
       clearBootCache();
@@ -5209,13 +5211,14 @@
     const RULES = [
       { t: '米幣制度', d: '怎麼拿米幣、什麼情況不發、請假與公假規定', f: 'rule2' },
       { t: '大團課作業審核標準及流程', d: '每週五 22:00 前繳交、S 級 +1 米幣、C 級重交', f: 'rule3' },
-      { t: '季度考核制度', d: '考核時間、評分項目、等級與補考', f: 'rule1' }
+      { t: '季度考核制度', d: '考核時間、評分項目、等級與補考', f: 'rule1' },
+      { t: '大團課請假流程', d: '家長在系統請假的步驟、22:00 截止、公假規定', f: 'rule4' }
     ];
     const RULES_V = '20261223';
     function renderRules() {
       const g = document.getElementById('rulesGrid'); if (!g || g.dataset.done) return;
       g.dataset.done = '1';
-      g.innerHTML = RULES.map((r, i) => `<div class="col-md-4 col-sm-6"><div class="mx-card p-0 overflow-hidden h-100" style="cursor:zoom-in" onclick="openRules(${i})">
+      g.innerHTML = RULES.map((r, i) => `<div class="col-lg-3 col-sm-6"><div class="mx-card p-0 overflow-hidden h-100" style="cursor:zoom-in" onclick="openRules(${i})">
         <img src="${RULES_BASE + r.f}_s.jpg?v=${RULES_V}" alt="${esc(r.t)}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;display:block">
         <div class="p-3"><div class="fw-bold">${esc(r.t)}</div><div class="small" style="color:var(--mx-muted)">${esc(r.d)}</div></div></div></div>`).join('');
     }
@@ -6892,14 +6895,37 @@
       bootstrap.Modal.getOrCreateInstance(document.getElementById('cvModal')).show();
       loadCourseVideos();
     }
+    // 先顯示上次的內容、背景拿到新的且有變動 → 只重畫「目前開著、用到這份資料」的畫面
+    // 正在輸入文字或有視窗開著時先不重畫，避免打斷操作（下次切換分頁就會是新的）
+    const FRESH_MAP = {
+      getYearPlan: ['tab-year', () => loadYearPlan()],
+      listTasks: ['tab-tasks', () => loadTasks()],
+      listShopItems: ['tab-shop', () => loadShop()],
+      myRedemptions: ['tab-shop', () => loadMyRedemptions()],
+      getDirectory: ['tab-family', () => loadDirectory()],
+      getMemberProfile: ['tab-member', () => renderCurrentProfile()],
+      getPointHistory: ['tab-member', () => renderCurrentProfile()],
+      getHome: ['tab-home', () => loadHome()],
+      getNotices: ['tab-home', () => loadNotices()]
+    };
+    let freshT = {};
+    function freshRedraw(d) {
+      const m = FRESH_MAP[d.fn]; if (!m) return;
+      const tab = document.getElementById(m[0]);
+      if (!tab || !tab.classList.contains('active')) return;
+      clearTimeout(freshT[d.fn]);
+      freshT[d.fn] = setTimeout(() => {
+        const a = document.activeElement;
+        const typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button/.test(a.type)) || a.isContentEditable) && tab.contains(a);
+        if (typing || document.querySelector('.modal.show')) return;
+        try { m[1](); } catch (e) { /* 略過 */ }
+      }, 250);
+    }
     // 背景拿到比較新的資料 → 重畫目前開著的畫面
     document.addEventListener('mx-fresh', e => {
       const d = e.detail || {};
       if (d.fn === 'getMyBigClass' && d.args && d.args[0] === currentNo) loadMyBig();
-      const on = t => { const el = document.getElementById(t); return el && el.classList.contains('active'); };
-      if (d.fn === 'getYearPlan' && d.args && d.args[0] === yearShown && on('tab-year')) loadYearPlan();
-      if (d.fn === 'listShopItems' && on('tab-shop')) loadShop();
-      if (d.fn === 'listTasks' && on('tab-tasks')) loadTasks();
+      freshRedraw(d);
       if (d.fn === 'getCourseVideos' && cvPath.length && d.args[0] === cvPath[cvPath.length - 1].id && document.getElementById('cvModal').classList.contains('show') && !document.querySelector('#cvPlayer iframe')) loadCourseVideos();
     });
     function cvGo(i) { cvPath = cvPath.slice(0, i + 1); loadCourseVideos(); }
