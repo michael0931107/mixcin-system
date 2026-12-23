@@ -2179,7 +2179,7 @@
               <div class="col-4 col-md-3"><label class="form-label">成功 +分</label><input type="number" class="form-control" id="taskRewardInput" min="0" value="1"></div>
               <div class="col-4 col-md-3"><label class="form-label">失敗 −分</label><input type="number" class="form-control" id="taskPenaltyInput" min="0" value="0"></div>
               <div class="col-4 col-md-3"><label class="form-label">名額（0=不限）</label><input type="number" class="form-control" id="taskMaxInput" min="0" value="0"></div>
-              <div class="col-md-6"><label class="form-label">綁定外部報名</label><select class="form-select" id="taskSignupInput"><option value="">無（一般任務）</option><option value="zombie1227">喪屍老爸 × MIXCIN 見面會｜KPOP 隨播即跳（12/27 P1／P2）</option></select>
+              <div class="col-md-6"><label class="form-label">綁定外部報名</label><select class="form-select" id="taskSignupInput"><option value="">無（一般任務）</option><option value="zombie1227">喪屍老爸 × MIXCIN 見面會｜KPOP 隨播即跳（12/27 P1／P2）</option><option value="battle">自主參賽回報表單（比賽＋日期＋貼文連結，通過當晚 23:59 發）</option></select>
                 <div class="small" style="color:var(--mx-muted)">綁定後團員按「報名」在系統內填表，資料會直接送進報名網站，並自動承接任務。</div></div>
               <div class="col-12"><label class="small d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" id="taskRepeatInput">可重複承接（每次結算完，同一位團員可以再接一次）</label>
                 <div class="small" style="color:var(--mx-muted)">截止日留空＝沒有期限。</div></div>
@@ -2863,8 +2863,8 @@
         if (acct.session.isStaff) throw new Error('staff view');
         const no = fsPickNo(acct, asNo);
         return Promise.all([fsDoc('v/tasks'), no ? fsDoc('u/' + no).catch(() => null) : Promise.resolve(null)]).then(([t, u]) => {
-          const st = (u && u.taskStatus) || {};
-          return clone(t.list || []).map(x => Object.assign(x, { myStatus: st[x.id] || '' }));
+          const st = (u && u.taskStatus) || {}, tb = (u && u.taskBattles) || {};
+          return clone(t.list || []).map(x => Object.assign(x, { myStatus: st[x.id] || '' }, x.form ? { myBattles: tb[x.id] || [] } : {}));
         });
       }),
       // 悄悄話：只讀自己綁定的團員（員工查閱別人的仍走 Apps Script）
@@ -3052,7 +3052,7 @@
       registerMember: '註冊中…', sendMessage: '傳送中…', createPost: '發佈中…', deletePost: '刪除中…',
       saveMemberProfile: '資料儲存中…', saveAvatar: '頭像上傳中…', setCharUnlock: '更新解鎖名單…', saveCharacter: '換造型中…', syncAlbum: '同步相簿權限中…',
       sendPushAdmin: '通知發送中…', saveNotice: '公告發布中…', deleteNotice: '刪除中…', saveYearItem: '儲存中…', deleteYearItem: '刪除中…', testPush: '測試通知發送中…', resolveTaskEntries: '批量結算中…', saveMyEnrollment: '送出中…', saveEnrollmentAdmin: '儲存中…',
-      savePractice: '小團練儲存中…', requestBigLeave: '送出中…', cancelBigLeave: '取消請假中…', saveBigSession: '結算中…', cancelBigSession: '更新中…', saveBigMembers: '儲存名單中…', bigFromFitbook: '核對簽到中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…', reportTask: '回報中…'
+      savePractice: '小團練儲存中…', requestBigLeave: '送出中…', cancelBigLeave: '取消請假中…', saveBigSession: '結算中…', cancelBigSession: '更新中…', saveBigMembers: '儲存名單中…', bigFromFitbook: '核對簽到中…', deletePractice: '刪除中…', saveTask: '任務儲存中…', acceptTask: '承接任務中…', reportTask: '回報中…', reportBattle: '回報中…'
     };
     let busyCount = 0, busyTimer = null;
     // ---------- 背景處理（員工端）：送出後就能繼續做別的事 ----------
@@ -3175,6 +3175,7 @@
       listTasks: ['asNo', 'idToken'],
       acceptTask: ['taskId', 'asNo', 'idToken'],
       reportTask: ['taskId', 'asNo', 'text', 'idToken'],
+      reportBattle: ['taskId', 'asNo', 'form', 'idToken'],
       saveTask: ['task', 'idToken'],
       resolveTaskEntry: ['entryId', 'success', 'idToken', 'amount'],
       resolveTaskEntries: ['entryIds', 'success', 'idToken', 'amounts'],
@@ -5389,7 +5390,8 @@
             let action = '';
             const again = t.repeat && t.myStatus && t.myStatus !== '進行中';
             const sgDone = t.signup && /序號/.test(t.myReport || '');
-            if (t.signup && open && me() && !sgDone && t.myStatus !== '成功' && t.myStatus !== '失敗' && (!full || t.myStatus)) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="openTaskSignup('${esc(t.id)}')"><i class="bi bi-pencil-square me-1"></i>${t.myStatus ? '填寫報名' : '報名＋承接'}</button>`;
+            if (t.form === 'battle') action = open && me() ? `<button class="btn btn-mixcin btn-sm px-3" onclick="openBattle('${esc(t.id)}')"><i class="bi bi-trophy me-1"></i>回報參賽</button>` : '';
+            else if (t.signup && open && me() && !sgDone && t.myStatus !== '成功' && t.myStatus !== '失敗' && (!full || t.myStatus)) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="openTaskSignup('${esc(t.id)}')"><i class="bi bi-pencil-square me-1"></i>${t.myStatus ? '填寫報名' : '報名＋承接'}</button>`;
             else if (sgDone) action = '<span class="tag tag-gold">已報名</span>';
             else if (t.myStatus && !again) action = `<span class="tag ${t.myStatus === '成功' ? 'tag-gold' : t.myStatus === '失敗' ? 'tag-gray' : t.myStatus === '已回報' ? 'tag-line' : 'tag-soft'}">${t.myStatus === '已回報' ? '已回報・等待審核' : esc(t.myStatus)}</span>`;
             else if (open && me() && !full) action = `<button class="btn btn-mixcin btn-sm px-3" onclick="acceptTaskUi('${esc(t.id)}', ${t.penalty})">${again ? '再承接一次' : '承接任務'}</button>`;
@@ -5406,7 +5408,8 @@
               ${t.signup ? `<div class="notice mt-2"><i class="bi bi-calendar-event"></i><div><b>${esc(t.signup.title)}</b>・${esc(t.signup.date.slice(5).replace('-', '/'))}（日）${esc(t.signup.place)}
                 ${t.signup.sessions.map(s => `<div class="small"><b>${esc(s.label)}</b> ${esc(s.time)}（${esc(s.checkin)} 前報到）</div>`).join('')}
                 ${sgDone ? `<div class="small mt-1" style="color:var(--mx-red);font-weight:700">✅ ${esc(t.myReport)}</div>` : '<div class="small mt-1" style="color:var(--mx-muted)">在這裡報名就會直接送進活動報名網站，不用另外再填。</div>'}</div></div>` : ''}
-              ${(t.myStatus === '進行中' || t.myStatus === '已回報') && me() && !t.signup ? `<div class="mt-2">
+              ${t.form === 'battle' && (t.myBattles || []).length ? `<div class="mt-2 small"><div class="fw-bold mb-1">我的參賽回報</div>${t.myBattles.map(b => { const m = /比賽：(.*?)｜日期：(\d{4}-\d{2}-\d{2})/.exec(b.report || ''); return `<div class="d-flex gap-2 align-items-center py-1"><span class="tag ${b.status === '成功' ? 'tag-gold' : b.status === '失敗' ? 'tag-gray' : 'tag-line'}">${b.status === '成功' ? '已核准 +' + t.reward : b.status === '失敗' ? '未通過' : '審核中'}</span><span class="text-truncate">${m ? esc(m[2].slice(5).replace('-', '/')) + ' ' + esc(m[1]) : esc(b.report.slice(0, 40))}</span></div>`; }).join('')}</div>` : ''}
+              ${(t.myStatus === '進行中' || t.myStatus === '已回報') && me() && !t.signup && t.form !== 'battle' ? `<div class="mt-2">
                 <button type="button" class="btn btn-sm ${t.myStatus === '進行中' ? 'btn-mixcin' : 'btn-line'}" onclick="toggleTaskReport('${esc(t.id)}')"><i class="bi bi-send-check me-1"></i>${t.myStatus === '進行中' ? '回報完成' : '修改回報內容'}</button>
                 <div class="d-none mt-2" id="trep-${esc(t.id)}">
                   <textarea class="form-control mb-2" rows="3" maxlength="1000" placeholder="寫下你完成了什麼，例如：已經在我的檔案寫好自我介紹／在討論區開了「○○」的討論串／影片連結…">${esc(t.myReport || '')}</textarea>
@@ -5479,6 +5482,43 @@
         try { pfClear && pfClear(); } catch (e) {}
         loadTasks();
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
+    }
+    // 自主參賽回報：比賽名稱＋日期＋@教室 的貼文連結 → 員工審核 → 通過當晚 23:59 發米幣
+    let btTask = '';
+    function openBattle(id) {
+      btTask = id;
+      let m = document.getElementById('battleModal');
+      if (!m) {
+        m = document.createElement('div'); m.className = 'modal fade'; m.id = 'battleModal'; m.tabIndex = -1;
+        m.innerHTML = `<div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+          <div class="modal-header"><div><div class="eyebrow">Battle Report</div><h5 class="modal-title fw-bold">🏆 回報自主參賽</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <div class="small mb-3" style="color:var(--mx-muted)">自己報名參加 battle 等比賽，代表 MIXCIN 參賽並在貼文 <b>@教室</b>，回報後老師審核，通過當晚 23:59 發米幣。每場比賽回報一次。</div>
+            <label class="form-label fw-bold">比賽名稱 *</label><input class="form-control mb-2" id="btName" maxlength="60" placeholder="例如：2027 Battle Taipei 少年組">
+            <label class="form-label fw-bold">比賽日期 *</label><input type="date" class="form-control mb-2" id="btDate">
+            <label class="form-label fw-bold">貼文連結 *</label><input type="url" class="form-control mb-1" id="btLink" maxlength="500" placeholder="https://www.instagram.com/p/…">
+            <div class="small mb-2" style="color:var(--mx-muted)">IG／FB／Threads 貼文都可以，貼文要 @教室（帳號設公開，老師才看得到）</div>
+            <label class="form-label">備註</label><input class="form-control" id="btNote" maxlength="200" placeholder="選填，例如：打到 8 強">
+            <button type="button" class="btn btn-mixcin w-100 mt-3" id="btBtn" onclick="submitBattle()">送出回報</button>
+          </div></div></div>`;
+        document.body.appendChild(m);
+      }
+      ['btName', 'btLink', 'btNote'].forEach(k => document.getElementById(k).value = '');
+      const d = document.getElementById('btDate'); d.value = todayStr(); d.max = todayStr();
+      bootstrap.Modal.getOrCreateInstance(m).show();
+    }
+    function submitBattle() {
+      const v = k => document.getElementById(k).value.trim();
+      const form = { name: v('btName'), date: v('btDate'), link: v('btLink'), note: v('btNote') };
+      if (form.name.length < 2) return toast('請填寫比賽名稱', true);
+      if (!form.date) return toast('請選擇比賽日期', true);
+      if (!/^https?:\/\/\S+\.\S+/.test(form.link)) return toast('請貼上 @教室 的貼文連結', true);
+      const btn = document.getElementById('btBtn');
+      setBusy(btn, true, '送出中…');
+      api('reportBattle', btTask, currentNo, form, idToken).then(() => {
+        bootstrap.Modal.getInstance(document.getElementById('battleModal')).hide();
+        toast('🏆 已回報，老師審核通過後當晚 23:59 發米幣！'); loadTasks();
+      }).catch(err => toast(errMsg(err), true)).finally(() => setBusy(btn, false));
     }
     function toggleTaskReport(id) { const b = document.getElementById('trep-' + id); if (!b) return; b.classList.toggle('d-none'); if (!b.classList.contains('d-none')) b.querySelector('textarea').focus(); }
     function submitTaskReport(id, btn) {
@@ -6686,7 +6726,7 @@
                         <span class="cp-unit">米幣</span>
                       </span>` : `<span class="tag ${x.status === '成功' ? 'tag-soft' : 'tag-line'}">${esc(x.status)}</span>`}</span>
                     ${x.status === '進行中' ? `<button class="btn btn-sm btn-line" onclick="resolveEntry('${esc(x.entryId)}', false)">失敗 −${t.penalty}</button>` : ''}
-                    ${x.report ? `<div class="small w-100 mt-1" style="line-height:1.5;word-break:break-word"><span class="tag tag-line me-1">📝 已回報 ${esc(x.reportedAt || '')}</span>${esc(x.report)}</div>` : ''}
+                    ${x.report ? `<div class="small w-100 mt-1" style="line-height:1.5;word-break:break-word"><span class="tag tag-line me-1">📝 已回報 ${esc(x.reportedAt || '')}</span>${esc(x.report).replace(/https?:\/\/[^\s｜<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}</div>` : ''}
                     ${x.review ? `<div class="small w-100 mt-1" style="line-height:1.5"><span class="tag ${({ '通過': 'tag-soft', '邊緣': 'tag-gold', '未完成': 'tag-red' })[x.review.verdict] || 'tag-line'} me-1">AI：${esc(x.review.verdict)}</span><span style="color:var(--mx-muted)">${esc(x.review.reason)}</span></div>` : ''}
                   </div>`).join('')}</div></div>`;
               })() : ''}
@@ -6714,7 +6754,7 @@
       document.getElementById('taskPenaltyInput').value = t.penalty;
       document.getElementById('taskMaxInput').value = t.maxTakers;
       document.getElementById('taskRepeatInput').checked = !!t.repeat;
-      document.getElementById('taskSignupInput').value = t.signup ? t.signup.key : '';
+      document.getElementById('taskSignupInput').value = t.signup ? t.signup.key : (t.form || '');
       document.getElementById('taskForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
