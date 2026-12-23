@@ -1087,6 +1087,7 @@
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-forum" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="#fff"/><path d="M8 10h8" stroke="#AF001A"/></svg>討論區</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-family" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3.2" fill="#fff"/><circle cx="16.5" cy="9.5" r="2.7" fill="#FFD84D"/><path d="M2.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5zM14 18.5c.5-2.6 1.8-4 3.6-4 1.9 0 3.2 1.4 3.8 4z" fill="#AF001A"/></svg>團員</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-dm" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3" fill="#FFE3E6"/><path d="M3.5 8l8.5 6 8.5-6" stroke="#AF001A"/></svg>悄悄話<span class="nav-badge d-none" id="dmBadge"></span></button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-target="#tab-rules" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="#FFD84D"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>制度規範</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-shop" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z" fill="#FFD84D"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>米幣商店</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-target="#tab-member" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="#FFD84D"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="#AF001A"/></svg>我的檔案</button></li>
         <li class="nav-item d-none" id="rollcallTabItem"><button class="nav-link" data-bs-target="#tab-rollcall" data-bs-toggle="tab" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="3" fill="#fff"/><path d="M9 3.5h6v3H9z" fill="#FFD84D"/><path d="M8.5 13l2.2 2.2 4.5-4.5" stroke="#AF001A"/></svg>點名</button></li>
@@ -1461,6 +1462,18 @@
       </div>
 
       <!-- 米幣商店 -->
+      <div class="tab-pane fade" id="tab-rules">
+        <div class="sec-head">
+          <div class="sec-no">06</div>
+          <div>
+            <div class="eyebrow">Rules</div>
+            <h2 class="sec-title">制度規範</h2>
+            <div class="sec-sub">米幣、作業審核與季度考核的最新規則。點圖片可以放大，左右滑動看下一張。</div>
+          </div>
+        </div>
+        <div class="row g-3" id="rulesGrid"></div>
+      </div>
+
       <div class="tab-pane fade" id="tab-shop">
         <div class="sec-head">
           <div class="sec-no">07</div>
@@ -4470,6 +4483,7 @@
       if (id === 'tab-forum') { loadPosts().then(roJoinPresence); startForumAuto(); } else { roLeavePresence(); stopForumWatch(); }
       if (id === 'tab-dm') loadDm();
       if (id === 'tab-shop') loadShop();
+      if (id === 'tab-rules') renderRules();
       if (id === 'tab-member') { renderCurrentProfile(); if (session.isStaff && !globalAllMembers.length) loadAdminMembersList(); }
       if (id === 'tab-year') loadYearPlan();
       if (id === 'tab-booking') loadMyBig();
@@ -5176,6 +5190,63 @@
       gasApi('eventCheckin', id, currentNo, idToken).then(r => { toast(r.already ? '已經簽到過了' : `✅ 簽到完成！今晚 23:59 發 +${r.amount} 米幣`); renderEvCheckin(); })
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
+    // ---------- 制度規範：三張海報，點開全螢幕、左右滑動、點兩下放大 ----------
+    const RULES_BASE = 'https://michael0931107.github.io/mixcin-system/rules/';
+    const RULES = [
+      { t: '米幣制度', d: '怎麼拿米幣、什麼情況不發、請假與公假規定', f: 'rule2' },
+      { t: '大團課作業審核標準及流程', d: '每週五 22:00 前繳交、S 級 +1 米幣、C 級重交', f: 'rule3' },
+      { t: '季度考核制度', d: '考核時間、評分項目、等級與補考', f: 'rule1' }
+    ];
+    const RULES_V = '20261223';
+    function renderRules() {
+      const g = document.getElementById('rulesGrid'); if (!g || g.dataset.done) return;
+      g.dataset.done = '1';
+      g.innerHTML = RULES.map((r, i) => `<div class="col-md-4 col-sm-6"><div class="mx-card p-0 overflow-hidden h-100" style="cursor:zoom-in" onclick="openRules(${i})">
+        <img src="${RULES_BASE + r.f}_s.jpg?v=${RULES_V}" alt="${esc(r.t)}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;display:block">
+        <div class="p-3"><div class="fw-bold">${esc(r.t)}</div><div class="small" style="color:var(--mx-muted)">${esc(r.d)}</div></div></div></div>`).join('');
+    }
+    let rulesIdx = 0;
+    function openRules(i) {
+      let lb = document.getElementById('rulesLb');
+      if (!lb) {
+        lb = document.createElement('div'); lb.id = 'rulesLb';
+        lb.innerHTML = `<style>
+          #rulesLb{position:fixed;inset:0;z-index:3000;background:rgba(15,10,10,.94);display:flex;flex-direction:column}
+          #rulesLb .rl-top{display:flex;align-items:center;justify-content:space-between;color:#fff;padding:10px 14px;font-weight:700}
+          #rulesLb .rl-x{background:none;border:0;color:#fff;font-size:30px;line-height:1}
+          #rulesLb .rl-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+          #rulesLb .rl-track::-webkit-scrollbar{display:none}
+          #rulesLb .rl-slide{flex:0 0 100%;scroll-snap-align:center;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:0 8px 16px}
+          #rulesLb .rl-slide img{max-width:100%;height:auto;cursor:zoom-in;border-radius:6px}
+          #rulesLb .rl-slide.zoom{display:block}
+          #rulesLb .rl-slide.zoom img{max-width:none;width:220%;cursor:zoom-out}
+          #rulesLb .rl-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border:0;color:#fff;width:46px;height:46px;border-radius:50%;font-size:22px}
+          #rulesLb .rl-prev{left:12px}#rulesLb .rl-next{right:12px}
+          #rulesLb .rl-hint{color:#cfc6b9;text-align:center;font-size:12px;padding-bottom:10px}
+          @media (max-width:640px){#rulesLb .rl-nav{display:none}}
+        </style>
+        <div class="rl-top"><span id="rlTitle"></span><button class="rl-x" aria-label="關閉" onclick="closeRules()">×</button></div>
+        <div class="rl-track" id="rlTrack">${RULES.map(r => `<div class="rl-slide"><img src="${RULES_BASE + r.f}.jpg?v=${RULES_V}" alt="${esc(r.t)}" ondblclick="rulesZoom(this)" onclick="if(window._rlTap&&Date.now()-window._rlTap<300)rulesZoom(this);window._rlTap=Date.now()"></div>`).join('')}</div>
+        <button class="rl-nav rl-prev" onclick="rulesGo(rulesIdx-1)" aria-label="上一張">‹</button><button class="rl-nav rl-next" onclick="rulesGo(rulesIdx+1)" aria-label="下一張">›</button>
+        <div class="rl-hint">左右滑動看下一張・點兩下放大／縮小</div>`;
+        document.body.appendChild(lb);
+        const tr = document.getElementById('rlTrack');
+        tr.addEventListener('scroll', () => { const n = Math.round(tr.scrollLeft / tr.clientWidth); if (n !== rulesIdx) { rulesIdx = n; rulesTitle(); } }, { passive: true });
+        document.addEventListener('keydown', e => { if (!document.getElementById('rulesLb') || lb.style.display === 'none') return; if (e.key === 'ArrowRight') rulesGo(rulesIdx + 1); if (e.key === 'ArrowLeft') rulesGo(rulesIdx - 1); if (e.key === 'Escape') closeRules(); });
+      }
+      lb.style.display = 'flex'; document.body.style.overflow = 'hidden';
+      requestAnimationFrame(() => rulesGo(i, true));
+    }
+    function rulesTitle() { const t = document.getElementById('rlTitle'); if (t) t.textContent = `${rulesIdx + 1} / ${RULES.length}　${RULES[rulesIdx].t}`; }
+    function rulesGo(i, instant) {
+      i = Math.max(0, Math.min(RULES.length - 1, i)); rulesIdx = i;
+      const tr = document.getElementById('rlTrack');
+      tr.querySelectorAll('.rl-slide.zoom').forEach(s => s.classList.remove('zoom'));
+      tr.scrollTo({ left: i * tr.clientWidth, behavior: instant ? 'auto' : 'smooth' }); rulesTitle();
+    }
+    function rulesZoom(img) { const s = img.parentElement; s.classList.toggle('zoom'); document.getElementById('rlTrack').style.overflowX = s.classList.contains('zoom') ? 'hidden' : 'auto'; }
+    function closeRules() { const lb = document.getElementById('rulesLb'); if (lb) lb.style.display = 'none'; document.body.style.overflow = ''; }
+
     function renderHome(h) {
       renderLineOa();
       renderEvCheckin();
