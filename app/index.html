@@ -3101,7 +3101,7 @@
     // 呼叫 Apps Script 後端（doPost）
     const API_ARGS = {
       getMyBigClass: ['asNo', 'idToken'],
-      requestBigLeave: ['asNo', 'sessionId', 'reason', 'idToken'],
+      requestBigLeave: ['asNo', 'sessionId', 'reason', 'idToken', 'official'],
       cancelBigLeave: ['asNo', 'leaveId', 'idToken'],
       staffBigLeave: ['sessionId', 'key', 'reason', 'cancel', 'idToken'],
       listBigClasses: ['idToken'],
@@ -6816,7 +6816,7 @@
     }
 
     // ---------- 大團課：團員 / 家長 ----------
-    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '公假': 'tag-gold', '請假申請中': 'tag-line', '曠課': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
+    const BIG_TAG = { '出席': 'tag-soft', '請假': 'tag-gold', '公假': 'tag-gold', '請假申請中': 'tag-line', '公假申請中': 'tag-line', '曠課': 'tag-red', '停課': 'tag-gray', '未上課': 'tag-gray', '—': 'tag-gray' };
     let myBig = null;
     function loadMyBig() {
       const el = document.getElementById('bigCard');
@@ -6840,6 +6840,7 @@
         else if (x.canCancelApply) act = `<button class="btn-mini" onclick="cancelBigLeave('${esc(x.leaveId)}')">取消申請</button>`;
         else if (x.canLeave) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',false)">請假</button>`;
         else if (x.canApply) act = `<button class="btn btn-sm btn-line" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}','apply')">送出請假申請</button>`;
+        if (x.canOfficial) act = `<div class="d-flex gap-1 flex-wrap justify-content-end">${act}<button class="btn btn-sm btn-line" title="因比賽或演出缺課" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}','official')">🏆 公假</button></div>`;
         else if (x.canExplain) act = `<button class="btn btn-sm btn-mixcin" onclick="openBigLeave('${esc(x.id)}','${esc(x.date)}',true)">填寫缺席原因</button>`;
         else if (x.status === 'scheduled' && x.state === '未上課') act = '<span class="small" style="color:var(--mx-muted)">已過請假期限</span>';
         return `<div class="board-item">${dateBox(x.date)}
@@ -6847,7 +6848,8 @@
             ${x.reason ? `<span class="small ms-1">${esc(x.reason)}</span>` : ''}
             ${x.canLeave && x.state !== '請假' ? `<div class="small" style="color:var(--mx-muted)">請假截止 ${esc(x.deadline)}</div>` : ''}
             ${x.canApply ? `<div class="small" style="color:var(--mx-muted)">已過請假期限（${esc(x.deadline)}），須送出申請由教室審核</div>` : ''}
-            ${x.state === '請假申請中' ? `<div class="small" style="color:var(--mx-muted)">教室審核中，核准前請當作照常上課</div>` : ''}</div>
+            ${x.state === '請假申請中' ? `<div class="small" style="color:var(--mx-muted)">教室審核中，核准前請當作照常上課</div>` : ''}
+            ${x.state === '公假申請中' ? `<div class="small" style="color:var(--mx-muted)">公假審核中：${esc(x.reason || '')}</div>` : ''}</div>
           <div class="text-nowrap d-flex flex-column align-items-end gap-1">${act}${x.video ? `<button type="button" class="btn-mini" onclick="openBigVideo('${esc(x.id)}','${esc(x.date)}','${esc(x.title)}')"><i class="bi bi-play-btn-fill me-1"></i>上課影片</button>` : ''}</div></div>`;
       };
       const need = d.past.filter(x => x.canExplain);
@@ -6960,8 +6962,10 @@
       if (bigPrevName) bootstrap.Modal.getOrCreateInstance(document.getElementById('bigPrevModal')).hide();
       document.getElementById('blSid').value = sid;
       document.getElementById('blSub').textContent = (bigPrevName ? bigPrevName + ' · ' : '') + (src && src.cls ? src.cls.title : '大團課') + ' · ' + date.slice(5).replace('-', '/') + '（週' + wdOf(date) + '）';
-      document.getElementById('blHead').textContent = explain === 'apply' ? '請假申請' : explain ? '填寫缺席原因' : '請假';
-      document.getElementById('blHint').textContent = explain === 'apply' ? '已過請假期限（上課前一天 22:00），送出後由教室審核，核准才算請假；當日突發或病假請家長同時聯繫教室。'
+      window._blOfficial = explain === 'official';
+      document.getElementById('blHead').textContent = explain === 'official' ? '🏆 公假申請' : explain === 'apply' ? '請假申請' : explain ? '填寫缺席原因' : '請假';
+      document.getElementById('blHint').textContent = explain === 'official' ? '因比賽或演出不能上課，請寫下比賽／演出名稱與時間。教室核准後算公假：不影響出席全勤、不列入每月請假次數。'
+        : explain === 'apply' ? '已過請假期限（上課前一天 22:00），送出後由教室審核，核准才算請假；當日突發或病假請家長同時聯繫教室。'
         : explain ? '這堂已記為曠課。填寫原因讓老師知道發生什麼事（仍算曠課）。' : '送出後老師就會知道。上課前一天 22:00 前都可以取消。';
       document.getElementById('blReason').value = '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).show();
@@ -6969,9 +6973,9 @@
     function submitBigLeave() {
       const sid = document.getElementById('blSid').value, reason = document.getElementById('blReason').value.trim();
       if (!reason) return toast('請填寫原因', true);
-      api('requestBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, sid, reason, idToken).then(r => {
+      api('requestBigLeave', bigPrevName ? 'NAME:' + bigPrevName : currentNo, sid, reason, idToken, !!window._blOfficial).then(r => {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('bigLeaveModal')).hide();
-        toast(r.kind === '請假' ? '已請假' : r.kind === '請假申請' ? '已送出請假申請，教室審核後會通知你' : '已送出缺席原因');
+        toast(r.kind === '請假' ? '已請假' : r.kind === '公假申請' ? '已送出公假申請，教室核准後會通知你' : r.kind === '請假申請' ? '已送出請假申請，教室審核後會通知你' : '已送出缺席原因');
         bigPrevName ? (loadBigPreview(), loadBigAdmin()) : loadMyBig();
       }).catch(err => toast(errMsg(err), true));
     }
@@ -7095,8 +7099,9 @@
             <input type="checkbox" class="form-check-input m-0 bd-chk" data-s="${esc(x.id)}" data-k="${esc(m.key)}" ${m.present && !m.unpaid ? 'checked' : ''} ${m.leave || m.unpaid || x.status === 'cancelled' ? 'disabled' : ''}>
             <span class="fw-bold text-nowrap">${esc(m.name)}</span>
             ${m.unpaid && !m.leave ? '<span class="tag tag-red">未繳團費・不能上課</span>' : ''}
-            ${m.leave ? `<span class="tag tag-gold">${m.state === '公假' ? '公假' : '請假'}</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
+            ${m.leave ? `<span class="tag tag-gold">${m.state === '公假' ? '公假' : m.state === '公假申請中' ? '公假待審' : '請假'}</span><span class="bd-reason">${esc(m.reason || '（沒填原因）')}</span>`
               : m.state === '請假申請中' ? `<span class="tag tag-line">請假申請待審</span><span class="bd-reason">${esc(m.reason || '')}</span>`
+              : m.state === '公假申請中' ? `<span class="tag tag-line">公假申請待審</span><span class="bd-reason">${esc(m.reason || '')}</span>`
               : m.state === '曠課' ? `<span class="tag tag-red">曠課</span>${m.reason ? `<span class="bd-reason">說明：${esc(m.reason)}</span>` : ''}${m.pushed ? '<span class="small" style="color:var(--mx-muted)">已通知家長</span>' : ''}`
               : m.present ? '<span class="tag tag-soft">出席</span>' : ''}
             ${x.status === 'cancelled' || (m.present && x.status === 'done' && !m.leave) ? '' : `<button type="button" class="btn-mini ms-auto" onclick="event.preventDefault();event.stopPropagation();bdLeave('${esc(x.id)}','${esc(m.key)}',${m.leave ? 'true' : 'false'},this)">${m.leave ? '取消請假' : '請假'}</button>`}
@@ -7141,22 +7146,22 @@
       let ls = (d.leaves || []).filter(l => !bigDayCls || l.classId === bigDayCls);
       if (bigLeaveRange === 'upcoming') ls = ls.filter(l => l.date >= d.today).reverse();
       else if (bigLeaveRange === 'recent') ls = ls.filter(l => l.date >= from30 && l.date <= d.today);
-      const pend = (d.leaves || []).filter(l => l.kind === '請假申請' && l.date >= d.today);
+      const pend = (d.leaves || []).filter(l => (l.kind === '請假申請' || l.kind === '公假申請') && l.date >= d.today);
       document.getElementById('bigLeaveCount').textContent = (d.leaves || []).filter(l => l.date >= d.today && (!bigDayCls || l.classId === bigDayCls)).length + ' 筆即將到來' + (pend.length ? `・${pend.length} 筆申請待審` : '');
       if (pend.length) document.getElementById('bigLeaveWrap').open = true;
       document.getElementById('bigLeaveBody').innerHTML = ls.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>日期</th><th>組別</th><th>姓名</th><th>類型</th><th>理由</th><th>送出時間</th></tr></thead><tbody>${ls.map(l => `
           <tr style="cursor:pointer" onclick="document.getElementById('bigDayDate').value='${l.date}';renderBigDay();document.getElementById('bigDayBody').scrollIntoView({behavior:'smooth',block:'start'})">
             <td class="text-nowrap">${esc(l.date.slice(5).replace('-', '/'))}（${wdOf(l.date)}）</td><td class="small">${esc((cmap[l.classId] || {}).title || l.classId)}</td>
-            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' || l.kind === '公假' ? 'tag-gold' : l.kind === '請假申請' ? 'tag-line' : 'tag-red'}">${esc(l.kind === '請假申請' ? '請假申請（待審）' : l.kind)}</span>
-              ${l.kind === '請假申請' ? `<div class="d-flex gap-1 mt-1" onclick="event.stopPropagation()"><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',true,this)">核准</button><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',false,this)">不核准</button></div>` : ''}</td>
+            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' || l.kind === '公假' ? 'tag-gold' : /申請/.test(l.kind) ? 'tag-line' : 'tag-red'}">${esc(/申請/.test(l.kind) ? l.kind + '（待審）' : l.kind)}</span>
+              ${/申請/.test(l.kind) ? `<div class="d-flex gap-1 mt-1" onclick="event.stopPropagation()"><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',true,this,'${esc(l.kind)}')">核准</button><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',false,this,'${esc(l.kind)}')">${l.kind === '公假申請' ? '改一般請假' : '不核准'}</button></div>` : ''}</td>
             <td class="small">${esc(l.reason || '—')}</td><td class="small text-nowrap" style="color:var(--mx-muted)">${esc(String(l.at).replace('T', ' ').slice(5, 16))}</td></tr>`).join('')}</tbody></table></div>`
         : '<div class="board-empty">這段期間沒有請假紀錄</div>';
     }
-    function decideBigLeave(id, ok, btn) {
-      if (!ok && !confirm('確定不核准這筆請假申請？（會通知家長照常上課）')) return;
+    function decideBigLeave(id, ok, btn, kind) {
+      if (!ok && !confirm(kind === '公假申請' ? '不核准公假？會改成一般請假（一樣不用來上課，但不算公假），並通知家長。' : '確定不核准這筆請假申請？（會通知家長照常上課）')) return;
       setBusy(btn, true, '處理中…');
       api('decideBigLeave', id, !!ok, idToken).then(r => {
-        toast((ok ? '已核准 ' : '已退回 ') + r.name + ' 的請假申請，已通知');
+        toast((ok ? '已核准 ' : kind === '公假申請' ? '已改一般請假：' : '已退回 ') + r.name + (kind === '公假申請' ? ' 的公假申請' : ' 的請假申請') + '，已通知');
         return api('listBigClasses', idToken).then(d => { bigData = d; renderBigAdmin(); renderBigLeaves(); });
       }).catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
