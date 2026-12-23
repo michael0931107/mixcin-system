@@ -3265,17 +3265,30 @@
     // 預先載入：登入後背景把各分頁的資料先拿好，切換分頁時直接用（90 秒內有效；自己有送出修改就全部重拿）
     const PF_FNS = { listTasks: 1, listShopItems: 1, getYearPlan: 1, getThreads: 1, getDmAccessRequests: 1, getDirectory: 1, getMemberProfile: 1, getPointHistory: 1, myRedemptions: 1, getMyEnrollment: 1, getMyBigClass: 1, getEvents: 1, listBookOverview: 1 };
     const PF = {};
-    function pfClear() { Object.keys(PF).forEach(k => delete PF[k]); }
+    function pfClear() { Object.keys(PF).forEach(k => delete PF[k]); try { Object.keys(localStorage).forEach(k => { if (k.indexOf('pf|') === 0) localStorage.removeItem(k); }); } catch (e) { /* 略過 */ } }
+    // 這些分頁的資料存在這台裝置：重新開網頁也能先秒開上次的內容，背景再更新
+    const PF_KEEP = { getYearPlan: 1, listShopItems: 1, listTasks: 1 };
+    function pfStoreGet(k) { try { const s = localStorage.getItem('pf|' + k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+    function pfStoreSet(k, v) { try { localStorage.setItem('pf|' + k, JSON.stringify(v)); } catch (e) { /* 空間不足就略過 */ } }
     function api(fn, ...args) {
       if (PF_FNS[fn] && !window.VIEW_AS) {
         const names = API_ARGS[fn] || [];
         const k = ((fbUser && fbUser.email) || '') + '|' + fn + '|' + JSON.stringify(args.filter((a, i) => names[i] !== 'idToken'));
-        const c = PF[k];
-        if (c && Date.now() - c.t < (fn === 'getThreads' || fn === 'getDmAccessRequests' ? 30000 : 90000)) return c.p;
+        const ttl = fn === 'getThreads' || fn === 'getDmAccessRequests' ? 30000 : 90000;
+        let c = PF[k];
+        if (!c && PF_KEEP[fn]) { const st = pfStoreGet(k); if (st) c = PF[k] = { t: 0, p: Promise.resolve(st.v), v: st.v, has: true }; }
+        if (c && Date.now() - c.t < ttl) return c.p;
         const p = apiRaw(fn, ...args);
-        PF[k] = { t: Date.now(), p: p };
-        p.catch(() => { if (PF[k] && PF[k].p === p) delete PF[k]; });
-        return p;
+        const old = c && c.has ? c : null;
+        PF[k] = { t: Date.now(), p: old ? old.p : p, v: old ? old.v : undefined, has: !!old };
+        p.then(v => {
+          const s = JSON.stringify(v), changed = !old || JSON.stringify(old.v) !== s;
+          if (PF[k]) { PF[k].p = Promise.resolve(v); PF[k].v = v; PF[k].has = true; }
+          if (PF_KEEP[fn]) pfStoreSet(k, { v: v, t: Date.now() });
+          // 先給了舊資料的話：有變就通知畫面重畫
+          if (old && changed) document.dispatchEvent(new CustomEvent('mx-fresh', { detail: { fn: fn, args: args } }));
+        }, () => { if (!old && PF[k] && PF[k].p === p) delete PF[k]; });
+        return old ? old.p : p;   // 有舊資料：立刻顯示舊的，背景換新
       }
       return apiRaw(fn, ...args);
     }
@@ -3681,7 +3694,8 @@
       }
       if (staff) jobs.push(['getThreads', 'OFFICE', idToken], ['getDmAccessRequests', idToken], ['listTasks', '', idToken], ['listShopItems', idToken]);
       if (session.isStaff || session.isTeacher) jobs.push(['listBookOverview', idToken]);
-      jobs.push(['getYearPlan', yearShown, idToken], ['getDirectory', idToken]);
+      jobs.push(['getDirectory', idToken]);
+      jobs.unshift(['getYearPlan', yearShown, idToken]);   // 年曆走 Apps Script 比較慢，先拿
       for (const j of jobs) {
         if (run !== prefetchRun || currentNo !== no) return;   // 換帳號／換團員就停
         try { await api(...j); } catch (e) { /* 預載失敗沒關係，切過去時會再拿 */ }
@@ -6882,6 +6896,10 @@
     document.addEventListener('mx-fresh', e => {
       const d = e.detail || {};
       if (d.fn === 'getMyBigClass' && d.args && d.args[0] === currentNo) loadMyBig();
+      const on = t => { const el = document.getElementById(t); return el && el.classList.contains('active'); };
+      if (d.fn === 'getYearPlan' && d.args && d.args[0] === yearShown && on('tab-year')) loadYearPlan();
+      if (d.fn === 'listShopItems' && on('tab-shop')) loadShop();
+      if (d.fn === 'listTasks' && on('tab-tasks')) loadTasks();
       if (d.fn === 'getCourseVideos' && cvPath.length && d.args[0] === cvPath[cvPath.length - 1].id && document.getElementById('cvModal').classList.contains('show') && !document.querySelector('#cvPlayer iframe')) loadCourseVideos();
     });
     function cvGo(i) { cvPath = cvPath.slice(0, i + 1); loadCourseVideos(); }
