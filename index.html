@@ -5228,9 +5228,10 @@
       if (!lb) {
         lb = document.createElement('div'); lb.id = 'rulesLb';
         lb.innerHTML = `<style>
-          #rulesLb{position:fixed;inset:0;z-index:3000;background:rgba(15,10,10,.94);display:flex;flex-direction:column}
+          #rulesLb{position:fixed;inset:0;z-index:99999;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:rgba(15,10,10,.94);display:flex;flex-direction:column}
           #rulesLb .rl-top{display:flex;align-items:center;justify-content:space-between;color:#fff;padding:10px 14px;font-weight:700}
-          #rulesLb .rl-x{background:none;border:0;color:#fff;font-size:30px;line-height:1}
+          #rulesLb .rl-x{background:rgba(255,255,255,.2);border:0;color:#fff;font-size:26px;line-height:1;width:44px;height:44px;border-radius:50%;flex:0 0 auto}
+          #rulesLb .rl-close{display:block;margin:0 auto 10px;background:#fff;color:#111;border:0;border-radius:999px;padding:10px 36px;font-weight:700;font-size:15px}
           #rulesLb .rl-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
           #rulesLb .rl-track::-webkit-scrollbar{display:none}
           #rulesLb .rl-slide{flex:0 0 100%;scroll-snap-align:center;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:0 8px 16px}
@@ -5245,15 +5246,17 @@
           @media (max-width:640px){#rulesLb .rl-nav{display:none}}
         </style>
         <div class="rl-top"><span id="rlTitle"></span><button class="rl-x" aria-label="關閉" onclick="closeRules()">×</button></div>
-        <div class="rl-track" id="rlTrack">${RULES.map(r => `<div class="rl-slide"><img src="${RULES_BASE + r.f}.jpg?v=${RULES_V}" alt="${esc(r.t)}" ondblclick="rulesZoom(this)" onclick="if(window._rlTap&&Date.now()-window._rlTap<300)rulesZoom(this);window._rlTap=Date.now()"></div>`).join('')}</div>
+        <div class="rl-track" id="rlTrack">${RULES.map(r => `<div class="rl-slide" onclick="if(event.target===this)closeRules()"><img src="${RULES_BASE + r.f}.jpg?v=${RULES_V}" alt="${esc(r.t)}" ondblclick="rulesZoom(this)" onclick="if(window._rlTap&&Date.now()-window._rlTap<300)rulesZoom(this);window._rlTap=Date.now()"></div>`).join('')}</div>
         <button class="rl-nav rl-prev" onclick="rulesGo(rulesIdx-1)" aria-label="上一張">‹</button><button class="rl-nav rl-next" onclick="rulesGo(rulesIdx+1)" aria-label="下一張">›</button>
-        <div class="rl-hint">左右滑動看下一張・點兩下放大／縮小</div>`;
+        <div class="rl-hint">左右滑動看下一張・點兩下放大／縮小</div>
+        <button class="rl-close" onclick="closeRules()">✕ 關閉</button>`;
         document.body.appendChild(lb);
         const tr = document.getElementById('rlTrack');
         tr.addEventListener('scroll', () => { const n = Math.round(tr.scrollLeft / tr.clientWidth); if (n !== rulesIdx) { rulesIdx = n; rulesTitle(); } }, { passive: true });
         document.addEventListener('keydown', e => { if (!document.getElementById('rulesLb') || lb.style.display === 'none') return; if (e.key === 'ArrowRight') rulesGo(rulesIdx + 1); if (e.key === 'ArrowLeft') rulesGo(rulesIdx - 1); if (e.key === 'Escape') closeRules(); });
       }
       lb.style.display = 'flex'; document.body.style.overflow = 'hidden';
+      try { history.pushState({ rulesLb: 1 }, ''); window._rlHist = true; } catch (e) {}
       requestAnimationFrame(() => rulesGo(i, true));
     }
     function rulesTitle() { const t = document.getElementById('rlTitle'); if (t) t.textContent = `${rulesIdx + 1} / ${RULES.length}　${RULES[rulesIdx].t}`; }
@@ -5264,7 +5267,14 @@
       tr.scrollTo({ left: i * tr.clientWidth, behavior: instant ? 'auto' : 'smooth' }); rulesTitle();
     }
     function rulesZoom(img) { const s = img.parentElement; s.classList.toggle('zoom'); document.getElementById('rlTrack').style.overflowX = s.classList.contains('zoom') ? 'hidden' : 'auto'; }
-    function closeRules() { const lb = document.getElementById('rulesLb'); if (lb) lb.style.display = 'none'; document.body.style.overflow = ''; }
+    function closeRules(fromBack) {
+      const lb = document.getElementById('rulesLb'); if (!lb || lb.style.display === 'none') return;
+      lb.style.display = 'none'; document.body.style.overflow = '';
+      if (!fromBack && window._rlHist) { window._rlHist = false; try { history.back(); } catch (e) {} }
+      window._rlHist = false;
+    }
+    // 手機按「返回」也能關掉規範大圖
+    window.addEventListener('popstate', () => { const lb = document.getElementById('rulesLb'); if (lb && lb.style.display !== 'none') closeRules(true); });
 
     function renderHome(h) {
       renderLineOa();
