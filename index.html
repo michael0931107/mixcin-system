@@ -431,6 +431,8 @@
     .nt-item .nt-main { flex: 1; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
     .nt-list { max-height: 55vh; overflow-y: auto; }
     .force-btn { padding-left: 10px !important; padding-right: 10px !important; }
+    .mx-topbar .btn-ghost, .mx-topbar .role-chip { white-space: nowrap; }
+    @media (max-width: 390px) { .mx-topbar .bell-txt { display: none; } .mx-topbar .btn-ghost { padding-left: 10px; padding-right: 10px; } }
     #forceOv { position: fixed; inset: 0; z-index: 100000; background: rgba(250,244,232,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; }
     .board-item:last-child { border-bottom: none; }
     .board-item .date { flex: none; width: 52px; text-align: center; background: var(--mx-paper); border-radius: 6px; padding: 4px 0; font-size: calc(11px * var(--fs)); color: var(--mx-muted); font-weight: 700; line-height: 1.25; }
