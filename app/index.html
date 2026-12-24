@@ -8434,6 +8434,7 @@
     async function bkCompress(file, onP) {
       if (file.size < 12 * 1024 * 1024) return null;   // 小檔不用壓
       if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+      if (!bkAudioCtx || bkAudioCtx.state !== 'running') return null;   // 錄不到聲音就不壓（舞蹈作業一定要有音樂），直接傳原檔
       const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mt = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
       if (!mt) return null;
@@ -8453,8 +8454,8 @@
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d');
         const tracks = c.captureStream(30).getVideoTracks();
-        if (bkAudioCtx) {
-          try { const src = bkAudioCtx.createMediaElementSource(v); const dst = bkAudioCtx.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => tracks.push(t)); } catch (e) { /* 沒聲音也照樣壓 */ }
+        {
+          try { const src = bkAudioCtx.createMediaElementSource(v); const dst = bkAudioCtx.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => tracks.push(t)); } catch (e) { cleanup(); return null; }
         }
         rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 1800000, audioBitsPerSecond: 96000 });
         const parts = [];
