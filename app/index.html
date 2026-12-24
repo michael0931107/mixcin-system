@@ -1079,7 +1079,7 @@
         <div class="player-card d-none" id="playerCard">
           <div class="d-flex align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2"><span class="lv" id="pcLv">Lv.1</span><b id="pcName">新手舞者</b></div>
-            <span class="coin-pill"><svg class="coin" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5" fill="#FFD84D" stroke="#1B1416" stroke-width="2"/><circle cx="13" cy="13" r="8" fill="#FFE98A" stroke="#C9A227" stroke-width="1.4"/><path d="M8.5 17V9.5l4.5 5 4.5-5V17" fill="none" stroke="#AF001A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="pcCoins">0</span></span>
+            <span class="coin-pill" role="button" style="cursor:pointer" title="看我的米幣明細" onclick="openCoinLog()"><svg class="coin" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5" fill="#FFD84D" stroke="#1B1416" stroke-width="2"/><circle cx="13" cy="13" r="8" fill="#FFE98A" stroke="#C9A227" stroke-width="1.4"/><path d="M8.5 17V9.5l4.5 5 4.5-5V17" fill="none" stroke="#AF001A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="pcCoins">0</span><i class="bi bi-chevron-right ms-1" style="font-size:.75em"></i></span>
           </div>
           <div class="exp-bar mt-2"><div id="pcBar" style="width:0%"></div></div>
           <div class="d-flex justify-content-between small fw-bold mt-1" style="color:var(--mx-muted)"><span id="pcClasses">累積出席 0 堂</span><span id="pcNext"></span></div>
@@ -1505,7 +1505,7 @@
             <div class="sec-sub">上課、比賽、活動和任務都能累積米幣，之後可以在這裡兌換商品。</div>
           </div>
         </div>
-        <div class="notice mb-3" id="shopNotice"><i class="bi bi-coin"></i><div><span id="shopNoticeText">載入中…</span> 你目前有 <b id="shopPoints">—</b> 米幣。</div></div>
+        <div class="notice mb-3" id="shopNotice"><i class="bi bi-coin"></i><div><span id="shopNoticeText">載入中…</span> 你目前有 <b id="shopPoints">—</b> 米幣。 <a href="#" onclick="openCoinLog();return false;" class="fw-bold" style="white-space:nowrap">看米幣明細 ›</a></div></div>
         <div class="row g-3" id="shopGrid"></div>
         <div class="mx-card p-4 mt-4">
           <div class="eyebrow">My Orders</div>
@@ -1680,6 +1680,7 @@
               <div class="score-big" id="profilePoints">0</div>
               <div class="small mt-1" style="color:var(--mx-mist)">米幣紀錄</div>
               <div id="pointHistory" class="mt-2"></div>
+              <button type="button" class="btn btn-sm w-100 mt-2" style="background:rgba(255,255,255,.12);color:#fff;border:0" onclick="openCoinLog(profileNo)"><i class="bi bi-list-ul me-1"></i>查看全部米幣明細</button>
             </div>
 
             <div class="mx-card p-4 mb-3" id="accountsCard">
@@ -2901,7 +2902,7 @@
         if ((acct.nos || []).indexOf(no) < 0) throw new Error('not mine');
         return fsDoc('dmt/' + no + '_' + other, 1500).then(d => fsFillAvatars(clone(d)).then(x => ({ readOnly: false, fromFs: true, other: x.other, messages: x.messages || [] })));
       }),
-      getPointHistory: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => ({ balance: u.points, history: u.history || [] })),
+      getPointHistory: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => ({ balance: u.points, history: u.history || [], pending: u.pendingCoins || [] })),
       myRedemptions: (asNo) => fsAcct().then(acct => {
         const no = fsPickNo(acct, asNo);
         return no ? fsDoc('u/' + no).then(u => u.redemptions || []) : [];
@@ -5262,6 +5263,63 @@
             </div>`).join('') : '<div class="small" style="color:var(--mx-silver)">還沒有米幣紀錄</div>';
         })
         .catch(() => {});
+    }
+
+    // ---------- 我的米幣明細：餘額、今晚待發放、每一筆收支（依月份分組，可篩選） ----------
+    let coinLog = { no: '', data: null, filter: 'all' };
+    function openCoinLog(no) {
+      no = no || currentNo || (me() && me().studentNo) || '';
+      if (!no) return toast('請先選擇團員身分', true);
+      coinLog = { no: no, data: null, filter: 'all' };
+      let m = document.getElementById('coinLogModal');
+      if (!m) {
+        m = document.createElement('div'); m.className = 'modal fade'; m.id = 'coinLogModal'; m.tabIndex = -1;
+        m.innerHTML = `<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+          <div class="modal-header"><div><div class="eyebrow">My Coins</div><h5 class="modal-title fw-bold">🪙 我的米幣明細</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body" id="coinLogBody"></div></div></div>`;
+        document.body.appendChild(m);
+      }
+      document.getElementById('coinLogBody').innerHTML = '<div class="board-empty"><span class="spinner-border spinner-border-sm me-2"></span>讀取中…</div>';
+      bootstrap.Modal.getOrCreateInstance(m).show();
+      api('getPointHistory', no, idToken).then(r => { coinLog.data = r || {}; renderCoinLog(); })
+        .catch(err => { document.getElementById('coinLogBody').innerHTML = `<div class="board-empty" style="color:var(--mx-red)">${esc(errMsg(err))}</div>`; });
+    }
+    const COIN_SRC_ICON = { '上課': '🩰', '大團課': '🩰', '作業': '📒', '比賽': '🏆', '活動': '🎪', '排練': '🎬', '任務': '🚩', '全勤': '🌟', '兌換': '🎁', '商店': '🎁' };
+    function coinIcon(h) {
+      const s = String(h.source || ''), r = String(h.reason || '');
+      if (h.delta < 0) return '🎁';
+      for (const k in COIN_SRC_ICON) if (s.indexOf(k) >= 0 || r.indexOf(k) >= 0) return COIN_SRC_ICON[k];
+      return '🪙';
+    }
+    function setCoinFilter(f) { coinLog.filter = f; renderCoinLog(); }
+    function renderCoinLog() {
+      const d = coinLog.data || {}, hist = d.history || [], pend = d.pending || [];
+      const gain = hist.filter(h => h.delta > 0).reduce((s, h) => s + h.delta, 0), used = hist.filter(h => h.delta < 0).reduce((s, h) => s - h.delta, 0);
+      const pendSum = pend.reduce((s, h) => s + h.delta, 0);
+      const f = coinLog.filter;
+      const list = hist.filter(h => f === 'all' || (f === 'in' ? h.delta > 0 : h.delta < 0));
+      const groups = {};
+      list.forEach(h => { const k = String(h.at || '').slice(0, 7); (groups[k] = groups[k] || []).push(h); });
+      const row = (h, pending) => `<div class="d-flex align-items-center gap-2 py-2" style="border-bottom:1px dashed var(--mx-sand)">
+          <span style="font-size:1.25em;width:1.6em;text-align:center">${coinIcon(h)}</span>
+          <div class="flex-grow-1" style="min-width:0"><div class="fw-bold" style="overflow-wrap:anywhere">${esc(h.reason || h.source || '米幣')}</div>
+            <div class="small" style="color:var(--mx-muted)">${esc(String(h.at || '').slice(5, 10).replace('-', '/'))}${h.source ? '・' + esc(h.source) : ''}${pending ? '・今晚 23:59 入帳' : ''}</div></div>
+          <b style="font-size:1.1em;color:${h.delta >= 0 ? (pending ? 'var(--mx-muted)' : 'var(--mx-gold-deep, #B8860B)') : 'var(--mx-red)'}">${h.delta > 0 ? '+' : ''}${h.delta}</b></div>`;
+      document.getElementById('coinLogBody').innerHTML = `
+        <div class="d-flex gap-2 mb-3 text-center">
+          <div class="flex-fill p-2" style="background:var(--mx-ink);color:#fff;border-radius:14px"><div class="small" style="opacity:.75">目前米幣</div><div class="fw-bold" style="font-size:1.6em;color:#FFD84D">${Number(d.balance || 0).toLocaleString()}</div></div>
+          <div class="flex-fill p-2" style="background:var(--mx-soft,#f6f3ee);border-radius:14px"><div class="small" style="color:var(--mx-muted)">累積獲得</div><div class="fw-bold" style="font-size:1.3em">+${gain.toLocaleString()}</div></div>
+          <div class="flex-fill p-2" style="background:var(--mx-soft,#f6f3ee);border-radius:14px"><div class="small" style="color:var(--mx-muted)">已兌換／扣除</div><div class="fw-bold" style="font-size:1.3em">${used ? '−' + used.toLocaleString() : '0'}</div></div>
+        </div>
+        ${pend.length ? `<div class="p-3 mb-3" style="border:2px dashed var(--mx-gold,#C9A227);border-radius:14px">
+          <div class="fw-bold mb-1">⏳ 待發放 +${pendSum}<span class="small ms-2" style="color:var(--mx-muted);font-weight:500">今晚 23:59 統一入帳</span></div>
+          ${pend.map(h => row(h, true)).join('')}</div>` : ''}
+        <div class="d-flex gap-2 mb-2">
+          ${[['all', '全部'], ['in', '獲得'], ['out', '兌換／扣除']].map(([k, t]) => `<button type="button" class="btn btn-sm ${f === k ? 'btn-ink' : 'btn-line'}" onclick="setCoinFilter('${k}')">${t}</button>`).join('')}
+        </div>
+        ${list.length ? Object.keys(groups).map(k => `<div class="small fw-bold mt-3 mb-1" style="color:var(--mx-muted)">${k ? +k.slice(0, 4) + ' 年 ' + +k.slice(5, 7) + ' 月' : '其他'}<span class="ms-2">${(() => { const s = groups[k].reduce((a, h) => a + h.delta, 0); return (s >= 0 ? '+' : '') + s; })()}</span></div>${groups[k].map(h => row(h)).join('')}`).join('')
+          : '<div class="board-empty">還沒有紀錄</div>'}
+        <div class="small mt-3" style="color:var(--mx-muted)">上課、活動簽到、自主參賽的米幣會在當天晚上 23:59 統一入帳；作業 S 級、每月全勤和一般任務會直接入帳。</div>`;
     }
 
     // ---------- 帳號綁定 ----------
