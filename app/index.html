@@ -3154,6 +3154,8 @@
       getHome: ['asNo', 'idToken'],
       getEvents: ['idToken'],
       getEventMoney: ['idToken'],
+      bookUploadStart: ['studentNo', 'fileName', 'mimeType', 'size', 'idToken'],
+      bookUploadChunk: ['uploadId', 'offset', 'data', 'idToken'],
       ensureEventMusic: ['eventId', 'idToken'],
       eventMusicFiles: ['eventId', 'idToken'],
       saveEvent: ['eventData', 'idToken'],
@@ -8372,6 +8374,112 @@
         .catch(err => { toast(errMsg(err), true); setBusy(btn, false); });
     }
     // 聯絡簿：先秒開 Firebase 上的上一份，同時在背景向系統拿最新的（作業檔案、已讀狀態）
+    // ---------- 聯絡簿：系統內直接上傳作業（自動壓縮成 720p → 分段上傳） ----------
+    let bkUpBusy = false, bkAudioCtx = null;
+    function bkPick(no, boxId) {
+      if (bkUpBusy) return toast('上一支影片還在上傳中，請稍等', true);
+      // 在點擊當下先準備好音訊（手機瀏覽器要使用者點擊才能啟動），壓縮時才錄得到聲音
+      try { if (!bkAudioCtx) bkAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); bkAudioCtx.resume(); } catch (e) { bkAudioCtx = null; }
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'video/*,image/*';
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) bkUpload(no, boxId, f); };
+      inp.click();
+    }
+    function bkUpUi(no, txt, pct, note) {
+      const el = document.getElementById('bkUp-' + no); if (!el) return;
+      el.classList.remove('d-none');
+      el.innerHTML = `<div class="p-2" style="border:2px dashed var(--mx-gold,#C9A227);border-radius:12px">
+        <div class="d-flex justify-content-between small fw-bold mb-1"><span>${esc(txt)}</span><span>${pct == null ? '' : Math.round(pct) + '%'}</span></div>
+        <div style="height:10px;background:var(--mx-sand,#eee);border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct == null ? 100 : Math.max(2, pct)}%;background:var(--mx-red);transition:width .3s"></div></div>
+        <div class="small mt-1" style="color:var(--mx-muted)">${esc(note || '上傳中請不要關閉或切換畫面')}</div></div>`;
+    }
+    async function bkUpload(no, boxId, file) {
+      bkUpBusy = true;
+      const isVid = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name);
+      try {
+        let blob = file, mt = file.type || (isVid ? 'video/mp4' : 'image/jpeg');
+        if (isVid) {
+          bkUpUi(no, '準備影片…', 0, '正在壓縮成 720p，影片多長大約就要等多久，請不要關閉或切換畫面');
+          try {
+            const c = await bkCompress(file, p => bkUpUi(no, '壓縮中…', p, '正在壓縮成 720p，影片多長大約就要等多久，請不要關閉或切換畫面'));
+            if (c) { blob = c; mt = c.type; }
+          } catch (e) { console.warn('compress skipped:', e && e.message); }
+        }
+        const ext = /mp4/.test(mt) ? '.mp4' : /webm/.test(mt) ? '.webm' : (file.name.match(/\.[a-z0-9]{2,5}$/i) || [''])[0];
+        bkUpUi(no, '上傳中…', 0);
+        window._quietNext = 'bookUploadStart';
+        const st = await api('bookUploadStart', no, 'upload' + ext, mt, blob.size, idToken);
+        let off = 0;
+        while (true) {
+          const part = blob.slice(off, Math.min(off + st.chunkSize, blob.size));
+          const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('讀不到檔案')); fr.readAsDataURL(part); });
+          let r, tries = 0;
+          while (true) {
+            try { window._quietNext = 'bookUploadChunk'; r = await api('bookUploadChunk', st.uploadId, off, b64, idToken); break; }
+            catch (e) { if (++tries >= 3) throw e; await new Promise(s => setTimeout(s, 2000 * tries)); }
+          }
+          if (r.done) break;
+          off = r.next || (off + part.size);
+          bkUpUi(no, '上傳中…', off / blob.size * 100);
+        }
+        bkUpUi(no, '✅ 作業已繳交', 100, (blob !== file ? '已壓縮 ' + (file.size / 1048576).toFixed(1) + 'MB → ' + (blob.size / 1048576).toFixed(1) + 'MB，' : '') + '老師會在聯絡簿看到');
+        toast('✅ 作業已繳交！');
+        setTimeout(() => renderBook(no, boxId), 1500);
+      } catch (err) {
+        bkUpUi(no, '上傳失敗', null, errMsg(err) + '。請再按一次「上傳作業影片」重試');
+        toast('上傳失敗：' + errMsg(err), true);
+      } finally { bkUpBusy = false; }
+    }
+    // 在手機上把影片重新錄成 720p（約 1.8Mbps）；不支援或失敗就回傳 null，改傳原檔
+    async function bkCompress(file, onP) {
+      if (file.size < 12 * 1024 * 1024) return null;   // 小檔不用壓
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+      const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      const mt = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+      if (!mt) return null;
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+      let raf = 0, rec = null, onHide = null;
+      const cleanup = () => { try { cancelAnimationFrame(raf); } catch (e) {} try { v.pause(); } catch (e) {} if (onHide) document.removeEventListener('visibilitychange', onHide); URL.revokeObjectURL(url); };
+      try {
+        await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('讀不到影片')); setTimeout(() => rej(new Error('讀取逾時')), 15000); });
+        const dur = v.duration;
+        if (!isFinite(dur) || dur <= 0 || dur > 600) { cleanup(); return null; }
+        let w = v.videoWidth, h = v.videoHeight;
+        if (!w || !h) { cleanup(); return null; }
+        const s = Math.min(1, 1280 / Math.max(w, h));
+        w = Math.round(w * s / 2) * 2; h = Math.round(h * s / 2) * 2;
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d');
+        const tracks = c.captureStream(30).getVideoTracks();
+        if (bkAudioCtx) {
+          try { const src = bkAudioCtx.createMediaElementSource(v); const dst = bkAudioCtx.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => tracks.push(t)); } catch (e) { /* 沒聲音也照樣壓 */ }
+        }
+        rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 1800000, audioBitsPerSecond: 96000 });
+        const parts = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+        const stopped = new Promise(r => { rec.onstop = r; });
+        let fail = null;
+        onHide = () => { if (document.hidden) { fail = new Error('切換了畫面'); try { rec.stop(); } catch (e) {} } };
+        document.addEventListener('visibilitychange', onHide);
+        const draw = () => { g.drawImage(v, 0, 0, w, h); onP(Math.min(99, v.currentTime / dur * 100)); if (!v.ended && !fail) raf = requestAnimationFrame(draw); };
+        v.onended = () => { try { g.drawImage(v, 0, 0, w, h); } catch (e) {} setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 300); };
+        g.drawImage(v, 0, 0, w, h);
+        rec.start(1000);
+        await v.play();
+        draw();
+        await Promise.race([stopped, new Promise((_, rej) => setTimeout(() => rej(new Error('壓縮逾時')), dur * 2500 + 30000))]);
+        cleanup();
+        if (fail) return null;
+        const blob = new Blob(parts, { type: mt.split(';')[0] });
+        return blob.size > 100000 && blob.size < file.size * 0.85 ? blob : null;
+      } catch (e) {
+        try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (x) {}
+        cleanup();
+        return null;
+      }
+    }
     function renderBook(no, boxId) {
       const box = document.getElementById(boxId);
       const seq = (box._bkSeq = (box._bkSeq || 0) + 1);
@@ -8400,8 +8508,10 @@
               ${cur ? (cur.files.length ? `<span class="tag tag-soft ms-1">已繳交 ${cur.files.length} 個檔案</span>` : '<span class="tag tag-gold ms-1">還沒繳交</span>') : ''}</summary>
             <div class="mt-2">
             ${cur ? `<div class="small mb-2">${cur.due && cur.due !== cur.to ? `本期作業請在 <b>${esc(bkDate(cur.due))} 前</b>繳交（每週五 22:00）；準時且評 S 級 +1 米幣。逾時仍會評分，但不發米幣。` : `繳交期間：${esc(bkDate(cur.from))} ～ <b>${esc(bkDate(cur.to))} 截止</b>（下一堂大團課上課前）`}</div>` : `<div class="small mb-2" style="color:var(--mx-muted)">${b.classTitle ? '這段期間沒有大團課' : '還沒分到大團課，分班後就會開始計算每週作業'}</div>`}
-            ${b.folderUrl ? `<a class="btn btn-mixcin w-100 mb-1" href="${esc(b.folderUrl)}" target="_blank" rel="noopener"><i class="bi bi-cloud-arrow-up-fill me-1"></i>上傳作業（打開我的作業資料夾）</a>
-              <div class="small text-center mb-2" style="color:var(--mx-muted)">請用登入本系統的同一個 Google 帳號；影片、照片直接放進資料夾就算繳交。</div>`
+            <button type="button" class="btn btn-mixcin w-100 mb-1" onclick="bkPick('${esc(no)}','${boxId}')"><i class="bi bi-cloud-arrow-up-fill me-1"></i>上傳作業影片</button>
+            <div class="small text-center mb-2" style="color:var(--mx-muted)">直接從手機選影片就好，系統會自動壓縮、存進作業資料夾，不用登入 Google 雲端。</div>
+            <div id="bkUp-${esc(no)}" class="d-none mb-2"></div>
+            ${b.folderUrl ? `<a class="btn btn-sm btn-line w-100 mb-1" href="${esc(b.folderUrl)}" target="_blank" rel="noopener"><i class="bi bi-folder2-open me-1"></i>打開我的作業資料夾（需用綁定的 Google 帳號）</a>`
               : `<div class="notice mb-2"><i class="bi bi-info-circle-fill"></i><div>作業資料夾還在準備中，${b.canStaff ? '請到總覽頁按「建立 / 同步團員資料夾」。' : '工作人員設定好就能上傳。'}</div></div>`}
             ${b.filesError ? `<div class="small" style="color:var(--mx-red)">${esc(b.filesError)}</div>` : ''}
             ${cur ? bkFiles(cur.files, b, boxId, cur) : ''}
