@@ -8442,15 +8442,19 @@
     async function bkCompress(file, onP) {
       if (file.size < 12 * 1024 * 1024) return null;   // 小檔不用壓
       if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
-      if (!bkAudioCtx || bkAudioCtx.state !== 'running') return null;   // 錄不到聲音就不壓（舞蹈作業一定要有音樂），直接傳原檔
+      if (!bkAudioCtx) return null;
+      if (bkAudioCtx.state !== 'running') { try { await Promise.race([bkAudioCtx.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+      if (bkAudioCtx.state !== 'running') return null;   // 錄不到聲音就不壓（舞蹈作業一定要有音樂），直接傳原檔
+      if (file.size > 400 * 1024 * 1024) return null;   // 太大的檔案手機記憶體不夠解碼
       const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mt = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
       if (!mt) return null;
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
-      v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
-      let raf = 0, rec = null, onHide = null;
-      const cleanup = () => { try { cancelAnimationFrame(raf); } catch (e) {} try { v.pause(); } catch (e) {} if (onHide) document.removeEventListener('visibilitychange', onHide); URL.revokeObjectURL(url); };
+      // 影片靜音播放（手機一定允許），聲音另外解碼後同步播進錄影裡
+      v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); v.muted = true; v.setAttribute('muted', ''); v.preload = 'auto';
+      let raf = 0, rec = null, onHide = null, asrc = null;
+      const cleanup = () => { try { cancelAnimationFrame(raf); } catch (e) {} try { v.pause(); } catch (e) {} try { if (asrc) asrc.stop(); } catch (e) {} if (onHide) document.removeEventListener('visibilitychange', onHide); URL.revokeObjectURL(url); };
       try {
         await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('讀不到影片')); setTimeout(() => rej(new Error('讀取逾時')), 15000); });
         const dur = v.duration;
@@ -8462,9 +8466,13 @@
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d');
         const tracks = c.captureStream(30).getVideoTracks();
-        {
-          try { const src = bkAudioCtx.createMediaElementSource(v); const dst = bkAudioCtx.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => tracks.push(t)); } catch (e) { cleanup(); return null; }
-        }
+        let abuf = null;
+        try {
+          const ab = await file.arrayBuffer();
+          abuf = await new Promise((res, rej) => { const p = bkAudioCtx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+        } catch (e) { cleanup(); return null; }   // 解不出聲音就傳原檔
+        const adst = bkAudioCtx.createMediaStreamDestination();
+        adst.stream.getAudioTracks().forEach(t => tracks.push(t));
         rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 1800000, audioBitsPerSecond: 96000 });
         const parts = [];
         rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
@@ -8483,6 +8491,8 @@
         g.drawImage(v, 0, 0, w, h);
         rec.start(1000);
         await Promise.race([v.play(), new Promise((_, rej) => setTimeout(() => rej(new Error('無法播放')), 5000))]);
+        asrc = bkAudioCtx.createBufferSource(); asrc.buffer = abuf; asrc.connect(adst);
+        asrc.start(0, Math.min(v.currentTime || 0, abuf.duration));
         draw();
         await Promise.race([stopped, new Promise((_, rej) => setTimeout(() => rej(new Error('壓縮逾時')), dur * 2500 + 30000))]);
         cleanup();
