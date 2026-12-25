@@ -3156,6 +3156,7 @@
       getEventMoney: ['idToken'],
       bookUploadStart: ['studentNo', 'fileName', 'mimeType', 'size', 'idToken'],
       bookUploadChunk: ['uploadId', 'offset', 'data', 'idToken'],
+      bookUploadReport: ['studentNo', 'stage', 'message', 'info', 'idToken'],
       ensureEventMusic: ['eventId', 'idToken'],
       eventMusicFiles: ['eventId', 'idToken'],
       saveEvent: ['eventData', 'idToken'],
@@ -8375,7 +8376,7 @@
     }
     // 聯絡簿：先秒開 Firebase 上的上一份，同時在背景向系統拿最新的（作業檔案、已讀狀態）
     // ---------- 聯絡簿：系統內直接上傳作業（自動壓縮成 720p → 分段上傳） ----------
-    let bkUpBusy = false, bkAudioCtx = null;
+    let bkUpBusy = false, bkAudioCtx = null, bkStage = '';
     function bkPick(no, boxId) {
       if (bkUpBusy) return toast('上一支影片還在上傳中，請稍等', true);
       // 在點擊當下先準備好音訊（手機瀏覽器要使用者點擊才能啟動），壓縮時才錄得到聲音
@@ -8394,7 +8395,7 @@
         <div class="small mt-1" style="color:var(--mx-muted)">${esc(note || '上傳中請不要關閉或切換畫面')}</div></div>`;
     }
     async function bkUpload(no, boxId, file) {
-      bkUpBusy = true;
+      bkUpBusy = true; bkStage = '準備';
       const isVid = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name);
       try {
         let blob = file, mt = file.type || (isVid ? 'video/mp4' : 'image/jpeg');
@@ -8406,13 +8407,14 @@
           } catch (e) { console.warn('compress skipped:', e && e.message); }
         }
         const ext = /mp4/.test(mt) ? '.mp4' : /webm/.test(mt) ? '.webm' : (file.name.match(/\.[a-z0-9]{2,5}$/i) || [''])[0];
-        bkUpUi(no, '上傳中…', 0);
+        bkUpUi(no, '上傳中…', 0); bkStage = '建立上傳';
         window._quietNext = 'bookUploadStart';
         const st = await api('bookUploadStart', no, 'upload' + ext, mt, blob.size, idToken);
         let off = 0;
         while (true) {
           const part = blob.slice(off, Math.min(off + st.chunkSize, blob.size));
           const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('讀不到檔案')); fr.readAsDataURL(part); });
+          bkStage = '上傳第 ' + (Math.round(off / st.chunkSize) + 1) + ' 段';
           let r, tries = 0;
           while (true) {
             try { window._quietNext = 'bookUploadChunk'; r = await api('bookUploadChunk', st.uploadId, off, b64, idToken); break; }
@@ -8426,6 +8428,7 @@
         toast('✅ 作業已繳交！');
         setTimeout(() => renderBook(no, boxId), 1500);
       } catch (err) {
+        try { window._quietNext = 'bookUploadReport'; api('bookUploadReport', no, bkStage, errMsg(err), [file.name, file.type, (file.size / 1048576).toFixed(1) + 'MB', navigator.userAgent].join(' ').slice(0, 250), idToken).catch(() => {}); } catch (e) {}
         bkUpUi(no, '上傳失敗', null, errMsg(err) + '。請再按一次「上傳作業影片」重試');
         toast('上傳失敗：' + errMsg(err), true);
       } finally { bkUpBusy = false; }
