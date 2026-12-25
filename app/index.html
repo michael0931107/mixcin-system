@@ -8787,7 +8787,7 @@
         const row = m => `
           <label class="d-flex align-items-center gap-2 py-2 px-1 ec-row" data-name="${esc(m.name)}" style="border-bottom:1px solid var(--mx-sand);cursor:pointer">
             <input type="checkbox" class="form-check-input m-0 ec-chk" style="width:22px;height:22px" value="${esc(m.key)}" ${m.preset ? 'checked' : ''} onchange="ecCountUpdate()">
-            <span class="fw-bold flex-grow-1">${esc(m.name)}${m.confirmed ? ' <span class="tag tag-soft ms-1">已確認</span>' : m.registered ? ' <span class="tag tag-line ms-1">有報名</span>' : ''}${m.awarded ? ' <span class="tag tag-gold ms-1">已發</span>' : ''}</span>
+            <span class="fw-bold flex-grow-1">${esc(m.name)}${m.participant ? ' <span class="tag tag-soft ms-1">參與人員</span>' : m.confirmed ? ' <span class="tag tag-soft ms-1">已確認</span>' : m.registered ? ' <span class="tag tag-line ms-1">有報名</span>' : ''}${m.awarded ? ' <span class="tag tag-gold ms-1">已發</span>' : ''}</span>
             <span class="small">${groupHtml(m.group)}</span>
           </label>`;
         document.getElementById('ecBody').innerHTML = `
