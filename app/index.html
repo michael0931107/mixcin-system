@@ -8396,6 +8396,8 @@
     }
     async function bkUpload(no, boxId, file) {
       bkUpBusy = true; bkStage = '準備';
+      let wake = null;
+      try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; }   // 上傳時不讓螢幕自動關掉
       const isVid = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name);
       try {
         let blob = file, mt = file.type || (isVid ? 'video/mp4' : 'image/jpeg');
@@ -8411,6 +8413,8 @@
         window._quietNext = 'bookUploadStart';
         const st = await api('bookUploadStart', no, 'upload' + ext, mt, blob.size, idToken);
         let off = 0;
+        const t0 = Date.now(), mb = (blob.size / 1048576).toFixed(1);
+        bkUpUi(no, '上傳中…（' + mb + 'MB）', 0);
         while (true) {
           const part = blob.slice(off, Math.min(off + st.chunkSize, blob.size));
           const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('讀不到檔案')); fr.readAsDataURL(part); });
@@ -8422,7 +8426,8 @@
           }
           if (r.done) break;
           off = r.next || (off + part.size);
-          bkUpUi(no, '上傳中…', off / blob.size * 100);
+          const left = Math.max(0, Math.round((Date.now() - t0) / off * (blob.size - off) / 1000));
+          bkUpUi(no, '上傳中…（' + mb + 'MB）', off / blob.size * 100, '大約還要 ' + (left >= 60 ? Math.ceil(left / 60) + ' 分鐘' : left + ' 秒') + '，請不要關閉或切換畫面');
         }
         bkUpUi(no, '✅ 作業已繳交', 100, (blob !== file ? '已壓縮 ' + (file.size / 1048576).toFixed(1) + 'MB → ' + (blob.size / 1048576).toFixed(1) + 'MB，' : '') + '老師會在聯絡簿看到');
         toast('✅ 作業已繳交！');
@@ -8431,7 +8436,7 @@
         try { window._quietNext = 'bookUploadReport'; api('bookUploadReport', no, bkStage, errMsg(err), [file.name, file.type, (file.size / 1048576).toFixed(1) + 'MB', navigator.userAgent].join(' ').slice(0, 250), idToken).catch(() => {}); } catch (e) {}
         bkUpUi(no, '上傳失敗', null, errMsg(err) + '。請再按一次「上傳作業影片」重試');
         toast('上傳失敗：' + errMsg(err), true);
-      } finally { bkUpBusy = false; }
+      } finally { bkUpBusy = false; try { if (wake) wake.release(); } catch (e) {} }
     }
     // 在手機上把影片重新錄成 720p（約 1.8Mbps）；不支援或失敗就回傳 null，改傳原檔
     async function bkCompress(file, onP) {
@@ -8467,11 +8472,17 @@
         let fail = null;
         onHide = () => { if (document.hidden) { fail = new Error('切換了畫面'); try { rec.stop(); } catch (e) {} } };
         document.addEventListener('visibilitychange', onHide);
-        const draw = () => { g.drawImage(v, 0, 0, w, h); onP(Math.min(99, v.currentTime / dur * 100)); if (!v.ended && !fail) raf = requestAnimationFrame(draw); };
+        let lastT = -1, lastMove = Date.now();
+        const draw = () => {
+          g.drawImage(v, 0, 0, w, h); onP(Math.min(99, v.currentTime / dur * 100));
+          if (v.currentTime !== lastT) { lastT = v.currentTime; lastMove = Date.now(); }
+          else if (Date.now() - lastMove > 8000 && !fail) { fail = new Error('影片沒有在播放'); try { rec.stop(); } catch (e) {} }   // 卡住就放棄壓縮，改傳原檔
+          if (!v.ended && !fail) raf = requestAnimationFrame(draw);
+        };
         v.onended = () => { try { g.drawImage(v, 0, 0, w, h); } catch (e) {} setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 300); };
         g.drawImage(v, 0, 0, w, h);
         rec.start(1000);
-        await v.play();
+        await Promise.race([v.play(), new Promise((_, rej) => setTimeout(() => rej(new Error('無法播放')), 5000))]);
         draw();
         await Promise.race([stopped, new Promise((_, rej) => setTimeout(() => rej(new Error('壓縮逾時')), dur * 2500 + 30000))]);
         cleanup();
