@@ -479,6 +479,25 @@
     .bd-row:last-child { border-bottom: 0; }
     .bd-row.leave { background: #FFF8E1; }
     .bd-reason { font-size: calc(13px * var(--fs)); color: var(--mx-slate, #555); }
+    /* 請假紀錄：卡片列表（手機好讀） */
+    .lv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+    .lv-card { border: 1px solid var(--mx-sand); border-radius: 12px; padding: 10px 12px; background: #fff; cursor: pointer; }
+    .lv-card.pend { border: 2px solid var(--mx-gold, #C9A227); background: #FFFBEA; }
+    .lv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(13px * var(--fs)); color: var(--mx-muted); }
+    .lv-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+    .lv-reason { font-size: calc(14px * var(--fs)); word-break: break-word; }
+    .lv-act { display: flex; gap: 6px; margin-top: 8px; }
+    .lv-act .btn-mini { flex: 1; }
+    @media (max-width: 576px) {
+      .bk-card { padding: 12px 10px; }
+      .bd-box { padding: 10px 8px; border-width: 1.5px; }
+      .bd-sess { padding: 8px 10px; }
+      .bd-row { flex-wrap: wrap; }
+      .bd-row .bd-reason { flex-basis: 100%; padding-left: 26px; }
+      #bigDayCls, #bigLeaveRange { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+      #bigDayCls .btn, #bigLeaveRange .btn { white-space: nowrap; flex: 0 0 auto; }
+      #bigDayDate { flex: 1 1 140px; }
+    }
     .mx-card-dark .lb-privacy { color: #fff; font-weight: 700; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.3); }
     .soon-tile { background: #fff; border: 1.5px dashed var(--mx-sand); border-radius: var(--mx-radius); padding: 18px; text-align: center; cursor: pointer; height: 100%; display: flex; flex-direction: column; gap: 2px; }
     .soon-tile i { font-size: calc(26px * var(--fs)); color: var(--mx-red); }
@@ -7513,12 +7532,14 @@
       const pend = (d.leaves || []).filter(l => (l.kind === '請假申請' || l.kind === '公假申請') && l.date >= d.today);
       document.getElementById('bigLeaveCount').textContent = (d.leaves || []).filter(l => l.date >= d.today && (!bigDayCls || l.classId === bigDayCls)).length + ' 筆即將到來' + (pend.length ? `・${pend.length} 筆申請待審` : '');
       if (pend.length) document.getElementById('bigLeaveWrap').open = true;
-      document.getElementById('bigLeaveBody').innerHTML = ls.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>日期</th><th>組別</th><th>姓名</th><th>類型</th><th>理由</th><th>送出時間</th></tr></thead><tbody>${ls.map(l => `
-          <tr style="cursor:pointer" onclick="document.getElementById('bigDayDate').value='${l.date}';renderBigDay();document.getElementById('bigDayBody').scrollIntoView({behavior:'smooth',block:'start'})">
-            <td class="text-nowrap">${esc(l.date.slice(5).replace('-', '/'))}（${wdOf(l.date)}）</td><td class="small">${esc((cmap[l.classId] || {}).title || l.classId)}</td>
-            <td class="fw-bold text-nowrap">${esc(l.name)}</td><td><span class="tag ${l.kind === '請假' || l.kind === '公假' ? 'tag-gold' : /申請/.test(l.kind) ? 'tag-line' : 'tag-red'}">${esc(/申請/.test(l.kind) ? l.kind + '（待審）' : l.kind)}</span>
-              ${/申請/.test(l.kind) ? `<div class="d-flex gap-1 mt-1" onclick="event.stopPropagation()"><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',true,this,'${esc(l.kind)}')">核准</button><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',false,this,'${esc(l.kind)}')">${l.kind === '公假申請' ? '改一般請假' : '不核准'}</button></div>` : ''}</td>
-            <td class="small">${esc(l.reason || '—')}</td><td class="small text-nowrap" style="color:var(--mx-muted)">${esc(String(l.at).replace('T', ' ').slice(5, 16))}</td></tr>`).join('')}</tbody></table></div>`
+      const short = t => String(t || '').replace(/課程$/, '').replace(/大團練$/, '大團練');
+      document.getElementById('bigLeaveBody').innerHTML = ls.length ? `<div class="lv-list">${ls.map(l => { const pend = /申請/.test(l.kind); return `
+          <div class="lv-card ${pend ? 'pend' : ''}" onclick="document.getElementById('bigDayDate').value='${l.date}';renderBigDay();document.getElementById('bigDayBody').scrollIntoView({behavior:'smooth',block:'start'})">
+            <div class="lv-top"><span><b style="color:var(--mx-ink,#1a1a1a)">${esc(l.date.slice(5).replace('-', '/'))}（${wdOf(l.date)}）</b>・${esc(short((cmap[l.classId] || {}).title || l.classId))}</span><span class="text-nowrap">${esc(String(l.at).replace('T', ' ').slice(5, 16))}</span></div>
+            <div class="lv-name"><span class="fw-bold" style="font-size:calc(16px * var(--fs))">${esc(l.name)}</span><span class="tag ${l.kind === '請假' || l.kind === '公假' ? 'tag-gold' : pend ? 'tag-line' : 'tag-red'}">${esc(pend ? l.kind + '（待審）' : l.kind)}</span></div>
+            <div class="lv-reason">${esc(l.reason || '（沒填原因）')}</div>
+            ${pend ? `<div class="lv-act" onclick="event.stopPropagation()"><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',true,this,'${esc(l.kind)}')">核准</button><button type="button" class="btn-mini" onclick="decideBigLeave('${esc(l.id)}',false,this,'${esc(l.kind)}')">${l.kind === '公假申請' ? '改一般請假' : '不核准'}</button></div>` : ''}
+          </div>`; }).join('')}</div>`
         : '<div class="board-empty">這段期間沒有請假紀錄</div>';
     }
     function decideBigLeave(id, ok, btn, kind) {
