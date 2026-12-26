@@ -2106,12 +2106,12 @@
             <div class="mb-3">
               <div class="eyebrow">FitBook Attendance</div>
               <h4 class="fw-bold m-0">FitBook 上課米幣匯入</h4>
-              <div class="small mt-1" style="color:var(--mx-muted)">從 FitBook 後台匯出「約課明細」Excel 後選擇檔案。系統只讀取下方「計分課卡」的上課紀錄，已簽到就加分；同一堂課不會重複加分，今天以後的課不計。</div>
+              <div class="small mt-1" style="color:var(--mx-muted)">從 FitBook 後台匯出「約課明細」Excel 後選擇檔案。系統用<b>名字</b>對照競演團名單：團員上的常態課（大團課、小團練、舞者技能課除外）已簽到就加分，不看課卡；同一堂課不會重複加分，今天以後的課不計。</div>
             </div>
 
             <div class="tracker-box mb-3">
               <h6 class="mb-2"><i class="bi bi-credit-card-2-front me-1"></i>計分課卡</h6>
-              <div class="small mb-2" style="color:var(--mx-muted)">輸入和 FitBook 上一模一樣的課卡名稱（空白、大小寫不影響）。用這些課卡上的課才會加分。</div>
+              <div class="small mb-2" style="color:var(--mx-muted)">選填。發米幣已改成用人抓、不看課卡；這裡的課卡只用來抓「用競演團課卡、但名字對不上名單」的人，列出來讓你綁定。</div>
               <div id="fbCardList" class="d-flex flex-wrap gap-2 mb-2"></div>
               <div class="row g-2 align-items-end">
                 <div class="col-md-5"><input type="text" class="form-control form-control-sm" id="fbCardInput" maxlength="80" placeholder="例如：MIXCIN 2026 競演團" onkeydown="if(event.key==='Enter'){event.preventDefault();fbAddCard();}"></div>
@@ -7780,7 +7780,7 @@
       document.getElementById('fbAbsent').value = fbSettings.absent;
       document.getElementById('fbCardList').innerHTML = fbSettings.cards.length
         ? fbSettings.cards.map((c, i) => `<span class="tag tag-gold" style="font-size:calc(13px * var(--fs))">${esc(c)} <a href="#" class="ms-1" style="color:inherit" title="移除" onclick="fbRemoveCard(${i});return false;"><i class="bi bi-x-lg"></i></a></span>`).join('')
-        : '<span class="small" style="color:var(--mx-red)">還沒有設定計分課卡</span>';
+        : '<span class="small" style="color:var(--mx-muted)">（未設定，不影響發米幣）</span>';
     }
     function fbAddCard() {
       const el = document.getElementById('fbCardInput');
@@ -7810,14 +7810,13 @@
       const col = n => head.indexOf(n);
       const idx = { date: col('日期'), time: col('上課時間'), course: col('課程名稱'), teacher: col('老師名稱'), memberName: col('會員姓名'), bookName: col('預約姓名'), card: col('課卡名稱'), sign: col('簽到') };
       if (idx.date < 0 || idx.memberName < 0 || idx.card < 0 || idx.sign < 0) throw new Error('看不懂這個檔案，請確認是 FitBook 匯出的約課明細（需要 日期、會員姓名、課卡名稱、簽到 欄位）');
-      if (!fbSettings.cards.length) throw new Error('請先在「計分課卡」加入要加分的 FitBook 課卡名稱');
       let last = {};
       const rows = [];
       data.slice(1).forEach(r => {
         const g = k => idx[k] >= 0 ? String(r[idx[k]] || '').trim() : '';
         if (g('date')) last = { date: g('date'), time: g('time'), course: g('course'), teacher: g('teacher') };
         const row = Object.assign({}, last, { memberName: g('memberName'), bookName: g('bookName'), card: g('card'), sign: g('sign') });
-        if ((row.memberName || row.bookName) && fbCardMatch(row.card)) rows.push(row);
+        if ((row.memberName || row.bookName) && !/大團|團練|技能課/.test(row.course || '')) rows.push(row);   // 改用人抓：先送全部常態課，伺服器用名字對照團員名單
       });
       return rows;
     }
@@ -7828,7 +7827,7 @@
       setBusy(btn, true, '比對中…');
       try {
         if (f) fbRows = await fbReadFile(f);
-        if (!fbRows.length) { document.getElementById('fbResult').innerHTML = '<div class="notice">檔案裡沒有使用「計分課卡」的上課紀錄，請確認課卡名稱和 FitBook 上的一樣。</div>'; return; }
+        if (!fbRows.length) { document.getElementById('fbResult').innerHTML = '<div class="notice">檔案裡沒有常態課的上課紀錄（大團課、小團練、舞者技能課不在這裡計）。</div>'; return; }
         fbLast = await api('fitbookPreview', fbRows, fbOpts(), idToken);
         renderFbResult();
       } catch (err) { toast(errMsg(err), true); }
