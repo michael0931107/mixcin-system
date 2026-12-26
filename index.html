@@ -494,8 +494,14 @@
       .bd-sess { padding: 8px 10px; }
       .bd-row { flex-wrap: wrap; }
       .bd-row .bd-reason { flex-basis: 100%; padding-left: 26px; }
-      #bigDayCls, #bigLeaveRange { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-      #bigDayCls .btn, #bigLeaveRange .btn { white-space: nowrap; flex: 0 0 auto; }
+      #bigDayCls { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; }
+      #bigDayCls .btn { font-size: calc(13px * var(--fs)); padding: 6px 4px; line-height: 1.25; }
+      .bd-row .btn-mini { order: 2; }
+      .bd-row .bd-reason { order: 3; }
+      #bigLeaveRange .btn { flex: 1 1 0; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+      #tab-staff .mx-card.p-4 { padding: 14px 10px !important; }
+      #tab-staff .mx-card.p-4 > .bk-card, #spRcSlot .bk-card { border-width: 1.5px; padding: 10px 8px; }
+      .lv-list { grid-template-columns: 1fr; }
       #bigDayDate { flex: 1 1 140px; }
     }
     .mx-card-dark .lb-privacy { color: #fff; font-weight: 700; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.3); }
@@ -7455,7 +7461,7 @@
     }
     function renderBigDay() {
       const d = bigData; if (!d) return;
-      document.getElementById('bigDayCls').innerHTML = [['', '全部組別']].concat(d.classes.map(c => [c.id, `週${WD[c.weekday]} ${c.title}`]))
+      document.getElementById('bigDayCls').innerHTML = [['', '全部組別']].concat(d.classes.map(c => [c.id, `週${WD[c.weekday]} ${String(c.title).replace(/課程$/, '')}`]))
         .map(([id, t]) => `<button type="button" class="btn btn-sm ${bigDayCls === id ? 'btn-mixcin' : 'btn-line'}" onclick="bigDayCls='${id}';renderBigDay();renderBigLeaves()">${esc(t)}</button>`).join('');
       const date = document.getElementById('bigDayDate').value;
       const list = [];
