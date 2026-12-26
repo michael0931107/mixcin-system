@@ -387,6 +387,10 @@
       padding: 10px 0; border-bottom: 1px solid #EEEBE7; font-size: calc(14px * var(--fs));
     }
     .acc-row:last-child { border-bottom: none; }
+    .acc-row { flex-wrap: wrap; }
+    .acc-row > div:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+    .acc-row > div:last-child:not(:first-child) { flex: 0 0 auto; margin-left: auto; }
+    .acc-row .btn { white-space: nowrap; }
 
     /* ---------- 布告欄元件 ---------- */
     .mx-tabs .nav-link i { margin-right: 7px; font-size: calc(14px * var(--fs)); }
