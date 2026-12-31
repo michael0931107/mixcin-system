@@ -2923,13 +2923,13 @@
       // 悄悄話：只讀自己綁定的團員（員工查閱別人的仍走 Apps Script）
       getThreads: (asNo) => fsAcct().then(acct => {
         const no = String(asNo || '').toUpperCase();
-        if ((acct.nos || []).indexOf(no) < 0) throw new Error('not mine');
+        if ((acct.nos || []).indexOf(no) < 0 && !(no === 'OFFICE' && session && session.isStaff)) throw new Error('not mine');   // 員工的「教室行政」信箱也直接讀 Firestore
         return fsDoc('dm/' + no, 1500).catch(e => { if (/no doc/.test(e.message)) return { threads: [] }; throw e; })
           .then(d => fsFillAvatars(clone(d.threads || [])));
       }),
       getThread: (asNo, otherNo) => fsAcct().then(acct => {
         const no = String(asNo || '').toUpperCase(), other = String(otherNo || '').toUpperCase();
-        if ((acct.nos || []).indexOf(no) < 0) throw new Error('not mine');
+        if ((acct.nos || []).indexOf(no) < 0 && !(no === 'OFFICE' && session && session.isStaff)) throw new Error('not mine');
         return fsDoc('dmt/' + no + '_' + other, 1500).then(d => fsFillAvatars(clone(d)).then(x => ({ readOnly: false, fromFs: true, other: x.other, messages: x.messages || [] })));
       }),
       getPointHistory: (no) => fsDoc('u/' + String(no || '').toUpperCase()).then(u => ({ balance: u.points, history: u.history || [], pending: u.pendingCoins || [] })),
